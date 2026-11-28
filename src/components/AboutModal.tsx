@@ -319,12 +319,20 @@ function UpdateStatusLine({ status, showDetails, onToggleDetails }: { status: Up
   if (status.state === 'checking') {
     return <p className="text-center text-xs text-neutral-400">{t.about.statusChecking}</p>;
   }
+  if (status.state === 'latest') {
+    return (
+      <>
+        <p className="text-center text-xs font-semibold text-emerald-400">{t.about.upToDateHeadline}</p>
+        <p className="mt-1 text-center text-[11px] text-neutral-400">
+          {t.about.upToDateDetail.replace('{version}', __APP_VERSION__)}
+        </p>
+      </>
+    );
+  }
 
-  const copy = status.state === 'latest'
-    ? { text: t.about.statusLatest, className: 'text-emerald-400' }
-    : status.state === 'available'
-      ? { text: t.about.statusAvailable.replace('{version}', status.version), className: 'text-cyan-300' }
-      : { text: t.about.statusError, className: 'text-neutral-400' };
+  const copy = status.state === 'available'
+    ? { text: t.about.statusAvailable.replace('{version}', status.version), className: 'text-cyan-300' }
+    : { text: t.about.statusError, className: 'text-neutral-400' };
 
   return (
     <div className={`text-center text-xs ${copy.className}`}>
