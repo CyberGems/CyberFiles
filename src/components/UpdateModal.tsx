@@ -78,6 +78,9 @@ export function UpdateModal({
 
   if (!isOpen || !update) return null;
 
+  const installedVersion = currentVersion.replace(/^v/i, '');
+  const latestVersion = update.version.replace(/^v/i, '');
+
   async function beginDownload() {
     if (!update || actionInProgress.current) return;
     actionInProgress.current = true;
@@ -154,10 +157,20 @@ export function UpdateModal({
         <img src="/icon.png" alt="" className="h-9 w-9 shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 id="update-title" className="text-sm font-semibold" aria-live="polite">{stageTitle}</h2>
-          <div className="cf-update-muted mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-            <span>{'v' + currentVersion}</span>
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-            <span className="font-semibold">{'v' + update.version.replace(/^v/i, '')}</span>
+          <div className="cf-update-version-tags mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            <span
+              className="cf-update-badge cf-update-badge-current"
+              aria-label={t.updates.installedVersion.replace('{version}', installedVersion)}
+            >
+              v{installedVersion}
+            </span>
+            <ArrowRight className="cf-update-version-arrow h-3 w-3" aria-hidden="true" />
+            <span
+              className="cf-update-badge cf-update-badge-latest"
+              aria-label={t.updates.availableVersion.replace('{version}', latestVersion)}
+            >
+              v{latestVersion}
+            </span>
           </div>
         </div>
         <button
