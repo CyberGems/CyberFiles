@@ -613,10 +613,11 @@ fn single_instance_pipe_name(portable: bool) -> String {
 ///    inheriting the console's "ignore Ctrl+C" state, so re-enable delivery
 ///    before registering the handler.
 /// 2. A parent-death watchdog (debug builds only): the terminal side (npm,
-///    tauri CLI, cargo) always dies on Ctrl+C even when the console event
-///    never reaches this GUI child, so watching the parent is the
-///    deterministic path. A production app must not die with whatever
-///    launched it, which is why this is debug-only.
+///    tauri CLI) dies on Ctrl+C even when the console event never reaches
+///    this GUI child, so watching those processes is the deterministic path.
+///    Host shell wrappers are not watched, because they can exit while the
+///    terminal-side dev processes and the app are still alive. A production
+///    app must not die with whatever launched it, hence debug-only.
 #[cfg(windows)]
 fn install_console_exit_handler(app: tauri::AppHandle) {
     use std::sync::OnceLock;
@@ -651,11 +652,11 @@ fn install_console_exit_handler(app: tauri::AppHandle) {
     start_parent_death_watchdog(watchdog_app);
 }
 
-/// Watches the dev toolchain ancestors and exits the app when the first of
-/// them disappears. Debug builds only. The direct parent alone is not enough:
-/// under `tauri dev` the chain is npm/node → cargo → cargo → app, and on
-/// Ctrl+C the cargos can outlive the terminal side while keeping the app
-/// alive, so the whole chain up to the shell is watched.
+/// Watches the terminal-side dev processes and exits the app when the first
+/// of them disappears. Debug builds only. Watching cargo alone is not enough:
+/// on Ctrl+C it can outlive npm and the tauri CLI. Unrelated host shells in
+/// the same ancestor chain must not be watched, or an embedded terminal that
+/// drops a wrapper would close a healthy app.
 #[cfg(all(windows, debug_assertions))]
 fn start_parent_death_watchdog(app: tauri::AppHandle) {
     use std::collections::{HashMap, HashSet};
@@ -697,8 +698,13 @@ fn start_parent_death_watchdog(app: tauri::AppHandle) {
         CloseHandle(snapshot);
     }
 
-    // Walk the ancestor chain from the app up to the shell (or explorer).
+    // Walk the ancestor chain from the app up to the shell (or explorer), but
+    // only watch the terminal-side dev processes. A host shell wrapper (for
+    // example an embedded bash.exe) can exit while npm and the app are still
+    // alive, which previously produced a spurious app.exit(0).
+    const TERMINAL_PROCESSES: [&str; 3] = ["node.exe", "npm.exe", "cmd.exe"];
     let mut ancestor_handles: Vec<usize> = Vec::new();
+    let mut watched: Vec<(u32, String)> = Vec::new();
     let mut visited: HashSet<u32> = HashSet::new();
     let mut current = current_pid;
     for _ in 0..15 {
@@ -709,11 +715,17 @@ fn start_parent_death_watchdog(app: tauri::AppHandle) {
             break;
         }
         visited.insert(parent_pid);
-        // 0x00100000 = SYNCHRONIZE. A missing parent already died; it cannot
-        // be watched, so keep walking past it.
-        let handle = unsafe { OpenProcess(0x00100000, 0, parent_pid) };
-        if !handle.is_null() {
-            ancestor_handles.push(handle as usize);
+        if TERMINAL_PROCESSES
+            .iter()
+            .any(|name| parent_name.eq_ignore_ascii_case(name))
+        {
+            // 0x00100000 = SYNCHRONIZE. A missing process already died; it
+            // cannot be watched, so keep walking past it.
+            let handle = unsafe { OpenProcess(0x00100000, 0, parent_pid) };
+            if !handle.is_null() {
+                ancestor_handles.push(handle as usize);
+                watched.push((parent_pid, parent_name.clone()));
+            }
         }
         current = parent_pid;
     }
@@ -727,21 +739,24 @@ fn start_parent_death_watchdog(app: tauri::AppHandle) {
     {
         if let Ok(mut log) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("cyberfiles-watchdog.log")) {
             use std::io::Write;
-            let _ = writeln!(log, "[watchdog] watching {} ancestors", ancestor_handles.len());
+            let _ = writeln!(log, "[watchdog] watching {} terminal ancestors: {:?}", ancestor_handles.len(), watched);
         }
     }
     std::thread::spawn(move || {
-        // Wait until ANY watched ancestor exits. Raw HANDLEs are not Send, so
-        // they travel as usize and are restored here.
+        // Wait until ANY watched terminal ancestor exits. Raw HANDLEs are not
+        // Send, so they travel as usize and are restored here.
         let handles: Vec<*mut std::ffi::c_void> = ancestor_handles.iter().map(|&handle| handle as *mut std::ffi::c_void).collect();
-        unsafe {
-            WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, 0xFFFFFFFF);
-        }
+        let signaled = unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, 0xFFFFFFFF) };
         #[cfg(debug_assertions)]
         {
             if let Ok(mut log) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("cyberfiles-watchdog.log")) {
                 use std::io::Write;
-                let _ = writeln!(log, "[watchdog] an ancestor died; exiting");
+                let detail = (signaled < handles.len() as u32)
+                    .then(|| watched.get(signaled as usize))
+                    .flatten()
+                    .map(|(pid, name)| format!(" (pid={pid} name={name})"))
+                    .unwrap_or_default();
+                let _ = writeln!(log, "[watchdog] a terminal ancestor died; exiting{}", detail);
             }
         }
         unsafe {
