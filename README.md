@@ -75,6 +75,8 @@ Windows Explorer gives you one pane, one tab and a dialog for everything. CyberF
 
 _Dual-pane workspace in the CyberFiles dark theme with Quick Access, drive capacity bars and live Markdown preview in the Properties panel._
 
+See the full screenshot gallery on [cybergems.org](https://cybergems.org/apps/cyberfiles#screenshots).
+
 ---
 
 ## 🗂️ Why CyberFiles?

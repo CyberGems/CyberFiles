@@ -75,6 +75,8 @@ El Explorador de Windows te da un panel, una pestaña y un diálogo para cada co
 
 _Espacio de trabajo de doble panel en el tema oscuro de CyberFiles con Acceso rápido, barras de capacidad de unidades y vista previa Markdown en el panel de propiedades._
 
+Consulta la galería completa de capturas en [cybergems.org](https://cybergems.org/es/apps/cyberfiles#capturas).
+
 ---
 
 ## 🗂️ ¿Por qué CyberFiles?
