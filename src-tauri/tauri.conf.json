@@ -44,6 +44,22 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "theme": "Dark"
+      },
+      {
+        "label": "tray_pin_tip",
+        "title": "CyberFiles",
+        "url": "tray-pin.html",
+        "width": 380,
+        "height": 360,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "visible": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "theme": "Dark"
       }
     ],
     "security": {

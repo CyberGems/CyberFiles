@@ -334,6 +334,10 @@ fn set_window_theme(app: tauri::AppHandle, theme: String) -> Result<(), String> 
     if let Some(tray_window) = app.get_webview_window("tray_menu") {
         let _ = tray_window.set_theme(Some(native_theme));
     }
+    if let Some(pin_window) = app.get_webview_window("tray_pin_tip") {
+        let _ = pin_window.set_theme(Some(native_theme));
+    }
+    let _ = app.emit("cyberfiles-theme-changed", theme);
     Ok(())
 }
 
@@ -6945,6 +6949,76 @@ fn hide_tray_menu(app: tauri::AppHandle) {
     hide_tray_menu_window(&app);
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TrayPinTipStatePayload {
+    automatic: bool,
+}
+
+fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
+    let clamped_h = logical_height.clamp(240.0, 440.0);
+    let logical_w = 380.0;
+    let monitor = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten());
+    if let Some(monitor) = monitor {
+        let scale = monitor.scale_factor();
+        let area = monitor.work_area();
+        let w_px = (logical_w * scale).round() as i32;
+        let h_px = (clamped_h * scale).round() as i32;
+        let margin_x = (12.0 * scale).round() as i32;
+        let margin_y = (8.0 * scale).round() as i32;
+        let x = area.position.x + area.size.width as i32 - w_px - margin_x;
+        let y = area.position.y + area.size.height as i32 - h_px - margin_y;
+        let _ = window.set_size(PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32));
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+fn show_tray_pin_tip_window(app: &tauri::AppHandle, automatic: bool) {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, automatic);
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(window) = app.get_webview_window("tray_pin_tip") {
+        suppress_window_border(&window);
+        let _ = app.emit_to("tray_pin_tip", "tray-pin-tip-state", TrayPinTipStatePayload { automatic });
+        position_tray_pin_tip(&window, 360.0);
+        let _ = window.show();
+    }
+}
+
+#[tauri::command]
+fn show_tray_pin_tip(app: tauri::AppHandle, automatic: bool) {
+    show_tray_pin_tip_window(&app, automatic);
+}
+
+#[tauri::command]
+fn resize_tray_pin_tip(app: tauri::AppHandle, height: f64) {
+    if let Some(window) = app.get_webview_window("tray_pin_tip") {
+        position_tray_pin_tip(&window, height);
+    }
+}
+
+#[tauri::command]
+fn hide_tray_pin_tip(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("tray_pin_tip") {
+        let _ = window.hide();
+    }
+}
+
+#[tauri::command]
+fn open_tray_pin_settings(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("tray_pin_tip") {
+        let _ = window.hide();
+    }
+    let _ = tauri_plugin_opener::OpenerExt::opener(&app).open_url("ms-settings:taskbar", None::<&str>);
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TrayMenuSnapshot {
@@ -7008,6 +7082,9 @@ fn tray_menu_action(app: tauri::AppHandle, action: String) {
         "about" => {
             reveal_main_window(&app);
             let _ = app.emit("tray-open-about", ());
+        }
+        "pin-tray" => {
+            show_tray_pin_tip_window(&app, false);
         }
         "quit" => {
             let _ = app.emit("tray-quit-requested", ());
@@ -11266,6 +11343,9 @@ fn main() {
                     }
                 });
             }
+            if let Some(pin_window) = app.get_webview_window("tray_pin_tip") {
+                suppress_window_border(&pin_window);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -11349,6 +11429,10 @@ fn main() {
             tray_menu_action,
             tray_menu_ready,
             hide_tray_menu,
+            show_tray_pin_tip,
+            resize_tray_pin_tip,
+            hide_tray_pin_tip,
+            open_tray_pin_settings,
             get_global_shortcut_settings,
             set_global_shortcut_settings,
             get_instance_preferences,

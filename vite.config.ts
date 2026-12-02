@@ -17,6 +17,7 @@ export default defineConfig(() => {
         input: {
           main: path.resolve(projectRoot, 'index.html'),
           tray: path.resolve(projectRoot, 'tray.html'),
+          trayPin: path.resolve(projectRoot, 'tray-pin.html'),
         },
         output: {
           codeSplitting: {
