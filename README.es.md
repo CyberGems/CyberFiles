@@ -42,6 +42,7 @@
 - [🧭 Cómo usar la app](#-cómo-usar-la-app)
 - [🛠️ Stack tecnológico y arquitectura](#️-stack-tecnológico-y-arquitectura)
 - [⌨️ Atajos de teclado](#️-atajos-de-teclado)
+- [⭐ Dale una estrella a CyberFiles](#-dale-una-estrella-a-cyberfiles)
 - [❤️ Donar](#️-donar)
 - [📄 Licencia](#-licencia)
 - [❓ Preguntas frecuentes](#-preguntas-frecuentes)
@@ -390,6 +391,18 @@ La compatibilidad con RAR incluye código fuente de UnRAR. Sus términos de lice
 | `Alt+Shift+F` | Mostrar u ocultar CyberFiles (global, configurable) |
 
 Con la lista de archivos enfocada, escribir letras rellena el filtro de forma predeterminada, o salta a un nombre coincidente si desactivas esa opción en Configuración › Navegación; en el modo de salto, repetir la letra recorre las coincidencias. Con el orden manual del Acceso rápido, Alt+Arriba y Alt+Abajo mueven el acceso enfocado. Los menús contextuales y de pestañas se navegan por completo con el teclado: las flechas mueven entre elementos y bandas, Enter o Espacio activan el elemento enfocado y los submenús se abren como ventanas ancladas junto a su origen. En las vistas Iconos grandes y Mosaicos, mantener Ctrl mientras giras la rueda del ratón recorre las celdas de vista previa por los mismos cuatro tamaños que los atajos Ctrl+= y Ctrl+- , incluidos los gestos de pellizco en touchpads de precisión.
+
+---
+
+## ⭐ Dale una estrella a CyberFiles
+
+¿Te sirve **CyberFiles**? Deja una ⭐ en GitHub para apoyar el desarrollo y ayudar a más personas a encontrarla.
+
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberFiles">
+    <img src="https://cybergems.org/media/star/cyberfiles-star-es.gif" alt="Dale una estrella a CyberFiles en GitHub" width="680" />
+  </a>
+</p>
 
 ---
 

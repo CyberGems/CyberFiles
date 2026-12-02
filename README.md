@@ -42,6 +42,7 @@
 - [🧭 Using the App](#-using-the-app)
 - [🛠️ Tech Stack & Architecture](#️-tech-stack--architecture)
 - [⌨️ Keyboard Shortcuts](#️-keyboard-shortcuts)
+- [⭐ Give CyberFiles a Star](#-give-cyberfiles-a-star)
 - [❤️ Donate](#️-donate)
 - [📄 License](#-license)
 - [❓ FAQ](#-faq)
@@ -392,6 +393,18 @@ The RAR support includes UnRAR source code. Its license terms are reproduced in 
 | `Alt+Shift+F` | Show or hide CyberFiles (global, configurable) |
 
 With the file list focused, typing letters fills the filter by default, or jumps to a matching name when that option is turned off in Settings › Navigation; in the jump mode, repeating the letter cycles through matches. In Manual Quick Access ordering, Alt+Up and Alt+Down move the focused shortcut. Context menus and tab menus are fully keyboard navigable: arrow keys move between items and bands, Enter or Space activates the focused item, and submenus open as anchored flyouts next to their trigger. In the Large Icons and Tiles views, holding Ctrl while spinning the mouse wheel steps the preview cells through the same four sizes as the Ctrl+= and Ctrl+- shortcuts, including pinch gestures on precision touchpads.
+
+---
+
+## ⭐ Give CyberFiles a Star
+
+Enjoying **CyberFiles**? Leave a ⭐ on GitHub to support development and help others find it.
+
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberFiles">
+    <img src="https://cybergems.org/media/star/cyberfiles-star-en.gif" alt="Give CyberFiles a Star on GitHub" width="680" />
+  </a>
+</p>
 
 ---
 
