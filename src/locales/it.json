@@ -811,7 +811,7 @@
     "refresh": "Aggiorna",
     "undo": "Annulla",
     "undoTooltip": "Annulla l'azione più recente",
-    "undoHistory": "Storia dell'azione",
+    "undoHistory": "Storia delle azioni",
     "undoRecentCount": "{count} recente",
     "undoEmpty": "Non ci sono ancora azioni recenti.",
     "undoAvailable": "Selezionare per annullare questa azione.",
