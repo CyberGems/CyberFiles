@@ -219,4 +219,11 @@ if (trackedIgnored.length) {
   console.error('  Run `git rm -r --cached <path>` for each, so the ignore rule applies.');
   process.exit(1);
 }
-console.log('SMOKE PASS no ignored file is tracked');
+// The file the query above depends on: if it disappears while nothing is
+// tracked, the query stays clean and the next build reintroduces the problem.
+if (!fs.existsSync(path.join('src-tauri', '.gitignore'))) {
+  console.error('SMOKE FAIL src-tauri/.gitignore is missing, so gen/schemas is not ignored');
+  console.error('  Restore it: Tauri writes /target/ and /gen/schemas there.');
+  process.exit(1);
+}
+console.log('SMOKE PASS no ignored file is tracked, and gen/schemas is ignored');
