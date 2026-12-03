@@ -1,0 +1,12 @@
+{
+  "textFieldContextMenu": {
+    "label": "Textbearbeitung",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "copy": "Kopieren",
+    "paste": "Einfügen",
+    "selectAll": "Alles auswählen",
+    "delete": "Löschen",
+    "pasteAndGo": "Einfügen und öffnen"
+  }
+}
