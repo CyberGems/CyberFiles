@@ -2,6 +2,7 @@ import en from './en.json';
 import es from './es.json';
 import de from './de.json';
 import fr from './fr.json';
+import it from './it.json';
 
 /**
  * One catalog per shipped language, loaded from `src/locales/<code>.json`.
@@ -14,11 +15,13 @@ import fr from './fr.json';
 const esCatalog: typeof en = es;
 const deCatalog: typeof en = de;
 const frCatalog: typeof en = fr;
+const itCatalog: typeof en = it;
 
 export const translations = {
   es: esCatalog,
   de: deCatalog,
   fr: frCatalog,
+  it: itCatalog,
   en,
 };
 

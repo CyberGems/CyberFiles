@@ -28,6 +28,13 @@
       "htmlLang": "fr",
       "intlLocale": "fr-FR",
       "nsisLanguage": "French"
+    },
+    {
+      "code": "it",
+      "nativeName": "Italiano",
+      "htmlLang": "it",
+      "intlLocale": "it-IT",
+      "nsisLanguage": "Italian"
     }
   ]
 }

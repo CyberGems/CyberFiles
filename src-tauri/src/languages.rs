@@ -17,6 +17,7 @@ pub const LANGUAGES: &[LanguageEntry] = &[
     LanguageEntry { code: "es", html_lang: "es", intl_locale: "es-ES", nsis_language: "Spanish" },
     LanguageEntry { code: "de", html_lang: "de", intl_locale: "de-DE", nsis_language: "German" },
     LanguageEntry { code: "fr", html_lang: "fr", intl_locale: "fr-FR", nsis_language: "French" },
+    LanguageEntry { code: "it", html_lang: "it", intl_locale: "it-IT", nsis_language: "Italian" },
 ];
 
 /// Resolves a system locale such as `es-ES`, `es_MX` or `pt-BR` to a shipped
