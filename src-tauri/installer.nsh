@@ -15,6 +15,17 @@
 
 !include LogicLib.nsh
 
+; Localized installer texts. NSIS language IDs: 1033 = English, 1034 = Spanish,
+; 1031 = German, 1036 = French, 1040 = Italian, 1046 = Portuguese (Brazil).
+; These are the names listed in tauri.conf.json's nsis.languages, so an
+; installer language is added here, never chosen with an `$LANGUAGE` branch.
+LangString CYBERFILES_FOLDER_HANDLER_ERROR 1033 "Could not restore Windows folder handling. Turn off the setting in CyberFiles and run the uninstaller again."
+LangString CYBERFILES_FOLDER_HANDLER_ERROR 1034 "No se pudo restaurar la apertura de carpetas de Windows. Desactiva el ajuste en CyberFiles y vuelve a desinstalar."
+LangString CYBERFILES_FOLDER_HANDLER_ERROR 1031 "Die Ordnerbehandlung von Windows konnte nicht wiederhergestellt werden. Schalte die Einstellung in CyberFiles aus und führe den Deinstaller erneut aus."
+LangString CYBERFILES_FOLDER_HANDLER_ERROR 1036 "Impossible de restaurer la gestion des dossiers Windows. Désactivez le réglage dans CyberFiles et relancez le désinstalleur."
+LangString CYBERFILES_FOLDER_HANDLER_ERROR 1040 "Impossibile ripristinare la gestione delle cartelle di Windows. Disattiva l'impostazione in CyberFiles e avvia di nuovo il disinstallatore."
+LangString CYBERFILES_FOLDER_HANDLER_ERROR 1046 "Não foi possível restaurar a abertura de pastas do Windows. Desative o ajuste no CyberFiles e execute o desinstalador novamente."
+
 ; Keep the header layout unchanged (text left, artwork right) now that a
 ; branded header bitmap replaces the default NSIS header icon control, which
 ; rendered the app icon distorted at non-default DPI settings.
@@ -30,12 +41,7 @@
     ExecWait '"$INSTDIR\CyberFiles.exe" --unregister-folder-handler' $0
     ${If} ${Errors}
     ${OrIf} $0 != 0
-      ${If} $LANGUAGE == 1034
-      ${OrIf} $LANGUAGE == 3082
-        MessageBox MB_OK|MB_ICONSTOP "No se pudo restaurar la apertura de carpetas de Windows. Desactiva el ajuste en CyberFiles y vuelve a desinstalar." /SD IDOK
-      ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "Could not restore Windows folder handling. Turn off the setting in CyberFiles and run the uninstaller again." /SD IDOK
-      ${EndIf}
+      MessageBox MB_OK|MB_ICONSTOP "$(CYBERFILES_FOLDER_HANDLER_ERROR)" /SD IDOK
       Abort
     ${EndIf}
   ${EndIf}
