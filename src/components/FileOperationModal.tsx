@@ -59,7 +59,7 @@ export interface FileOperationModalProps {
   operations: TransferOperationView[];
   hidden?: boolean;
   isOpen?: boolean;
-  language: 'en' | 'es';
+  language: string;
   onClose?: () => void;
   onOpen?: () => void;
   onTogglePause: (jobId: string) => void;
@@ -84,14 +84,14 @@ function elapsedLabel(seconds: number): string {
     : minutes + ':' + String(secs).padStart(2, '0');
 }
 
-export function displayPath(path: string, language: 'en' | 'es' = 'es'): string {
+export function displayPath(path: string, language: string = 'es'): string {
   const t = translations[language as Language];
   if (!path) return '';
   if (path === '::recycle-bin::') return t.operations.recycle_bin;
   return path.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\/, '');
 }
 
-export function statusLabel(operation: TransferOperationView, language: 'en' | 'es'): string {
+export function statusLabel(operation: TransferOperationView, language: string): string {
   const t = translations[language as Language];
   switch (operation.status) {
     case 'queued': return t.operations.queued;
@@ -105,7 +105,7 @@ export function statusLabel(operation: TransferOperationView, language: 'en' | '
   }
 }
 
-export function operationActionLabel(operation: TransferOperationView, language: 'en' | 'es'): string {
+export function operationActionLabel(operation: TransferOperationView, language: string): string {
   const t = translations[language as Language];
   const count = operation.sourcePaths.length;
   if (operation.kind === 'extract') return t.operations.extracting_archive;
@@ -156,7 +156,7 @@ export function operationActionLabel(operation: TransferOperationView, language:
     : t.operations.moving.replace('{count}', String(count));
 }
 
-export function sourceLabel(operation: TransferOperationView, language: 'en' | 'es'): string {
+export function sourceLabel(operation: TransferOperationView, language: string): string {
   const t = translations[language as Language];
   if (operation.kind === 'extract') {
     return operation.sourcePaths[0]?.split(/[\\/]/).pop() || (t.operations.archive);
@@ -170,7 +170,7 @@ export function sourceLabel(operation: TransferOperationView, language: 'en' | '
     : t.operations.selectedItemsCount.replace('{count}', String(operation.sourcePaths.length));
 }
 
-function formatRelativeTime(timestamp: number | null | undefined, language: 'en' | 'es'): string {
+function formatRelativeTime(timestamp: number | null | undefined, language: string): string {
   const t = translations[language as Language];
   if (!timestamp) return '';
   const now = Date.now();

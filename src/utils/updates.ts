@@ -197,10 +197,11 @@ export function isUpdaterNetworkError(message: string): boolean {
  * interface language: Spanish users read only the Spanish notes, everyone else
  * reads the English notes with the Spanish block removed.
  */
-export function extractLocalizedReleaseNotes(body: string | null | undefined, language: 'es' | 'en'): string {
+export function extractLocalizedReleaseNotes(body: string | null | undefined, language: string): string {
   if (!body) return '';
 
-  if (language === 'es') {
+  const spanishLanguages = new Set(['es']);
+  if (spanishLanguages.has(language)) {
     const esBlock = body.match(/<details>[\s\S]*?<summary>[\s\S]*?(?:español|spanish)[\s\S]*?<\/summary>([\s\S]*?)<\/details>/i);
     if (esBlock?.[1]?.trim()) return sanitizeReleaseNotes(esBlock[1]);
   }

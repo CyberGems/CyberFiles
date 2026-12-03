@@ -28,7 +28,7 @@ export function formatDateTimeForDisplay(
   timestamp: number | null | undefined,
   fallbackValue: string | undefined,
   mode: DateFormatMode,
-  language: 'es' | 'en',
+  language: string,
 ): string {
   const resolvedTimestamp = typeof timestamp === 'number' && Number.isFinite(timestamp)
     ? timestamp

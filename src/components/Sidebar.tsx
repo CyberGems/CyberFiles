@@ -36,6 +36,7 @@ import { getCustomFolderIcon, type SavedFolderIcons } from '../utils/folderIconP
 import { FolderIconRenderer } from './folderIconsData';
 import { SidebarContextMenu, type SidebarContextMenuItem, type SidebarContextMenuState } from './SidebarContextMenu';
 import { useLanguage } from '../locales/LanguageContext';
+import { intlLocale } from '../locales/languages';
 import { dismissAllTooltips, Tooltip, TooltipPreferenceContext } from './Tooltip';
 
 interface FolderTreeState {
@@ -463,7 +464,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         : recycleBinStatus.itemCount === 0
           ? t.sidebar.recycleBinEmpty
           : t.sidebar.recycleBinContents
-            .replace('{count}', new Intl.NumberFormat(language === 'es' ? 'es' : 'en').format(recycleBinStatus.itemCount))
+            .replace('{count}', new Intl.NumberFormat(intlLocale(language)).format(recycleBinStatus.itemCount))
             .replace('{size}', formatFileSize(recycleBinStatus.totalBytes));
 
   /* Right-click menus: every sidebar element builds its own action list, mirroring the

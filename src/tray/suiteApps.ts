@@ -6,7 +6,7 @@
 export interface SuiteApp {
   slug: string;
   name: string;
-  short: { es: string; en: string };
+  short: { es: string; en: string; de?: string };
   site: string;
 }
 

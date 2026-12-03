@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AlertTriangle, RotateCcw, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
+import { intlLocale } from '../locales/languages';
 import { NETWORK_PATH, RECENT_PATH, RECYCLE_BIN_PATH, SYSTEM_HOME_PATH } from '../types';
 import { Tooltip } from './Tooltip';
 import { DialogButton } from './DialogButton';
@@ -76,7 +77,7 @@ export function RecoveryModal({ isOpen, recovered, baseline, onRecover, onDiscar
 
   if (!isOpen) return null;
 
-  const savedAtLabel = new Date(recovered.savedAt).toLocaleString(language === 'es' ? 'es-CR' : 'en-US');
+  const savedAtLabel = new Date(recovered.savedAt).toLocaleString(intlLocale(language));
   const formatTabDisplayName = (value: string | null | undefined): string => {
     if (!value) return '—';
     if (value === SYSTEM_HOME_PATH) return t.sidebar.thisPc;

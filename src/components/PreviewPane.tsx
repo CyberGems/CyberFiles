@@ -6,6 +6,7 @@ import { formatFileSize, isPortablePath, isTextPreviewableFile } from '../utils/
 import { isTauriDesktop, loadNativeImageThumbnail, loadNativePdfPreviewUrl, loadNativeMediaPreviewUrl, loadNativeArchivePreview, calculateNativeFolderSizeBounded, cancelNativeFolderSizeCalculation, MAX_PDF_PREVIEW_BYTES, type NativeArchivePreview } from '../utils/nativeFileSystem';
 import { formatFolderContentLabel, loadFolderContentSummary, type FolderContentSummary } from '../utils/folderContent';
 import { useLanguage } from '../locales/LanguageContext';
+import { intlLocale } from '../locales/languages';
 import { Tooltip } from './Tooltip';
 
 function createPreviewScanJobId(): string {
@@ -434,7 +435,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
       return (
         <div className="flex h-full min-h-0 w-full flex-col text-left">
           <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3 py-2 text-[10px] text-neutral-400">
-            <span>{t.preview.archiveEntryCount.replace('{count}', preview.totalEntries.toLocaleString(language === 'es' ? 'es-CR' : 'en-US'))}</span>
+            <span>{t.preview.archiveEntryCount.replace('{count}', preview.totalEntries.toLocaleString(intlLocale(language)))}</span>
             <span className="truncate text-right">{t.preview.archiveExpandedSize.replace('{size}', formatFileSize(preview.totalBytes))}</span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
@@ -450,7 +451,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
                 </div>
               );
             })}
-            {preview.truncated && <div className="px-2 py-2 text-center text-[10px] text-neutral-500">{t.preview.archiveTruncated.replace('{count}', preview.entries.length.toLocaleString(language === 'es' ? 'es-CR' : 'en-US'))}</div>}
+            {preview.truncated && <div className="px-2 py-2 text-center text-[10px] text-neutral-500">{t.preview.archiveTruncated.replace('{count}', preview.entries.length.toLocaleString(intlLocale(language)))}</div>}
           </div>
         </div>
       );
@@ -591,8 +592,8 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
                 {item.isFolder && folderContent?.itemId === item.id && folderContent.status === 'done' && folderContent.summary && (
                   <div className="space-y-1.5 rounded-lg border border-cyan-400/20 bg-cyan-950/20 p-2.5">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">{t.preview.folderContents}</div>
-                    <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.folderFiles}</span><span className="text-right tabular-nums text-neutral-200">{folderContent.summary.fileCount.toLocaleString(language === 'es' ? 'es-CR' : 'en-US')}</span></div>
-                    <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.folderFolders}</span><span className="text-right tabular-nums text-neutral-200">{folderContent.summary.folderCount.toLocaleString(language === 'es' ? 'es-CR' : 'en-US')}</span></div>
+                    <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.folderFiles}</span><span className="text-right tabular-nums text-neutral-200">{folderContent.summary.fileCount.toLocaleString(intlLocale(language))}</span></div>
+                    <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.folderFolders}</span><span className="text-right tabular-nums text-neutral-200">{folderContent.summary.folderCount.toLocaleString(intlLocale(language))}</span></div>
                     <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.pane.folderContentTypeLabel}</span><span className="text-right text-neutral-200">{formatFolderContentLabel(folderContent.summary, t.pane.folderContentKinds)}</span></div>
                     <div className="flex items-center justify-between gap-3 text-neutral-400">
                       <span>{t.preview.folderTotalSize}</span>

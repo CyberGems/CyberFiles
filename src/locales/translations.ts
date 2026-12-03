@@ -1,5 +1,6 @@
 import en from './en.json';
 import es from './es.json';
+import de from './de.json';
 
 /**
  * One catalog per shipped language, loaded from `src/locales/<code>.json`.
@@ -10,9 +11,11 @@ import es from './es.json';
  * catalog with the same keys and one line here.
  */
 const esCatalog: typeof en = es;
+const deCatalog: typeof en = de;
 
 export const translations = {
   es: esCatalog,
+  de: deCatalog,
   en,
 };
 

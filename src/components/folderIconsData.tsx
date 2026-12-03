@@ -168,31 +168,19 @@ export function getBadgeColor(type: FolderBadgeType, customColor?: string): stri
   }
 }
 
-export function getBadgeDefaultLabel(type: FolderBadgeType, lang: 'es' | 'en'): string {
-  if (lang === 'es') {
-    switch (type) {
-      case 'in-progress': return 'En curso';
-      case 'done': return 'Listo';
-      case 'important': return 'Importante';
-      case 'urgent': return 'Urgente';
-      case 'archived': return 'Archivado';
-      default: return '';
-    }
-  } else {
-    switch (type) {
-      case 'in-progress': return 'WIP';
-      case 'done': return 'Done';
-      case 'important': return 'Important';
-      case 'urgent': return 'Urgent';
-      case 'archived': return 'Archived';
-      default: return '';
-    }
-  }
+const badgeDefaultLabels: Record<string, Record<string, string>> = {
+  es: { 'in-progress': 'En curso', 'done': 'Listo', 'important': 'Importante', 'urgent': 'Urgente', 'archived': 'Archivado' },
+  en: { 'in-progress': 'WIP', 'done': 'Done', 'important': 'Important', 'urgent': 'Urgent', 'archived': 'Archived' },
+  de: { 'in-progress': 'In Bearbeitung', 'done': 'Erledigt', 'important': 'Wichtig', 'urgent': 'Dringend', 'archived': 'Archiviert' },
+};
+
+export function getBadgeDefaultLabel(type: FolderBadgeType, lang: string): string {
+  return badgeDefaultLabels[lang]?.[type] ?? badgeDefaultLabels.en?.[type] ?? '';
 }
 
 export const FolderStatusBadge: React.FC<{
   badge?: FolderBadgeConfig;
-  language?: 'es' | 'en';
+  language?: string;
   className?: string;
 }> = ({ badge, language = 'es', className = '' }) => {
   if (!badge || badge.type === 'none') return null;

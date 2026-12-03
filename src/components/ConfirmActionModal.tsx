@@ -123,7 +123,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
                     </div>
                   </li>
                 ))}
-                {items.length > 20 && <li className="text-xs text-neutral-500">{language === 'es' ? `y ${items.length - 20} más...` : `and ${items.length - 20} more...`}</li>}
+                {items.length > 20 && <li className="text-xs text-neutral-500">{t.core.moreItems.replace('{count}', String(items.length - 20))}</li>}
               </ul>
             </div>
           )}

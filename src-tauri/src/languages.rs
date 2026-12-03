@@ -15,6 +15,7 @@ pub struct LanguageEntry {
 pub const LANGUAGES: &[LanguageEntry] = &[
     LanguageEntry { code: "en", html_lang: "en", intl_locale: "en-US", nsis_language: "English" },
     LanguageEntry { code: "es", html_lang: "es", intl_locale: "es-ES", nsis_language: "Spanish" },
+    LanguageEntry { code: "de", html_lang: "de", intl_locale: "de-DE", nsis_language: "German" },
 ];
 
 /// Resolves a system locale such as `es-ES`, `es_MX` or `pt-BR` to a shipped

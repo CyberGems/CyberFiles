@@ -52,7 +52,7 @@ function pickSuiteApps() {
   return picks;
 }
 
-function collectDiagnostics(language: 'es' | 'en'): Promise<string> {
+function collectDiagnostics(language: string): Promise<string> {
   const lines = [`CyberFiles ${__APP_VERSION__}`];
   return getTauriVersion()
     .then(version => { lines.push(`Tauri: ${version}`); })
@@ -69,7 +69,7 @@ function collectDiagnostics(language: 'es' | 'en'): Promise<string> {
 
 export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpdateAvailable }: AboutModalProps) {
   const { language, t } = useLanguage();
-  const { giveStar, starState, starLabel } = useGitHubStar(() => invoke<string>('star_repository'), language === 'es');
+  const { giveStar, starState, starLabel } = useGitHubStar(() => invoke<string>('star_repository'), language);
   const [status, setStatus] = useState<UpdateStatus>({ state: 'idle' });
   const [support, setSupport] = useState<UpdateSupport | null>(null);
   const [showDetails, setShowDetails] = useState(false);
@@ -228,10 +228,10 @@ export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpda
 
             <div className="flex items-center justify-center gap-2">
               {suiteApps.map(app => (
-                <Tooltip key={app.slug} label={app.short[language]} placement="top">
+                <Tooltip key={app.slug} label={app.short[language as 'en' | 'es' | 'de'] ?? app.short.en} placement="top">
                   <button
                     type="button"
-                    aria-label={`${app.name}: ${app.short[language]}`}
+                    aria-label={`${app.name}: ${app.short[language as 'en' | 'es' | 'de'] ?? app.short.en}`}
                     onClick={() => openExternal(app.site)}
                     className="cyberfiles-about-suite-btn grid h-10 w-10 place-items-center rounded-[10px] border-0 bg-transparent p-0 transition hover:bg-neutral-800/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-500/70"
                   >

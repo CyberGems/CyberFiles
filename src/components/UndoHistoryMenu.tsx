@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock3, Undo2 } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
+import { intlLocale } from '../locales/languages';
 import { CommandBarSplit, type ToolbarLabelPosition } from './CommandBarControl';
 
 export type UndoHistoryKind = 'rename' | 'create' | 'copy' | 'move' | 'extract' | 'compress' | 'recycle' | 'restore' | 'permanent-delete' | 'attributes';
@@ -24,8 +25,8 @@ interface UndoHistoryMenuProps {
   labelPosition: ToolbarLabelPosition;
 }
 
-function actionLabel(item: UndoHistoryItem, language: 'en' | 'es', translations: ReturnType<typeof useLanguage>['t']['toolbar']): string {
-  const name = item.name || (language === 'es' ? 'elementos' : 'items');
+function actionLabel(item: UndoHistoryItem, language: string, translations: ReturnType<typeof useLanguage>['t']['toolbar']): string {
+  const name = item.name || translations.itemsFallback;
   const count = item.count;
   const labels = translations.undoActions;
   switch (item.kind) {
@@ -51,7 +52,7 @@ export const UndoHistoryMenu: React.FC<UndoHistoryMenuProps> = ({ items, disable
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
   const latest = items[0];
-  const locale = language === 'es' ? 'es' : 'en';
+  const locale = intlLocale(language);
 
   useEffect(() => {
     if (!open) return;

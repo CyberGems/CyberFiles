@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, Eye, EyeOff, File, Folder, HardDrive, Keyboard, Li
 import { DriveInfo, FileItem, TabState, SYSTEM_HOME_PATH } from '../types';
 import { formatFileSize, isPortablePath, isSameOrDescendantPath } from '../utils/fileSystem';
 import { useLanguage } from '../locales/LanguageContext';
+import { intlLocale } from '../locales/languages';
 import { Tooltip } from './Tooltip';
 import { TransferOperationView, operationActionLabel } from './FileOperationModal';
 
@@ -106,13 +107,13 @@ export const StatusTooltipCard: React.FC<StatusTooltipCardProps> = ({
   </div>
 );
 
-function formatStorageSize(bytes: number, language: 'es' | 'en') {
+function formatStorageSize(bytes: number, language: string) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
   const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const value = bytes / (1024 ** unitIndex);
   const maximumFractionDigits = unitIndex >= 4 ? 2 : value >= 100 ? 0 : 1;
-  return `${new Intl.NumberFormat(language === 'es' ? 'es-CR' : 'en-US', {
+  return `${new Intl.NumberFormat(intlLocale(language), {
     maximumFractionDigits,
   }).format(value)} ${units[unitIndex]}`;
 }
@@ -147,7 +148,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  const locale = language === 'es' ? 'es-CR' : 'en-US';
+  const locale = intlLocale(language);
   const compactDateTime = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
@@ -260,22 +261,22 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
 
   const operationShortName = activeOperation
     ? activeOperation.kind === 'extract'
-      ? (language === 'es' ? 'Extrayendo' : 'Extracting')
+      ? (t.statusBar.extracting)
       : activeOperation.kind === 'compress'
-        ? (language === 'es' ? 'Comprimiendo' : 'Compressing')
+        ? (t.statusBar.compressing)
         : activeOperation.kind === 'delete'
-          ? (language === 'es' ? 'Eliminando' : 'Deleting')
+          ? (t.statusBar.deleting)
           : activeOperation.kind === 'recycle'
-            ? (language === 'es' ? 'A papelera' : 'Recycling')
+            ? (t.statusBar.recycling)
             : activeOperation.kind === 'restore'
-              ? (language === 'es' ? 'Restaurando' : 'Restoring')
+              ? (t.statusBar.restoring)
               : activeOperation.kind === 'create'
-                ? (language === 'es' ? 'Creando' : 'Creating')
+                ? (t.statusBar.creating)
                 : activeOperation.kind === 'rename'
-                  ? (language === 'es' ? 'Renombrando' : 'Renaming')
+                  ? (t.statusBar.renaming)
                   : activeOperation.kind === 'copy'
-                    ? (language === 'es' ? 'Copiando' : 'Copying')
-                    : (language === 'es' ? 'Moviendo' : 'Moving')
+                    ? (t.statusBar.copying)
+                    : (t.statusBar.moving)
     : '';
 
   const operationsTooltip = (
@@ -298,32 +299,32 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
       } : undefined}
       rows={[
         {
-          label: language === 'es' ? 'Estado' : 'Status',
+          label: t.statusBar.status,
           value: activeOperation
             ? (activeOperation.status === 'paused'
-              ? (language === 'es' ? 'En pausa' : 'Paused')
+              ? (t.statusBar.paused)
               : activeOperation.status === 'cancelling'
-                ? (language === 'es' ? 'Cancelando' : 'Cancelling')
-                : (language === 'es' ? 'En curso' : 'In progress'))
+                ? (t.statusBar.cancelling)
+                : (t.statusBar.in_progress))
             : pendingCount > 0
-              ? (language === 'es' ? 'En cola' : 'Queued')
+              ? (t.statusBar.queued)
               : completedIndicatorCount > 0
-                ? (language === 'es' ? 'Finalizada' : 'Completed')
-                : (language === 'es' ? 'Sin operaciones' : 'Idle'),
+                ? (t.statusBar.completed)
+                : (t.statusBar.idle),
           tone: activeOperation ? 'cyan' : failedIndicatorCount > 0 ? 'rose' : 'default',
         },
         ...(activeOperation ? [
-          { label: language === 'es' ? 'Elemento actual' : 'Current item', value: activeOperation.currentItem || activeOperation.sourcePaths[0] || '—' },
-          { label: language === 'es' ? 'Progreso' : 'Progress', value: activeOperation.totalItems ? `${activeOperation.itemsCompleted} / ${activeOperation.totalItems}` : `${activePercent}%`, tone: 'cyan' as const },
+          { label: t.statusBar.current_item, value: activeOperation.currentItem || activeOperation.sourcePaths[0] || '—' },
+          { label: t.statusBar.progress, value: activeOperation.totalItems ? `${activeOperation.itemsCompleted} / ${activeOperation.totalItems}` : `${activePercent}%`, tone: 'cyan' as const },
         ] : []),
         ...(queuedCount > 0 ? [
-          { label: language === 'es' ? 'En cola' : 'In queue', value: String(queuedCount), tone: 'amber' as const },
+          { label: t.statusBar.in_queue, value: String(queuedCount), tone: 'amber' as const },
         ] : []),
         ...(completedIndicatorCount > 0 ? [
-          { label: language === 'es' ? 'Completadas' : 'Completed', value: String(completedIndicatorCount) },
+          { label: t.statusBar.completed_2, value: String(completedIndicatorCount) },
         ] : []),
         ...(failedIndicatorCount > 0 ? [
-          { label: language === 'es' ? 'Con errores' : 'With errors', value: String(failedIndicatorCount), tone: 'rose' as const },
+          { label: t.statusBar.with_errors, value: String(failedIndicatorCount), tone: 'rose' as const },
         ] : []),
       ]}
     />
@@ -358,16 +359,16 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
             <span className="hidden max-w-[100px] truncate text-neutral-300 md:inline">{operationShortName}</span>
           </span>
         ) : pendingCount > 0 ? (
-          <span className="font-bold text-amber-300">{pendingCount} {language === 'es' ? 'en cola' : 'queued'}</span>
+          <span className="font-bold text-amber-300">{pendingCount} {t.statusBar.queued_2}</span>
         ) : showFailedIndicator ? (
           <span className="font-bold text-rose-400">! {failedIndicatorCount}</span>
         ) : showCompletedIndicator ? (
           <span className="flex items-center gap-1">
             <CheckCircle2 className="h-3 w-3 flex-shrink-0 text-emerald-400" />
-            <span className="font-bold text-emerald-300">{completedIndicatorCount} {language === 'es' ? 'completada' + (completedIndicatorCount === 1 ? '' : 's') : completedIndicatorCount === 1 ? 'done' : 'done'}</span>
+            <span className="font-bold text-emerald-300">{completedIndicatorCount} {completedIndicatorCount === 1 ? t.statusBar.completedIndicatorSingular : t.statusBar.completedIndicatorPlural}</span>
           </span>
         ) : (
-          <span className="hidden sm:inline">{language === 'es' ? 'Operaciones' : 'Operations'}</span>
+          <span className="hidden sm:inline">{t.statusBar.operations}</span>
         )}
       </button>
     </Tooltip>
@@ -492,9 +493,9 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
           </>
         ) : (
           <>
-            <Tooltip label={<StatusTooltipCard icon={<File className="h-4 w-4" />} title={t.statusBar.files} primary={`${formatCount(selectedFileItems.length)} / ${displayFileCount}`} rows={[{ label: t.statusBar.selected, value: formatCount(selectedFileItems.length), tone: 'cyan' }, { label: t.statusBar.inFolder, value: displayFileCount }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-400 font-bold">{language === 'es' ? 'Archivos:' : 'Files:'}</span><span className="text-yellow-300 font-bold">{selectedFileItems.length}/{displayFileCount}</span></div></Tooltip>
+            <Tooltip label={<StatusTooltipCard icon={<File className="h-4 w-4" />} title={t.statusBar.files} primary={`${formatCount(selectedFileItems.length)} / ${displayFileCount}`} rows={[{ label: t.statusBar.selected, value: formatCount(selectedFileItems.length), tone: 'cyan' }, { label: t.statusBar.inFolder, value: displayFileCount }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-400 font-bold">{t.statusBar.files_2}</span><span className="text-yellow-300 font-bold">{selectedFileItems.length}/{displayFileCount}</span></div></Tooltip>
 
-            <Tooltip label={<StatusTooltipCard icon={<Folder className="h-4 w-4" />} title={t.statusBar.folders} primary={`${formatCount(selectedFolderItems.length)} / ${displayFolderCount}`} rows={[{ label: t.statusBar.selected, value: formatCount(selectedFolderItems.length), tone: 'cyan' }, { label: t.statusBar.inFolder, value: displayFolderCount }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-400 font-bold">{language === 'es' ? 'Carpetas:' : 'Folders:'}</span><span className="text-yellow-300 font-bold">{selectedFolderItems.length}/{displayFolderCount}</span></div></Tooltip>
+            <Tooltip label={<StatusTooltipCard icon={<Folder className="h-4 w-4" />} title={t.statusBar.folders} primary={`${formatCount(selectedFolderItems.length)} / ${displayFolderCount}`} rows={[{ label: t.statusBar.selected, value: formatCount(selectedFolderItems.length), tone: 'cyan' }, { label: t.statusBar.inFolder, value: displayFolderCount }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-400 font-bold">{t.statusBar.folders_2}</span><span className="text-yellow-300 font-bold">{selectedFolderItems.length}/{displayFolderCount}</span></div></Tooltip>
 
             <Tooltip label={<StatusTooltipCard icon={<List className="h-4 w-4" />} title={t.statusBar.folderContents} primary={displayTotalCount} description={hasMoreItems ? t.pane.moreItemsAvailable : undefined} rows={[{ label: t.statusBar.files, value: displayFileCount }, { label: t.statusBar.folders, value: displayFolderCount }, { label: t.statusBar.selected, value: formatCount(selectedItemCount), tone: 'cyan' }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-400 font-bold">Total:</span><span className="text-yellow-300 font-bold">{displayTotalCount}</span></div></Tooltip>
             {hiddenItemsCount !== null && hiddenItemsCount > 0 && (
@@ -522,7 +523,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
               </Tooltip>
             )}
 
-            <Tooltip label={<StatusTooltipCard icon={<HardDrive className="h-4 w-4" />} title={t.statusBar.selectedSize} primary={formatFileSize(selectedTotalBytes)} rows={[{ label: t.statusBar.selected, value: formatFileSize(selectedTotalBytes), tone: 'cyan' }, { label: t.statusBar.folderFileSize, value: formatFileSize(folderTotalBytes) }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-300 font-bold">{formatFileSize(selectedTotalBytes)} {language === 'es' ? 'de' : 'of'} {formatFileSize(folderTotalBytes)}</span></div></Tooltip>
+            <Tooltip label={<StatusTooltipCard icon={<HardDrive className="h-4 w-4" />} title={t.statusBar.selectedSize} primary={formatFileSize(selectedTotalBytes)} rows={[{ label: t.statusBar.selected, value: formatFileSize(selectedTotalBytes), tone: 'cyan' }, { label: t.statusBar.folderFileSize, value: formatFileSize(folderTotalBytes) }]} />} placement="top"><div className="flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap"><span className="text-yellow-300 font-bold">{formatFileSize(selectedTotalBytes)} {t.statusBar.of} {formatFileSize(folderTotalBytes)}</span></div></Tooltip>
 
             {capacityDrive && (
               <Tooltip
@@ -571,7 +572,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
                     <div className={`h-full rounded-full ${driveUsageColor}`} style={{ width: `${driveUsedPct}%` }} />
                   </div>
                   <span className={`font-bold ${driveUsageTextColor}`}>{driveUsedPct}%</span>
-                  <span className="text-neutral-300">{formatStorageSize(freeDriveBytes, language)} {language === 'es' ? 'libres' : 'free'}</span>
+                  <span className="text-neutral-300">{formatStorageSize(freeDriveBytes, language)} {t.statusBar.free_2}</span>
                 </div>
               </Tooltip>
             )}
@@ -579,7 +580,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
             {capacityDrive && <Tooltip label={<StatusTooltipCard icon={<HardDrive className="h-4 w-4" />} title={t.statusBar.driveStorage.replace('{drive}', capacityDrive.letter)} primary={formatStorageSize(capacityDrive.totalBytes, language)} rows={[{ label: t.statusBar.used, value: formatStorageSize(capacityDrive.usedBytes, language), tone: driveUsedPct >= 90 ? 'rose' : driveUsedPct >= 75 ? 'amber' : 'default' }, { label: t.statusBar.free, value: formatStorageSize(freeDriveBytes, language), tone: 'cyan' }, { label: t.statusBar.total, value: formatStorageSize(capacityDrive.totalBytes, language) }]} />} placement="top"><div className="hidden md:flex items-center gap-1 px-2 py-0.5 bg-neutral-950 border border-neutral-800 text-[10px] whitespace-nowrap">
               <span className="text-neutral-400">Total:</span>
               <span className="text-yellow-300 font-bold">{formatStorageSize(capacityDrive.totalBytes, language)}</span>
-              <span className="text-neutral-400 ml-1">{language === 'es' ? 'Usado:' : 'Used:'}</span>
+              <span className="text-neutral-400 ml-1">{t.statusBar.used_2}</span>
               <span className="text-yellow-300 font-bold">{formatStorageSize(capacityDrive.usedBytes, language)}</span>
             </div></Tooltip>}
           </>
@@ -598,7 +599,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
           }`}
         >
           <Link2 className="w-3 h-3 text-neutral-400 flex-shrink-0" />
-          <span className="text-neutral-400 hidden xl:inline">{language === 'es' ? 'Ruta:' : 'Path:'}</span>
+          <span className="text-neutral-400 hidden xl:inline">{t.statusBar.path}</span>
           <span className="font-bold text-neutral-100">{pathLength}</span>
           <span className="text-neutral-500 text-[9px]">/ {MAX_PATH_WINDOWS} ch</span>
         </div></Tooltip>}

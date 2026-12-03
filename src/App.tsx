@@ -97,6 +97,7 @@ import type { UndoHistoryItem } from './components/UndoHistoryMenu';
 
 
 import { useLanguage } from './locales/LanguageContext';
+import { intlLocale } from './locales/languages';
 import { readPaneColumnPreferences, writePaneColumnPreferences } from './utils/fileColumnPreferences';
 import { readDeleteConfirmation, writeDeleteConfirmation, type DeleteConfirmationPreference } from './utils/deletePreferences';
 import { folderStylePathKey, folderStyleToCarry, readSavedFolderStyles, resolveAutoViewMode, resolveFolderStyle, savedFolderStyleForPath, writeSavedFolderStyles, type SavedFolderStyles } from './utils/folderStylePreferences';
@@ -1881,7 +1882,7 @@ export default function App() {
   const runCloseAction = useCallback(async (choice: 'hide' | 'quit', remember = rememberCloseChoice) => {
     if (choice === 'quit' && transferOperationsRef.current.some(operation => ['queued', 'awaiting-password', 'running', 'paused', 'cancelling'].includes(operation.status))) {
       void bringDesktopWindowToFront();
-      showToast(language === 'es' ? 'Espera a que terminen las transferencias antes de salir.' : 'Wait for transfers to finish before quitting.');
+      showToast(t.core.waitTransfersBeforeQuitting);
       return;
     }
     if (closeActionInProgress.current) return;
@@ -2111,7 +2112,7 @@ export default function App() {
     try {
       writeWorkspaceProfileStore(next);
     } catch {
-      showToast(language === 'es' ? 'No se pudieron guardar los perfiles en este dispositivo.' : 'Could not save profiles on this device.');
+      showToast(t.core.couldNotSaveProfiles);
     }
   }, [language, showToast]);
 
@@ -3525,10 +3526,10 @@ export default function App() {
             if (remembered) {
               reconnectPathsRef.current.delete(key);
               showToast(
-                currentLanguage === 'es' ? `Unidad conectada: ${letter}` : `Drive connected: ${letter}`,
+                t.core.driveConnected.replace('{letter}', letter),
                 remembered.path,
                 {
-                  label: currentLanguage === 'es' ? 'Volver a la carpeta' : 'Back to folder',
+                  label: t.core.backToFolder,
                   run: () => {
                     void handleNavigateRef.current(remembered.path, remembered.pane, true);
                   },
@@ -3536,11 +3537,11 @@ export default function App() {
               );
               continue;
             }
-            showToast(currentLanguage === 'es' ? `Unidad conectada: ${letter}` : `Drive connected: ${letter}`);
+            showToast(t.core.driveConnected.replace('{letter}', letter));
           }
         }
         if (removed.length > 0) {
-          showToast(currentLanguage === 'es' ? `Unidad retirada: ${removed.join(', ')}` : `Drive removed: ${removed.join(', ')}`);
+          showToast(t.core.driveRemoved.replace('{letters}', removed.join(', ')));
         }
         if (previousPortableDevices !== null) {
           const addedPortable = [...nextPortableDevices.entries()].filter(([key]) => !previousPortableDevices.has(key));
@@ -3553,7 +3554,7 @@ export default function App() {
                 t.core.deviceConnected.replace('{name}', label),
                 remembered.path,
                 {
-                  label: currentLanguage === 'es' ? 'Volver a la carpeta' : 'Back to folder',
+                  label: t.core.backToFolder,
                   run: () => {
                     void handleNavigateRef.current(remembered.path, remembered.pane, true);
                   },
@@ -3576,7 +3577,7 @@ export default function App() {
     } catch {
       setDrives([]);
       setSystemLocations([]);
-      showToast(language === 'es' ? 'No se pudieron consultar las ubicaciones del sistema.' : 'System locations could not be loaded.');
+      showToast(t.core.systemLocationsCouldNotLoad);
       return [];
     } finally {
       if (notifyDriveChanges) suppressFolderErrorRef.current = false;
@@ -3862,7 +3863,7 @@ export default function App() {
     const systemWorkspace = systemHomeWorkspace.current || targetTab?.history.includes(SYSTEM_HOME_PATH) === true;
     const workspaceRoot = nativeRootPath.current;
     if (targetPath !== RECYCLE_BIN_PATH && targetPath !== RECENT_PATH && targetPath !== NETWORK_PATH && workspaceRoot && !systemWorkspace && !isSameOrDescendantPath(targetPath, workspaceRoot)) {
-      showToast(language === 'es' ? 'Abre una unidad o carpeta para cambiar el espacio de trabajo.' : 'Open a drive or folder to change the workspace.');
+      showToast(t.core.openDriveOrFolderToChangeWorkspace);
       return;
     }
 
@@ -4120,7 +4121,7 @@ export default function App() {
         if (driveGone) {
           evictUnavailableDriveState(drivesRef.current);
         } else if (!suppressFolderErrorRef.current) {
-          showToast(language === 'es' ? 'No se pudo leer esta carpeta.' : 'This folder could not be read.');
+          showToast(t.core.folderCouldNotBeRead);
         }
       }
     } finally {
@@ -5446,9 +5447,7 @@ export default function App() {
           const hasPendingTransfers = transferOperationsRef.current.some(operation => ['queued', 'awaiting-password', 'running', 'paused', 'cancelling'].includes(operation.status));
           if (hasPendingTransfers) {
             await bringDesktopWindowToFront();
-            showToast(language === 'es'
-              ? 'Hay transferencias pendientes. Minimiza CyberFiles para dejarlas terminar.'
-              : 'Transfers are still pending. Minimize CyberFiles to let them finish.');
+            showToast(t.core.transfersPendingMinimize);
             return;
           }
           /* The tray Quit goes through the unsaved-changes gate; if a dialog opens,
@@ -6698,7 +6697,7 @@ export default function App() {
             .replace('{failed}', String(failures.length))
             .replace('{reason}', failures[0]));
         } else {
-          showToast(`${renamedPaths.length} ${language === 'es' ? 'elementos renombrados.' : 'items renamed.'}`);
+          showToast(t.core.itemsRenamed.replace('{count}', String(renamedPaths.length)));
         }
       } finally {
         setIsFileOperationBusy(false);
@@ -6743,7 +6742,7 @@ export default function App() {
         undo: { type: 'rename', pairs: undoPairs },
       });
     }
-    showToast(`${renames.length} ${language === 'es' ? 'elementos renombrados.' : 'items renamed.'}`);
+    showToast(t.core.itemsRenamed.replace('{count}', String(renames.length)));
     return true;
   }, [allFiles, isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, renameRecentPairs, showToast, t.core.conflict, t.core.invalidName, t.core.operationPartial, updateActiveTab, updateFlatDirectoriesForRenamedItems]);
 
@@ -7678,7 +7677,7 @@ export default function App() {
         if (currentTab.selectedIds.length > 0) {
           setIsBatchRenameOpen(true);
         } else {
-          showToast(language === 'es' ? 'Selecciona uno o más archivos para renombrar.' : 'Select one or more items to rename.');
+          showToast(t.core.selectOneOrMoreToRename);
         }
         return;
       }
@@ -9514,7 +9513,7 @@ export default function App() {
               items={[]}
               title={t.core.emptyRecycleBinTitle}
               description={t.core.emptyRecycleBinMessage
-                .replace('{count}', new Intl.NumberFormat(language === 'es' ? 'es' : 'en').format(recycleBinStatus?.itemCount ?? 0))
+                .replace('{count}', new Intl.NumberFormat(intlLocale(language)).format(recycleBinStatus?.itemCount ?? 0))
                 .replace('{size}', formatFileSize(recycleBinStatus?.totalBytes ?? 0))}
               confirmLabel={t.core.emptyRecycleBinConfirm}
               busyLabel={t.core.emptyRecycleBinBusy}
@@ -9529,7 +9528,7 @@ export default function App() {
               title={t.toolbar.flatViewConfirmTitle}
               description={t.toolbar.flatViewConfirmMessage.replace(
                 '{count}',
-                new Intl.NumberFormat(language === 'es' ? 'es' : 'en').format(currentDirectFolderCount ?? 0),
+                new Intl.NumberFormat(intlLocale(language)).format(currentDirectFolderCount ?? 0),
               )}
               confirmLabel={t.toolbar.flatViewConfirmAction}
               confirmVariant="secondary"

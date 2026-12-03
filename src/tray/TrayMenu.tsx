@@ -730,7 +730,7 @@ export function TrayMenu() {
             <div className="tray-group">
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => void invoke('hide_tray_menu').then(() => invoke('star_repository')).catch(console.error)}>
                 <span className="tray-item-icon"><Star size={14} /></span>
-                <span className="tray-item-label">{githubStarLabels[language === 'es' ? 'es' : 'en'].idle}</span>
+                <span className="tray-item-label">{githubStarLabels[language as keyof typeof githubStarLabels]?.idle ?? githubStarLabels.en.idle}</span>
               </button>
               <div role="separator" className="tray-sub-sep" />
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.docs)}>
@@ -809,7 +809,7 @@ export function TrayMenu() {
                   </span>
                   <span className="tray-suite-copy">
                     <span className="tray-suite-name">{app.name}</span>
-                    <span className="tray-suite-short">{app.short[language]}</span>
+                    <span className="tray-suite-short">{app.short[language as 'en' | 'es' | 'de'] ?? app.short.en}</span>
                   </span>
                 </button>
               ))}

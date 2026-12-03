@@ -342,7 +342,7 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {FOLDER_COLOR_PRESETS.map(preset => {
                     const isSelected = !isUsingCustomColor && selectedColorPreset === preset.id;
-                    const presetLabel = language === 'es' ? preset.nameEs : preset.nameEn;
+                    const presetLabel = ({ es: preset.nameEs, en: preset.nameEn } as Record<string,string>)[language] ?? preset.nameEn;
                     return (
                       <Tooltip key={preset.id} label={presetLabel} placement="top">
                         <button
@@ -515,7 +515,7 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
                 {filteredIcons.map(iconDef => {
                   const isSelected = selectedIconId === iconDef.id;
                   const IconComp = iconDef.icon;
-                  const iconName = language === 'es' ? iconDef.nameEs : iconDef.nameEn;
+                  const iconName = ({ es: iconDef.nameEs, en: iconDef.nameEn } as Record<string,string>)[language] ?? iconDef.nameEn;
                   const iconHex = selectedCategory === 'neutral' ? '#d4d4d4' : iconDef.hexColor;
 
                   return (

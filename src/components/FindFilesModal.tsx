@@ -111,7 +111,6 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
   onPreviewFile,
 }) => {
   const { t, language } = useLanguage();
-  const isSpanish = language === 'es';
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [visibleCount, setVisibleCount] = useState(75);
@@ -492,7 +491,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-neutral-100 flex items-center gap-2">
-                <span>{isSpanish ? 'Buscar archivos' : 'Search files'}</span>
+                <span>{t.findFiles.searchFilesButton}</span>
                 <kbd className="keyboard-hint">
                   Ctrl+F
                 </kbd>
@@ -523,7 +522,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={isSpanish ? 'Buscar por nombre, extensión o contenido (ej: informe, .pdf, presupuesto)...' : 'Search by name, extension, or content (e.g. report, .pdf, budget)...'}
+              placeholder={t.findFiles.searchPlaceholder}
               className="w-full bg-neutral-950 text-neutral-100 placeholder-neutral-500 pl-9 pr-36 py-2.5 rounded-lg border border-neutral-700 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 outline-none text-sm font-sans"
             />
             {query && (
@@ -878,9 +877,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
               })}
               {searchResults.matches.length > visibleMatches.length && (
                 <div className="py-2.5 text-center text-[11px] text-neutral-500">
-                  {isSpanish 
-                    ? `Mostrando ${visibleMatches.length} de ${searchResults.matches.length} resultados (desplázate para ver más)`
-                    : `Showing ${visibleMatches.length} of ${searchResults.matches.length} results (scroll down to load more)`}
+                  {t.findFiles.showingMore.replace('{visible}', String(visibleMatches.length)).replace('{total}', String(searchResults.matches.length))}
                 </div>
               )}
             </>

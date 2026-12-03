@@ -229,7 +229,6 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
     action();
   };
 
-  const tTitlebar = (es: string, en: string) => language === 'es' ? es : en;
 
   return (
     <header
@@ -238,11 +237,11 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
       onDoubleClick={toggleFromTitlebarDoubleClick}
     >
       <div className="flex h-full min-w-0 flex-1 items-center">
-        <Tooltip label={tTitlebar('Acerca de CyberFiles', 'About CyberFiles')} shortcut="F1" placement="bottom">
+        <Tooltip label={t.windowTitleBar.about_cyberfiles} shortcut="F1" placement="bottom">
           <button
             type="button"
             data-titlebar-no-drag=""
-            aria-label={tTitlebar('Acerca de CyberFiles', 'About CyberFiles')}
+            aria-label={t.windowTitleBar.about_cyberfiles}
             onClick={onOpenAbout}
             className="ml-3 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-neutral-300 transition-colors hover:bg-neutral-800/80 hover:text-neutral-100"
           >
@@ -258,7 +257,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
       <div className="flex h-full w-[min(23rem,40vw)] min-w-0 shrink items-center gap-1.5" data-titlebar-no-drag="">
         <button type="button" onClick={onOpenSearch} aria-label={t.findFiles.title} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-cyan-900/80 bg-neutral-900 px-2.5 text-left text-xs text-neutral-400 transition-colors hover:border-cyan-700 hover:bg-neutral-800 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70">
           <Search className="h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">{tTitlebar('Buscar archivos y contenido', 'Search files and content')}</span>
+          <span className="min-w-0 flex-1 truncate">{t.windowTitleBar.search_files_and_content}</span>
           <kbd className="keyboard-hint hidden shrink-0 sm:inline">Ctrl+F</kbd>
         </button>
         <Tooltip label={t.commandPalette.openTooltip} shortcut="Ctrl+K" placement="bottom">
@@ -285,11 +284,11 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
           </Tooltip>
 
           <div className="relative" ref={moreRegionRef} data-titlebar-no-drag="">
-            <Tooltip label={tTitlebar('Más opciones', 'More options')} shortcut="Alt+M" placement="bottom">
+            <Tooltip label={t.windowTitleBar.more_options} shortcut="Alt+M" placement="bottom">
               <button
                 ref={moreButtonRef}
                 type="button"
-                aria-label={tTitlebar('Más opciones', 'More options')}
+                aria-label={t.windowTitleBar.more_options}
                 aria-haspopup="menu"
                 aria-expanded={moreMenuOpen}
                 onClick={() => setMoreMenuOpen(open => !open)}
@@ -302,7 +301,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
             {moreMenuOpen && (
               <div
                 role="menu"
-                aria-label={tTitlebar('Más opciones', 'More options')}
+                aria-label={t.windowTitleBar.more_options}
                 className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-2xl"
               >
                 <Tooltip label={t.header.shortcutsTooltip} placement="left">
@@ -314,7 +313,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-200 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
                   >
                     <Keyboard className="h-4 w-4 text-cyan-400" />
-                    <span className="flex-1">{tTitlebar('Atajos de teclado', 'Keyboard shortcuts')}</span>
+                    <span className="flex-1">{t.windowTitleBar.keyboard_shortcuts}</span>
                     <kbd className="keyboard-hint">?</kbd>
                   </button>
                 </Tooltip>
@@ -328,22 +327,22 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
                   >
                     <Globe className="h-4 w-4 text-cyan-400" />
                     <span className="flex-1">{t.header.switchLanguage}</span>
-                    <span className="font-sans text-[10px] text-neutral-500">{language === 'es' ? 'EN' : 'ES'}</span>
+                    <span className="font-sans text-[10px] text-neutral-500">{t.windowTitleBar.otherLanguageLabel}</span>
                   </button>
                 </Tooltip>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none" aria-haspopup="menu" aria-expanded={helpMenuOpen}
                   onClick={() => setHelpMenuOpen(!helpMenuOpen)}>
-                  <HelpCircle className="h-4 w-4" /><span>{tTitlebar('Ayuda', 'Help')}</span><ChevronRight className="ml-auto h-4 w-4" />
+                  <HelpCircle className="h-4 w-4" /><span>{t.windowTitleBar.help}</span><ChevronRight className="ml-auto h-4 w-4" />
                 </button>
-                {helpMenuOpen && <div role="menu" aria-label={tTitlebar('Ayuda', 'Help')}
+                {helpMenuOpen && <div role="menu" aria-label={t.windowTitleBar.help}
                   onKeyDown={event => { if (event.key === 'ArrowLeft') { setHelpMenuOpen(false); (event.currentTarget.previousElementSibling as HTMLButtonElement)?.focus(); } }}>
                   <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
                     onClick={() => closeMenuAnd(() => { void invoke('star_repository').catch(console.error); })}>
-                    <Star className="h-4 w-4" /><span>{tTitlebar('Dar una estrella en GitHub', 'Star on GitHub')}</span>
+                    <Star className="h-4 w-4" /><span>{t.windowTitleBar.star_on_github}</span>
                   </button>
                   <div role="separator" className="mx-2 my-1 border-t border-neutral-800" />
 
-                <Tooltip label={tTitlebar('Acerca de CyberFiles', 'About CyberFiles')} placement="left">
+                <Tooltip label={t.windowTitleBar.about_cyberfiles} placement="left">
                   <button
                     type="button"
                     role="menuitem"
@@ -351,7 +350,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
                   >
                     <Info className="h-4 w-4 text-neutral-400" />
-                    <span className="flex-1">{tTitlebar('Acerca de CyberFiles', 'About CyberFiles')}</span>
+                    <span className="flex-1">{t.windowTitleBar.about_cyberfiles}</span>
                   </button>
                 </Tooltip>
                 </div>}
@@ -379,10 +378,10 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
             <>
             <div className="mx-1 h-6 w-px bg-neutral-800" />
 
-            <Tooltip label={tTitlebar('Minimizar', 'Minimize')} shortcut={isMaximized ? undefined : 'Win+↓'} placement="bottom">
+            <Tooltip label={t.windowTitleBar.minimize} shortcut={isMaximized ? undefined : 'Win+↓'} placement="bottom">
               <button
                 type="button"
-                aria-label={tTitlebar('Minimizar', 'Minimize')}
+                aria-label={t.windowTitleBar.minimize}
                 onClick={handleMinimize}
                 className="flex h-9 w-10 items-center justify-center text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
               >
@@ -390,10 +389,10 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
               </button>
             </Tooltip>
 
-            <Tooltip label={isMaximized ? tTitlebar('Restaurar', 'Restore') : tTitlebar('Maximizar', 'Maximize')} shortcut={isMaximized ? 'Win+↓' : 'Win+↑'} placement="bottom">
+            <Tooltip label={isMaximized ? t.windowTitleBar.restore : t.windowTitleBar.maximize} shortcut={isMaximized ? 'Win+↓' : 'Win+↑'} placement="bottom">
               <button
                 type="button"
-                aria-label={isMaximized ? tTitlebar('Restaurar', 'Restore') : tTitlebar('Maximizar', 'Maximize')}
+                aria-label={isMaximized ? t.windowTitleBar.restore : t.windowTitleBar.maximize}
                 onClick={toggleMaximize}
                 className="flex h-9 w-10 items-center justify-center text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
               >
@@ -415,10 +414,10 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
               </button>
             </Tooltip>
 
-            <Tooltip label={tTitlebar('Cerrar', 'Close')} shortcut="Alt+F4" placement="bottom">
+            <Tooltip label={t.windowTitleBar.close} shortcut="Alt+F4" placement="bottom">
               <button
                 type="button"
-                aria-label={tTitlebar('Cerrar', 'Close')}
+                aria-label={t.windowTitleBar.close}
                 onClick={() => runWindowCommand('close', () => appWindow.close())}
                 className="flex h-9 w-10 items-center justify-center text-neutral-400 transition-colors hover:bg-rose-600 hover:text-white"
               >
