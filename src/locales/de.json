@@ -38,5 +38,21 @@
     "shortcutsTooltip": "Übersicht der Tastenkürzel (?)",
     "language": "Sprache",
     "switchLanguage": "Zu Español wechseln"
+  },
+  "closeWindow": {
+    "title": "CyberFiles schließen",
+    "description": "Was soll CyberFiles tun, wenn du dieses Fenster schließt?",
+    "remember": "Meine Auswahl merken",
+    "rememberDescription": "Beim nächsten Schließen des Fensters automatisch deine Auswahl für Infobereich oder Beenden verwenden.",
+    "cancel": "Abbrechen",
+    "exit": "CyberFiles beenden",
+    "exitDescription": "Beendet die Anwendung. Zuvor wird nach ungespeicherten Änderungen gefragt.",
+    "hideToTray": "In den Infobereich minimieren",
+    "hideToTrayDescription": "Blendet das Fenster aus. CyberFiles läuft im Hintergrund weiter.",
+    "keys": {
+      "escape": "Esc",
+      "space": "Leertaste"
+    },
+    "closeFailed": "Die Aktion zum Schließen konnte nicht abgeschlossen werden. Bitte versuche es erneut."
   }
 }
