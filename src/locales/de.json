@@ -125,5 +125,25 @@
     "authFailedAccessDenied": "Der Server hat den Zugriff mit diesen Anmeldeinformationen verweigert.",
     "authFailedGeneric": "Die Authentifizierung bei der Netzwerkressource ist fehlgeschlagen (Code {code}).",
     "connectedToast": "Verbunden mit {path}"
+  },
+  "mapNetworkDriveModal": {
+    "title": "Netzlaufwerk verbinden",
+    "subtitle": "Weise einem freigegebenen Ordner im Netzwerk einen lokalen Laufwerksbuchstaben zu.",
+    "driveLabel": "Laufwerk",
+    "folderLabel": "Ordner (UNC-Pfad)",
+    "folderPlaceholder": "\\\\server\\share oder \\\\192.168.1.10\\ordner",
+    "reconnectAtSignIn": "Bei der Anmeldung erneut verbinden",
+    "useDifferentCredentials": "Mit anderen Anmeldeinformationen verbinden",
+    "noAvailableLetters": "Es sind keine Laufwerksbuchstaben verfügbar (D:–Z:).",
+    "submit": "Fertig stellen",
+    "submitting": "Wird verbunden…",
+    "mappedToast": "Laufwerk {drive} mit {path} verbunden",
+    "disconnectedToast": "Netzlaufwerk {drive} getrennt.",
+    "disconnectFailedToast": "Netzlaufwerk {drive} konnte nicht getrennt werden.",
+    "errorDriveInUse": "Der gewählte Laufwerksbuchstabe wird bereits verwendet.",
+    "errorPathNotFound": "Der angegebene Netzwerkpfad wurde nicht gefunden. Prüfe Server- und Freigabenamen.",
+    "errorConflict": "Windows hat bereits eine aktive Verbindung zu diesem Server mit anderen Anmeldeinformationen (Fehler 1219).",
+    "errorAuthFailed": "Zugriff verweigert oder ungültige Anmeldeinformationen für diesen freigegebenen Ordner.",
+    "errorGeneric": "Das Netzlaufwerk konnte nicht verbunden werden (Code {code})."
   }
 }
