@@ -87,13 +87,13 @@
     "placeholder": "Digite um comando ou busque",
     "noResults": "Nenhum comando encontrado.",
     "groups": {
-      "actions": "ACES",
-      "view": "VER E LAYOUT",
-      "navigation": "NAVEGAO",
+      "actions": "AÇÕES",
+      "view": "MOSTRAR E LAYOUT",
+      "navigation": "NAVEGAÇÃO",
       "quickAccess": "ACESSO RÁPIDO",
       "drives": "DRIVE",
-      "recent": "RECENTES FOLDERS",
-      "windows": "LOCALIZAES DE VENDAS"
+      "recent": "PASTAS RECENTES",
+      "windows": "LOCALIZAÇÕES DO WINDOWS"
     },
     "commands": {
       "searchFiles": "Pesquisar arquivos",
@@ -995,8 +995,8 @@
     "loadMoreFolders": "Carregar mais pastas",
     "loadNextFolderPage": "Carregar a próxima página de pastas",
     "quickAccessSortManual": "Manual",
-    "quickAccessSortName": "AZ",
-    "quickAccessSortNameDescending": "ZA",
+    "quickAccessSortName": "A–Z",
+    "quickAccessSortNameDescending": "Z–A",
     "copyLeftToRight": "Copiar",
     "copyRightToLeft": "Copiar",
     "moveLeftToRight": "Mover",
