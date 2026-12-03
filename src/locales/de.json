@@ -8,5 +8,10 @@
     "selectAll": "Alles auswählen",
     "delete": "Löschen",
     "pasteAndGo": "Einfügen und öffnen"
+  },
+  "app": {
+    "title": "CyberFiles",
+    "subtitle": "Schneller Datei-Explorer für Windows mit zwei Bereichen",
+    "stageBadge": "Entwicklung"
   }
 }
