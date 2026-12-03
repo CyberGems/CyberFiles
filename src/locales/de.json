@@ -90,5 +90,40 @@
     "rightPane": "Rechter Bereich",
     "recover": "Sitzung wiederherstellen",
     "discard": "Änderungen verwerfen"
+  },
+  "closeWindow": {
+    "title": "CyberFiles schließen",
+    "description": "Was soll CyberFiles tun, wenn du dieses Fenster schließt?",
+    "remember": "Meine Auswahl merken",
+    "rememberDescription": "Beim nächsten Schließen des Fensters automatisch deine Auswahl für Infobereich oder Beenden verwenden.",
+    "cancel": "Abbrechen",
+    "exit": "CyberFiles beenden",
+    "exitDescription": "Beendet die Anwendung. Zuvor wird nach ungespeicherten Änderungen gefragt.",
+    "hideToTray": "In den Infobereich minimieren",
+    "hideToTrayDescription": "Blendet das Fenster aus. CyberFiles läuft im Hintergrund weiter.",
+    "keys": {
+      "escape": "Esc",
+      "space": "Leertaste"
+    },
+    "closeFailed": "Die Aktion zum Schließen konnte nicht abgeschlossen werden. Bitte versuche es erneut."
+  },
+  "networkAuthModal": {
+    "title": "Netzwerkanmeldeinformationen",
+    "subtitle": "Gib deine Anmeldeinformationen ein, um dich bei diesem Server oder freigegebenen Ordner anzumelden.",
+    "targetLabel": "Netzwerkressource",
+    "usernameLabel": "Benutzername",
+    "usernamePlaceholder": "benutzername, DOMÄNE\\\\benutzername oder benutzer@domäne",
+    "passwordLabel": "Kennwort",
+    "passwordPlaceholder": "Netzwerkkennwort",
+    "showPassword": "Kennwort anzeigen",
+    "hidePassword": "Kennwort ausblenden",
+    "rememberCredentials": "Meine Anmeldeinformationen im Windows-Anmeldeinformationsmanager speichern",
+    "connect": "Verbinden",
+    "connecting": "Wird verbunden…",
+    "authFailedLogon": "Benutzername oder Kennwort ist falsch. Prüfe deine Anmeldeinformationen und versuche es erneut.",
+    "authFailedConflict": "Windows hat bereits eine offene Sitzung zu diesem Server mit anderen Anmeldeinformationen (Fehler 1219).",
+    "authFailedAccessDenied": "Der Server hat den Zugriff mit diesen Anmeldeinformationen verweigert.",
+    "authFailedGeneric": "Die Authentifizierung bei der Netzwerkressource ist fehlgeschlagen (Code {code}).",
+    "connectedToast": "Verbunden mit {path}"
   }
 }
