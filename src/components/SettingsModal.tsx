@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Compass, Download, ExternalLink, FolderOpen, Info, Keyboard, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
 import { Tooltip } from './Tooltip';
 import { DialogButton } from './DialogButton';
@@ -918,7 +919,7 @@ export function SettingsModal({
               )}
               {searchActive ? (
                 <span role="status" aria-live="polite" className="whitespace-nowrap text-[10px] font-medium text-neutral-400">
-                  {searchResultCount === 1 ? t.settings.searchResultCount : t.settings.searchResultsCount.replace('{count}', String(searchResultCount))}
+                  {plural(language, searchResultCount, t.settings.searchResultCount, t.settings.searchResultsCount.replace('{count}', String(searchResultCount)))}
                 </span>
               ) : <kbd className="keyboard-hint text-neutral-500">Ctrl+F</kbd>}
             </div>

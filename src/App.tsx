@@ -98,6 +98,7 @@ import type { UndoHistoryItem } from './components/UndoHistoryMenu';
 
 import { useLanguage } from './locales/LanguageContext';
 import { intlLocale } from './locales/languages';
+import { plural } from './locales/plural';
 import { readPaneColumnPreferences, writePaneColumnPreferences } from './utils/fileColumnPreferences';
 import { readDeleteConfirmation, writeDeleteConfirmation, type DeleteConfirmationPreference } from './utils/deletePreferences';
 import { folderStylePathKey, folderStyleToCarry, readSavedFolderStyles, resolveAutoViewMode, resolveFolderStyle, savedFolderStyleForPath, writeSavedFolderStyles, type SavedFolderStyles } from './utils/folderStylePreferences';
@@ -6451,11 +6452,11 @@ export default function App() {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
       await navigator.clipboard.writeText(items.map(item => item.path).join('\n'));
       showToast(
-        items.length === 1 ? t.sidebar.copyPathSuccess : t.sidebar.copyPathsSuccess,
+        plural(language, items.length, t.sidebar.copyPathSuccess, t.sidebar.copyPathsSuccess),
         items.length === 1 ? items[0].path : undefined,
       );
     } catch {
-      showToast(items.length === 1 ? t.sidebar.copyPathFailure : t.sidebar.copyPathsFailure);
+      showToast(plural(language, items.length, t.sidebar.copyPathFailure, t.sidebar.copyPathsFailure));
     }
   }, [showToast, t.sidebar.copyPathFailure, t.sidebar.copyPathSuccess, t.sidebar.copyPathsFailure, t.sidebar.copyPathsSuccess]);
 
@@ -6591,9 +6592,12 @@ export default function App() {
         );
       } else {
         showToast(
-          updatedCount === 1
-            ? t.fileAttributes.successOne
-            : t.fileAttributes.successMany.replace('{count}', String(updatedCount)),
+          plural(
+            language,
+            updatedCount,
+            t.fileAttributes.successOne,
+            t.fileAttributes.successMany.replace('{count}', String(updatedCount)),
+          ),
         );
       }
       return { applied: true };

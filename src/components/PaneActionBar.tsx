@@ -36,6 +36,7 @@ import {
 import { ArchiveExtractionMode, FileItem, ViewMode, type IconZoomLevel } from '../types';
 import { KeyboardShortcutContent } from './KeyboardShortcut';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { Tooltip } from './Tooltip';
 import { usePortalMenuPlacement } from '../hooks/usePortalMenuPlacement';
 import {
@@ -154,7 +155,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
   viewModesLocked = false,
   actions,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRootRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -322,7 +323,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
   const selectionTooltip = (
     <div className="space-y-1">
       <p className="font-medium text-neutral-100">
-        {(selectedItems.length === 1 ? t.sidebar.oneItemSelected : t.sidebar.manyItemsSelected)
+        {plural(language, selectedItems.length, t.sidebar.oneItemSelected, t.sidebar.manyItemsSelected)
           .replace('{count}', String(selectedItems.length))}
       </p>
       <div className="space-y-0.5">
@@ -545,7 +546,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
     /* Last in the group in both states: the folder menu closes with its own copy-path entry. */
     contextGroup.push({
       key: 'copy-path',
-      label: selectedItems.length === 1 ? t.sidebar.copySelectedPath : t.sidebar.copySelectedPaths,
+      label: plural(language, selectedItems.length, t.sidebar.copySelectedPath, t.sidebar.copySelectedPaths),
       icon: <ClipboardCopy className="h-3.5 w-3.5 text-neutral-300" />,
       onSelect: () => actions.onCopyPath(selectedItems),
     });

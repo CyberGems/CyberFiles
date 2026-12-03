@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Archive, FolderOpen, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { DialogButton } from './DialogButton';
 import { Tooltip } from './Tooltip';
 
@@ -63,7 +64,7 @@ export function CreateZipModal({ defaultName, itemCount, targetPath, onClose, on
 
         <div className="space-y-4 p-4">
           <div className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5">
-            <div className="text-xs font-medium text-neutral-200">{t.createZip.includedSummary.replace('{count}', String(itemCount)).replace('{item}', itemCount === 1 ? t.createZip.itemSingular : t.createZip.itemPlural)}</div>
+            <div className="text-xs font-medium text-neutral-200">{t.createZip.includedSummary.replace('{count}', String(itemCount)).replace('{item}', plural(language, itemCount, t.createZip.itemSingular, t.createZip.itemPlural))}</div>
             <div className="mt-1 flex min-w-0 items-center gap-2">
               <div className="min-w-0 flex-1 truncate text-xs text-neutral-500">{destination}</div>
               <Tooltip label={t.createZip.chooseDestination} placement="top">

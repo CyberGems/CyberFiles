@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock3, Undo2 } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { intlLocale } from '../locales/languages';
 import { CommandBarSplit, type ToolbarLabelPosition } from './CommandBarControl';
 
@@ -34,14 +35,14 @@ function actionLabel(item: UndoHistoryItem, language: string, translations: Retu
       ? labels.renameMany.replace('{count}', String(count))
       : labels.rename.replace('{name}', name);
     case 'create': return labels.create.replace('{name}', name);
-    case 'copy': return (count === 1 ? labels.copyOne : labels.copy).replace('{count}', String(count));
-    case 'move': return (count === 1 ? labels.moveOne : labels.move).replace('{count}', String(count));
+    case 'copy': return plural(language, count, labels.copyOne, labels.copy).replace('{count}', String(count));
+    case 'move': return plural(language, count, labels.moveOne, labels.move).replace('{count}', String(count));
     case 'extract': return labels.extract.replace('{name}', name);
     case 'compress': return labels.compress.replace('{name}', name);
-    case 'recycle': return (count === 1 ? labels.recycleOne : labels.recycle).replace('{count}', String(count));
-    case 'restore': return (count === 1 ? labels.restoreOne : labels.restore).replace('{count}', String(count));
-    case 'permanent-delete': return (count === 1 ? labels.permanentDeleteOne : labels.permanentDelete).replace('{count}', String(count));
-    case 'attributes': return (count === 1 ? labels.attributesOne : labels.attributesMany).replace('{count}', String(count));
+    case 'recycle': return plural(language, count, labels.recycleOne, labels.recycle).replace('{count}', String(count));
+    case 'restore': return plural(language, count, labels.restoreOne, labels.restore).replace('{count}', String(count));
+    case 'permanent-delete': return plural(language, count, labels.permanentDeleteOne, labels.permanentDelete).replace('{count}', String(count));
+    case 'attributes': return plural(language, count, labels.attributesOne, labels.attributesMany).replace('{count}', String(count));
   }
 }
 

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { formatFileSize } from '../utils/fileSystem';
 import { translations } from '../locales/translations';
+import { plural } from '../locales/plural';
 import type { Language } from '../locales/translations';
 import { intlLocale } from '../locales/languages';
 import { Tooltip } from './Tooltip';
@@ -114,19 +115,16 @@ export function operationActionLabel(operation: TransferOperationView, language:
     if (count === 0 || operation.sourcePaths[0] === '::recycle-bin::') {
       return t.operations.emptying_recycle_bin;
     }
-    return count === 1
-      ? t.operations.deletingPermanentlyOne.replace('{count}', String(count))
-      : t.operations.deletingPermanently.replace('{count}', String(count));
+    return plural(language, count, t.operations.deletingPermanentlyOne, t.operations.deletingPermanently)
+      .replace('{count}', String(count));
   }
   if (operation.kind === 'recycle') {
-    return count === 1
-      ? t.operations.movingToRecycleBinOne.replace('{count}', String(count))
-      : t.operations.movingToRecycleBin.replace('{count}', String(count));
+    return plural(language, count, t.operations.movingToRecycleBinOne, t.operations.movingToRecycleBin)
+      .replace('{count}', String(count));
   }
   if (operation.kind === 'restore') {
-    return count === 1
-      ? t.operations.restoringOne.replace('{count}', String(count))
-      : t.operations.restoring.replace('{count}', String(count));
+    return plural(language, count, t.operations.restoringOne, t.operations.restoring)
+      .replace('{count}', String(count));
   }
   if (operation.kind === 'create') {
     if (operation.archiveName === 'folder') {
@@ -141,19 +139,18 @@ export function operationActionLabel(operation: TransferOperationView, language:
     return t.operations.created_file;
   }
   if (operation.kind === 'rename') {
-    return count === 1
-      ? t.operations.renamingOne.replace('{count}', String(count))
-      : t.operations.renaming.replace('{count}', String(count));
+    return plural(language, count, t.operations.renamingOne, t.operations.renaming)
+      .replace('{count}', String(count));
   }
   if (operation.kind === 'attributes') {
     return t.operations.updatingTimestampsAttributes.replace('{count}', String(count));
   }
-  if (operation.kind === 'copy') return count === 1
-    ? t.operations.copyingOne.replace('{count}', String(count))
-    : t.operations.copying.replace('{count}', String(count));
-  return count === 1
-    ? t.operations.movingOne.replace('{count}', String(count))
-    : t.operations.moving.replace('{count}', String(count));
+  if (operation.kind === 'copy') {
+    return plural(language, count, t.operations.copyingOne, t.operations.copying)
+      .replace('{count}', String(count));
+  }
+  return plural(language, count, t.operations.movingOne, t.operations.moving)
+    .replace('{count}', String(count));
 }
 
 export function sourceLabel(operation: TransferOperationView, language: string): string {
@@ -406,7 +403,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </h2>
             <p className="text-xs text-neutral-400">
               {pendingCount > 0
-                ? (pendingCount === 1 ? t.operations.pendingCountOne : t.operations.pendingCountMany).replace('{count}', String(pendingCount))
+                ? plural(language, pendingCount, t.operations.pendingCountOne, t.operations.pendingCountMany).replace('{count}', String(pendingCount))
                 : (t.operations.no_pending_operations)}
             </p>
           </div>

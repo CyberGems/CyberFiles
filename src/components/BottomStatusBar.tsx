@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, Eye, EyeOff, File, Folder, HardDrive, Keyboard, Li
 import { DriveInfo, FileItem, TabState, SYSTEM_HOME_PATH } from '../types';
 import { formatFileSize, isPortablePath, isSameOrDescendantPath } from '../utils/fileSystem';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { intlLocale } from '../locales/languages';
 import { Tooltip } from './Tooltip';
 import { TransferOperationView, operationActionLabel } from './FileOperationModal';
@@ -365,7 +366,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
         ) : showCompletedIndicator ? (
           <span className="flex items-center gap-1">
             <CheckCircle2 className="h-3 w-3 flex-shrink-0 text-emerald-400" />
-            <span className="font-bold text-emerald-300">{completedIndicatorCount} {completedIndicatorCount === 1 ? t.statusBar.completedIndicatorSingular : t.statusBar.completedIndicatorPlural}</span>
+            <span className="font-bold text-emerald-300">{completedIndicatorCount} {plural(language, completedIndicatorCount, t.statusBar.completedIndicatorSingular, t.statusBar.completedIndicatorPlural)}</span>
           </span>
         ) : (
           <span className="hidden sm:inline">{t.statusBar.operations}</span>

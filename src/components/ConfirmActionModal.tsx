@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, File, Folder, X } from 'lucide-react';
 import { FileItem } from '../types';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { Tooltip } from './Tooltip';
 import { DialogButton } from './DialogButton';
 
@@ -111,7 +112,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
           {items.length > 0 && (
             <div className="rounded-lg border border-neutral-800 bg-neutral-950/70 p-3">
               <div className="mb-2 text-[11px] font-medium text-neutral-500">
-                {items.length === 1 ? t.core.deleteItemOne : t.core.deleteItems.replace('{count}', String(items.length))}
+                {plural(language, items.length, t.core.deleteItemOne, t.core.deleteItems.replace('{count}', String(items.length)))}
               </div>
               <ul className="max-h-40 space-y-2 overflow-y-auto">
                 {items.slice(0, 20).map(item => (

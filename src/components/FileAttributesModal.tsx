@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { FileItem } from '../types';
 import { useLanguage } from '../locales/LanguageContext';
+import { plural } from '../locales/plural';
 import { DialogButton } from './DialogButton';
 import { Tooltip } from './Tooltip';
 import {
@@ -52,7 +53,7 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
   onClose,
   onApply,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const applyButtonRef = useRef<HTMLButtonElement>(null);
 
   const [snapshots, setSnapshots] = useState<NativeFileMetadataSnapshot[]>([]);
@@ -545,9 +546,12 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
     </div>
   );
 
-  const subtitle = items.length === 1
-    ? t.fileAttributes.subtitleOne.replace('{name}', items[0].name)
-    : t.fileAttributes.subtitleMany.replace('{count}', String(items.length));
+  const subtitle = plural(
+    language,
+    items.length,
+    t.fileAttributes.subtitleOne.replace('{name}', items[0]?.name ?? ''),
+    t.fileAttributes.subtitleMany.replace('{count}', String(items.length)),
+  );
 
   return (
     <div
