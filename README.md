@@ -176,7 +176,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 
 ### 🎨 Customization
 - **3 themes**: CyberFiles (dark with a cyan accent), Gray and Light
-- **Bilingual UI**: complete English and Spanish interface
+- **Multilingual UI**: English, Spanish and German interface with one JSON catalog per language, and the remaining suite languages queued
 - **Date formats**: application style, system locale or ISO
 - **Display options**: recent-item highlighting and hidden-item styling with your own colors, image thumbnails in tooltips, optional notification banners and tooltips
 - **Interface scale and toasts**: lister text size with scaled rows and headers, and a toast duration from 1.5 to 15 seconds with hover pause and a close button
@@ -196,7 +196,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 2. Run the NSIS installer, or extract the portable ZIP and start `CyberFiles.exe`
 3. Follow the welcome screen to choose language, theme, folder style and startup behavior
 
-The installer offers a per-user or a system-wide installation; the system-wide option may ask for administrator approval. Setup is branded with the CyberFiles artwork and follows the system language, English or Spanish, and the final setup page offers to run CyberFiles as soon as setup finishes. When the Microsoft Edge WebView2 Evergreen Runtime is missing, setup downloads its bootstrapper, so an internet connection is needed during installation.
+The installer offers a per-user or a system-wide installation; the system-wide option may ask for administrator approval. Setup is branded with the CyberFiles artwork and offers the six suite languages in a selection dialog that applies to the installer only; the app keeps its own language setting and follows Windows on first run. The final setup page offers to run CyberFiles as soon as setup finishes. When the Microsoft Edge WebView2 Evergreen Runtime is missing, setup downloads its bootstrapper, so an internet connection is needed during installation.
 
 The release assets include `SHA256SUMS.txt` with checksums for both packages, so you can verify a download before running it.
 
@@ -262,7 +262,7 @@ CyberFiles/
 ├── src/                        React frontend
 │   ├── components/             Panes, tabs, dialogs, settings, preview, tray-adjacent UI
 │   ├── hooks/                  External OS drag-and-drop hook
-│   ├── locales/                English and Spanish strings
+│   ├── locales/                One JSON catalog per language (English, Spanish, German)
 │   ├── themes/                 Theme context
 │   ├── tray/                   Tray window, suite catalog and styling
 │   ├── utils/                  Filesystem helpers, workspaces, search index, preferences
@@ -313,9 +313,10 @@ npm run dev
 npm test
 npm run test:native
 npm run check
+npm run i18n:check
 ```
 
-`npm test` runs the TypeScript unit tests, `npm run test:native` runs the Rust tests, and `npm run check` runs the type check and the frontend build.
+`npm test` runs the TypeScript unit tests, `npm run test:native` runs the Rust tests, `npm run check` runs the type check and the frontend build, and `npm run i18n:check` verifies that every catalog covers the referenced keys with matching placeholders and plural forms.
 
 #### Build
 
@@ -349,7 +350,7 @@ See [File Operations and Safety](https://github.com/CyberGems/CyberFiles/wiki/Fi
 
 ### 🤝 Contributing
 
-Contributions are welcome. Please open an issue describing the change before starting large work, and submit pull requests against the main branch. Keep user-facing text available in both English and Spanish.
+Contributions are welcome. Please open an issue describing the change before starting large work, and submit pull requests against the main branch. Keep every user-facing string in all shipped languages and update every catalog in the same change; `npm run i18n:check` verifies the catalogs.
 
 ### 🙏 Acknowledgments
 

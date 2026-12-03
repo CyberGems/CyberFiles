@@ -174,7 +174,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 
 ### 🎨 Personalización
 - **3 temas**: CyberFiles (oscuro con acento cian), Gris y Claro
-- **Interfaz bilingüe**: interfaz completa en inglés y español
+- **Interfaz multilingüe**: interfaz en inglés, español y alemán con un catálogo JSON por idioma, y el resto de idiomas de la suite en cola
 - **Formatos de fecha**: estilo de la aplicación, configuración regional del sistema o ISO
 - **Opciones de visualización**: resaltado de elementos recientes y estilo de elementos ocultos con tus propios colores, miniaturas de imágenes en tooltips, avisos y tooltips opcionales
 - **Escala de la interfaz y avisos**: tamaño de texto del listador con filas y cabeceras escaladas, y duración de los avisos de 1,5 a 15 segundos con pausa al pasar el cursor y botón de cierre
@@ -194,7 +194,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 2. Ejecuta el instalador NSIS, o extrae el ZIP portable y abre `CyberFiles.exe`
 3. Sigue la pantalla de bienvenida para elegir idioma, tema, estilo de carpetas y comportamiento al iniciar
 
-El instalador ofrece una instalación por usuario o para todo el sistema; la opción para todo el sistema puede pedir aprobación de administrador. El instalador usa la ilustración de CyberFiles y sigue el idioma del sistema, inglés o español. Si falta el entorno Microsoft Edge WebView2 Evergreen Runtime, el instalador descarga su bootstrapper, por lo que necesitas conexión a internet durante la instalación.
+El instalador ofrece una instalación por usuario o para todo el sistema; la opción para todo el sistema puede pedir aprobación de administrador. El instalador usa la ilustración de CyberFiles y ofrece los seis idiomas de la suite en un diálogo de selección que solo se aplica al instalador; la app conserva su propio ajuste de idioma y sigue Windows en el primer inicio. Si falta el entorno Microsoft Edge WebView2 Evergreen Runtime, el instalador descarga su bootstrapper, por lo que necesitas conexión a internet durante la instalación.
 
 Los archivos de la versión incluyen `SHA256SUMS.txt` con las sumas de comprobación de ambos paquetes, para que puedas verificar una descarga antes de ejecutarla.
 
@@ -260,7 +260,7 @@ CyberFiles/
 ├── src/                        Frontend React
 │   ├── components/             Paneles, pestañas, diálogos, ajustes, vista previa
 │   ├── hooks/                  Hook de arrastre externo del sistema
-│   ├── locales/                Textos en inglés y español
+│   ├── locales/                Un catálogo JSON por idioma (inglés, español, alemán)
 │   ├── themes/                 Contexto de temas
 │   ├── tray/                   Ventana de bandeja, catálogo de la suite y estilos
 │   ├── utils/                  Utilidades de archivos, espacios de trabajo, índice de búsqueda
@@ -311,9 +311,10 @@ npm run dev
 npm test
 npm run test:native
 npm run check
+npm run i18n:check
 ```
 
-`npm test` ejecuta las pruebas unitarias de TypeScript, `npm run test:native` las de Rust y `npm run check` la comprobación de tipos y la compilación del frontend.
+`npm test` ejecuta las pruebas unitarias de TypeScript, `npm run test:native` las de Rust, `npm run check` la comprobación de tipos y la compilación del frontend, y `npm run i18n:check` verifica que cada catálogo cubra las claves referenciadas con los mismos marcadores y formas plurales.
 
 #### Compilación
 
@@ -347,7 +348,7 @@ Consulta [Operaciones de archivos y seguridad](https://github.com/CyberGems/Cybe
 
 ### 🤝 Contribuir
 
-Las contribuciones son bienvenidas. Abre un issue describiendo el cambio antes de empezar un trabajo grande y envía pull requests contra la rama principal. Mantén los textos visibles para el usuario disponibles en inglés y en español.
+Las contribuciones son bienvenidas. Abre un issue describiendo el cambio antes de empezar un trabajo grande y envía pull requests contra la rama principal. Mantén cada texto visible para el usuario en todos los idiomas que se envían y actualiza todos los catálogos en el mismo cambio; `npm run i18n:check` verifica los catálogos.
 
 ### 🙏 Agradecimientos
 
