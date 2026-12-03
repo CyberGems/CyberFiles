@@ -1,6 +1,7 @@
 import { AppWindow, Check, FolderSync, Monitor, Palette, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../locales/LanguageContext';
+import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
 import {
   fetchAutostartStatus,
@@ -220,9 +221,10 @@ export function OnboardingWelcome({
                 <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
                   <label className="grid gap-2 text-xs font-medium text-neutral-300">
                     {t.settings.language}
-                    <select value={language} onChange={event => setLanguage(event.target.value as 'es' | 'en')} style={{ colorScheme: theme === 'light' ? 'light' : 'dark' }} className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-sm text-neutral-100 outline-none focus:border-cyan-400">
-                      <option value="es" className="bg-neutral-900 text-neutral-100">{t.settings.spanish}</option>
-                      <option value="en" className="bg-neutral-900 text-neutral-100">{t.settings.english}</option>
+                    <select value={language} onChange={event => setLanguage(event.target.value)} style={{ colorScheme: theme === 'light' ? 'light' : 'dark' }} className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-sm text-neutral-100 outline-none focus:border-cyan-400">
+                      {LANGUAGE_OPTIONS.map(option => (
+                        <option key={option.value} value={option.value} className="bg-neutral-900 text-neutral-100">{option.label}</option>
+                      ))}
                     </select>
                   </label>
                 </div>

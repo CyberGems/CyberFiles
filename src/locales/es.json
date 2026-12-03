@@ -532,8 +532,6 @@
     "preserveSearchKeepDescription": "Mantiene el texto y filtros para la próxima vez que abras el buscador.",
     "preserveSearchDiscard": "Descartar búsqueda",
     "preserveSearchDiscardDescription": "Limpia la búsqueda automáticamente al cerrar para empezar en blanco.",
-    "spanish": "Español",
-    "english": "English",
     "close": "Cerrar",
     "openTooltip": "Abrir configuración",
     "showOnboarding": "Mostrar bienvenida",

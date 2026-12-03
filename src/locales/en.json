@@ -532,8 +532,6 @@
     "preserveSearchKeepDescription": "Keeps the text and filters for the next time you open search.",
     "preserveSearchDiscard": "Discard search",
     "preserveSearchDiscardDescription": "Clears the search automatically upon closing to start fresh.",
-    "spanish": "Español",
-    "english": "English",
     "close": "Close",
     "openTooltip": "Open settings",
     "showOnboarding": "Show welcome screen",

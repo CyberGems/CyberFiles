@@ -20,7 +20,8 @@
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
     "build:installer": "tauri build --bundles nsis",
     "build:portable": "tauri build --no-bundle && npm run package:portable",
-    "package:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1"
+    "package:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1",
+    "i18n:check": "node scripts/check-i18n.cjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

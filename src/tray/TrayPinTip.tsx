@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { Check, ChevronUp, X } from 'lucide-react';
 import { translations, type Language } from '../locales/translations';
-import { resolveLanguage } from '../locales/languages';
+import { htmlLang, resolveLanguage } from '../locales/languages';
 
 type AppTheme = 'cyberfiles' | 'gray' | 'light';
 
@@ -85,7 +85,7 @@ export function TrayPinTip() {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.documentElement.lang = language;
+    document.documentElement.lang = htmlLang(language);
     const raf = requestAnimationFrame(() => reportHeight());
     return () => cancelAnimationFrame(raf);
   }, [theme, language, automatic, reportHeight]);

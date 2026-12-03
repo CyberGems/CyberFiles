@@ -48,3 +48,6 @@ jobs:
 
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Localization
+        run: npm run i18n:check
