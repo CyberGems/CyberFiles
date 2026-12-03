@@ -176,7 +176,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 
 ### 🎨 Customization
 - **3 themes**: CyberFiles (dark with a cyan accent), Gray and Light
-- **Multilingual UI**: English, Spanish and German interface with one JSON catalog per language, and the remaining suite languages queued
+- **Multilingual UI**: English, Spanish, German and French interface with one JSON catalog per language, and the remaining suite languages queued
 - **Date formats**: application style, system locale or ISO
 - **Display options**: recent-item highlighting and hidden-item styling with your own colors, image thumbnails in tooltips, optional notification banners and tooltips
 - **Interface scale and toasts**: lister text size with scaled rows and headers, and a toast duration from 1.5 to 15 seconds with hover pause and a close button
@@ -262,7 +262,7 @@ CyberFiles/
 ├── src/                        React frontend
 │   ├── components/             Panes, tabs, dialogs, settings, preview, tray-adjacent UI
 │   ├── hooks/                  External OS drag-and-drop hook
-│   ├── locales/                One JSON catalog per language (English, Spanish, German)
+│   ├── locales/                One JSON catalog per language (English, Spanish, German, French)
 │   ├── themes/                 Theme context
 │   ├── tray/                   Tray window, suite catalog and styling
 │   ├── utils/                  Filesystem helpers, workspaces, search index, preferences

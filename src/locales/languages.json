@@ -21,6 +21,13 @@
       "htmlLang": "de",
       "intlLocale": "de-DE",
       "nsisLanguage": "German"
+    },
+    {
+      "code": "fr",
+      "nativeName": "Français",
+      "htmlLang": "fr",
+      "intlLocale": "fr-FR",
+      "nsisLanguage": "French"
     }
   ]
 }
