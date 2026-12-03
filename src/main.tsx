@@ -2,7 +2,7 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import { LanguageProvider } from './locales/LanguageContext';
+import { LanguageProvider, resolveInitialLanguage } from './locales/LanguageContext';
 import { revealDesktopWindow } from './utils/desktopWindow';
 import { ThemeProvider } from './themes/ThemeContext';
 import { DesktopOnlyNotice } from './components/DesktopOnlyNotice';
@@ -30,23 +30,29 @@ window.addEventListener('vite:preloadError', event => {
   window.location.reload();
 });
 
-// Keep the dark shell visible until React has committed its first frame. The
-// native window itself remains hidden until this point in Tauri mode.
-// Scheduled before the first render: a synchronous failure there would otherwise leave the
-// native window hidden behind a shell that never fades in.
-window.requestAnimationFrame(() => {
-  window.requestAnimationFrame(() => {
-    document.getElementById('root')?.classList.add('cyberfiles-ready');
-    void revealDesktopWindow();
-  });
-});
+/* The language is resolved before the first render: on a machine set to Spanish, waiting for an
+   effect would paint the interface in English for a frame and then swap it. */
+async function bootstrap() {
+  const initialLanguage = await resolveInitialLanguage();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider>
-      <LanguageProvider>
-        <AppErrorBoundary>{isTauriDesktop ? <App /> : <DesktopOnlyNotice />}</AppErrorBoundary>
-      </LanguageProvider>
-    </ThemeProvider>
-  </StrictMode>,
-);
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <LanguageProvider initialLanguage={initialLanguage}>
+          <AppErrorBoundary>{isTauriDesktop ? <App /> : <DesktopOnlyNotice />}</AppErrorBoundary>
+        </LanguageProvider>
+      </ThemeProvider>
+    </StrictMode>,
+  );
+
+  // Keep the dark shell visible until React has committed its first frame. The
+  // native window itself remains hidden until this point in Tauri mode.
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      document.getElementById('root')?.classList.add('cyberfiles-ready');
+      void revealDesktopWindow();
+    });
+  });
+}
+
+void bootstrap();

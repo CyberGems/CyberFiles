@@ -14,6 +14,7 @@
     "clean": "node -e \"for (const path of ['dist']) { require('fs').rmSync(path, { recursive: true, force: true }); }\"",
     "lint": "tsc --noEmit",
     "check": "npm run lint && npm run build",
+    "i18n:sync": "node scripts/sync-languages.mjs",
     "test": "npm run test:unit",
     "test:unit": "tsx --test src/utils/fileSystem.test.ts src/utils/externalDrop.test.ts src/utils/searchIndex.test.ts src/utils/folderStylePreferences.test.ts src/utils/mouseGesture.test.ts src/utils/folderIconPreferences.test.ts src/utils/systemIntegration.test.ts src/utils/locations.test.ts src/utils/fileAttributes.test.ts",
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",

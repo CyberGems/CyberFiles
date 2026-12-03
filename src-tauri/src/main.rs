@@ -2,6 +2,7 @@
 
 mod github_star;
 mod github_star_cli;
+mod languages;
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -44,7 +45,8 @@ struct RuntimeInfo {
 }
 
 struct TrayMenuState {
-    english: Mutex<bool>,
+    /// Language code the tray window renders with, resolved against the registry.
+    language: Mutex<String>,
     shortcut_hint: Mutex<Option<String>>,
     tray: Mutex<Option<TrayIcon<tauri::Wry>>>,
 }
@@ -6446,11 +6448,20 @@ fn toggle_main_window(app: &tauri::AppHandle) {
     }
 }
 
+/// The language the operating system is set to, resolved against the shipped
+/// registry. The frontend asks once, on the first run, when no language has
+/// been chosen yet. A locale the app does not ship resolves to the default.
+#[tauri::command]
+fn detect_system_language() -> String {
+    let locale = sys_locale::get_locale().unwrap_or_default();
+    languages::resolve_locale(&locale).to_string()
+}
+
 #[tauri::command]
 fn set_tray_language(language: String, app: tauri::AppHandle) -> Result<(), String> {
-    let english = language == "en";
     if let Some(state) = app.try_state::<TrayMenuState>() {
-        *state.english.lock().map_err(|error| error.to_string())? = english;
+        let resolved = languages::resolve_locale(&language).to_string();
+        *state.language.lock().map_err(|error| error.to_string())? = resolved;
     }
     Ok(())
 }
@@ -7025,7 +7036,7 @@ struct TrayMenuSnapshot {
     /// One of "visible", "minimized" or "hidden".
     window_state: &'static str,
     hotkey: Option<String>,
-    english: bool,
+    language: String,
     version: &'static str,
     flyout_side: &'static str,
     vertical_align: &'static str,
@@ -7033,16 +7044,20 @@ struct TrayMenuSnapshot {
 
 #[tauri::command]
 fn get_tray_menu_state(app: tauri::AppHandle) -> TrayMenuSnapshot {
-    let (english, hotkey) = if let Some(state) = app.try_state::<TrayMenuState>() {
-        let english = state.english.lock().map(|value| *value).unwrap_or(false);
+    let (language, hotkey) = if let Some(state) = app.try_state::<TrayMenuState>() {
+        let language = state
+            .language
+            .lock()
+            .map(|value| value.clone())
+            .unwrap_or_else(|_| languages::DEFAULT_LANGUAGE.to_string());
         let hotkey = state
             .shortcut_hint
             .lock()
             .ok()
             .and_then(|value| value.clone());
-        (english, hotkey)
+        (language, hotkey)
     } else {
-        (false, None)
+        (languages::DEFAULT_LANGUAGE.to_string(), None)
     };
     let window_state = match app.get_webview_window("main") {
         Some(window) if window.is_minimized().unwrap_or(false) => "minimized",
@@ -7053,7 +7068,7 @@ fn get_tray_menu_state(app: tauri::AppHandle) -> TrayMenuSnapshot {
     TrayMenuSnapshot {
         window_state,
         hotkey,
-        english,
+        language,
         version: env!("CARGO_PKG_VERSION"),
         flyout_side,
         vertical_align,
@@ -11156,7 +11171,11 @@ fn main() {
             config_path: shortcut_config_path,
         })
         .manage(TrayMenuState {
-            english: Mutex::new(false),
+            // The tray can open before the main window has mounted, so it starts
+            // from the system language and the frontend updates it afterwards.
+            language: Mutex::new(
+                languages::resolve_locale(&sys_locale::get_locale().unwrap_or_default()).to_string(),
+            ),
             shortcut_hint: Mutex::new(None),
             tray: Mutex::new(None),
         })
@@ -11352,6 +11371,7 @@ fn main() {
             github_star::star_repository,
             runtime_info,
             is_portable_build,
+            detect_system_language,
             update_download::download_update_package,
             update_download::cancel_update_download,
             update_download::apply_update_package,
@@ -11947,5 +11967,56 @@ mod folder_scan_cancellation_tests {
         assert_eq!(apply_time_offset_ms(base, 0, "hours"), base);
         assert_eq!(apply_time_offset_ms(Some(1_000), -5, "seconds"), Some(0));
         assert_eq!(apply_time_offset_ms(None, 5, "hours"), None);
+    }
+}
+
+#[cfg(test)]
+mod language_registry_tests {
+    use super::languages;
+
+    #[test]
+    fn the_default_language_is_one_the_app_ships() {
+        assert!(languages::LANGUAGES
+            .iter()
+            .any(|entry| entry.code == languages::DEFAULT_LANGUAGE));
+    }
+
+    #[test]
+    fn locales_resolve_to_a_shipped_code() {
+        assert_eq!(languages::resolve_locale("es-ES"), "es");
+        assert_eq!(languages::resolve_locale("es_MX"), "es");
+        assert_eq!(languages::resolve_locale("ES"), "es");
+        assert_eq!(languages::resolve_locale("en-US"), "en");
+        assert_eq!(languages::resolve_locale(""), languages::DEFAULT_LANGUAGE);
+        assert_eq!(languages::resolve_locale("ja-JP"), languages::DEFAULT_LANGUAGE);
+    }
+
+    #[test]
+    fn the_platform_reports_a_locale_the_registry_can_resolve() {
+        let locale = sys_locale::get_locale().expect("the platform should report a locale");
+        let resolved = languages::resolve_locale(&locale);
+        assert!(languages::LANGUAGES.iter().any(|entry| entry.code == resolved));
+    }
+}
+
+#[cfg(test)]
+mod tray_language_tests {
+    use super::{languages, TrayMenuSnapshot};
+
+    /// The tray window reads `language` from this payload. It used to read a
+    /// boolean `english`, which could not name a third language.
+    #[test]
+    fn the_snapshot_reports_a_language_code() {
+        let snapshot = TrayMenuSnapshot {
+            window_state: "hidden",
+            hotkey: None,
+            language: languages::DEFAULT_LANGUAGE.to_string(),
+            version: "0.0.0",
+            flyout_side: "left",
+            vertical_align: "bottom",
+        };
+        let json = serde_json::to_value(&snapshot).expect("the snapshot serializes");
+        assert_eq!(json["language"], languages::DEFAULT_LANGUAGE);
+        assert!(json.get("english").is_none());
     }
 }

@@ -558,7 +558,7 @@ export async function loadNativeImageThumbnail(path: string): Promise<string | n
   }
 }
 
-export async function setNativeTrayLanguage(language: 'es' | 'en') {
+export async function setNativeTrayLanguage(language: string) {
   if (!isTauriDesktop()) return;
   await invoke('set_tray_language', { language });
 }

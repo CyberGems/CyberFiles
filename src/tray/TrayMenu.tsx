@@ -26,6 +26,7 @@ import {
   Star,
 } from 'lucide-react';
 import { translations, type Language } from '../locales/translations';
+import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from '../locales/languages';
 import { NETWORK_PATH, RECENT_PATH, SYSTEM_HOME_PATH } from '../types';
 import { CYBERFILES_REPO, CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS } from './suiteApps';
 import './tray.css';
@@ -38,7 +39,7 @@ type TrayVerticalAlign = 'bottom' | 'top';
 interface TrayMenuSnapshot {
   windowState: TrayWindowState;
   hotkey: string | null;
-  english: boolean;
+  language: string;
   version: string;
   flyoutSide?: TrayFlyoutSide;
   verticalAlign?: TrayVerticalAlign;
@@ -56,7 +57,7 @@ const RECENT_FOLDER_PATHS_KEY = 'cyberfiles_recent_folder_paths_v1';
 const INITIAL_SNAPSHOT: TrayMenuSnapshot = {
   windowState: 'hidden',
   hotkey: null,
-  english: false,
+  language: DEFAULT_LANGUAGE,
   version: __APP_VERSION__,
   flyoutSide: 'left',
   verticalAlign: 'bottom',
@@ -123,15 +124,16 @@ function readRecentFolderShortcuts(pinnedPaths: Set<string>): TrayFolderShortcut
 }
 
 /** The tray window shares localStorage with the main window, so the language
- * and theme stored there are always current when the menu opens. */
-function readLanguage(fallbackEnglish: boolean): Language {
+ * and theme stored there are always current when the menu opens. Without a
+ * stored choice it follows the language the backend resolved at startup. */
+function readLanguage(fallback: string): Language {
   try {
     const saved = localStorage.getItem('cyberfiles_lang');
-    if (saved === 'es' || saved === 'en') return saved;
+    if (saved && LANGUAGE_CODES.includes(saved)) return saved as Language;
   } catch {
     // Ignore storage failures and fall back to the backend value.
   }
-  return fallbackEnglish ? 'en' : 'es';
+  return resolveLanguage(fallback) as Language;
 }
 
 function readTheme() {
@@ -147,7 +149,9 @@ function readTheme() {
 export function TrayMenu() {
   const [snapshot, setSnapshot] = useState<TrayMenuSnapshot>(INITIAL_SNAPSHOT);
   const [stageVisible, setStageVisible] = useState(false);
-  const [language, setLanguage] = useState<Language>('es');
+  const [language, setLanguage] = useState<Language>(() =>
+    readLanguage(DEFAULT_LANGUAGE)
+  );
   const [activeFlyout, setActiveFlyout] = useState<TrayFlyoutId | null>(null);
   const [pinnedFolders, setPinnedFolders] = useState<TrayFolderShortcut[]>([]);
   const [recentFolders, setRecentFolders] = useState<TrayFolderShortcut[]>([]);
@@ -311,9 +315,9 @@ export function TrayMenu() {
     try {
       const next = await invoke<TrayMenuSnapshot>('get_tray_menu_state');
       setSnapshot(next);
-      setLanguage(readLanguage(next.english));
+      setLanguage(readLanguage(next.language));
     } catch {
-      setLanguage(readLanguage(false));
+      setLanguage(readLanguage(DEFAULT_LANGUAGE));
     }
     if (reveal) {
       setStageVisible(true);
