@@ -25,6 +25,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatFileSize } from '../utils/fileSystem';
+import { translations } from '../locales/translations';
+import type { Language } from '../locales/translations';
+import { intlLocale } from '../locales/languages';
 import { Tooltip } from './Tooltip';
 import type { NativeTransferProgress } from '../utils/nativeFileSystem';
 import type { ArchiveExtractionMode } from '../types';
@@ -82,103 +85,103 @@ function elapsedLabel(seconds: number): string {
 }
 
 export function displayPath(path: string, language: 'en' | 'es' = 'es'): string {
+  const t = translations[language as Language];
   if (!path) return '';
-  if (path === '::recycle-bin::') return language === 'es' ? 'Papelera de reciclaje' : 'Recycle Bin';
+  if (path === '::recycle-bin::') return t.operations.recycle_bin;
   return path.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\/, '');
 }
 
 export function statusLabel(operation: TransferOperationView, language: 'en' | 'es'): string {
-  const spanish = language === 'es';
+  const t = translations[language as Language];
   switch (operation.status) {
-    case 'queued': return spanish ? 'En cola' : 'Queued';
-    case 'awaiting-password': return spanish ? 'Contraseña requerida' : 'Password required';
-    case 'running': return spanish ? 'En curso' : 'In progress';
-    case 'paused': return spanish ? 'En pausa' : 'Paused';
-    case 'cancelling': return spanish ? 'Cancelando…' : 'Cancelling…';
-    case 'completed': return spanish ? 'Completada' : 'Completed';
-    case 'failed': return spanish ? 'Con errores' : 'Failed';
-    case 'cancelled': return spanish ? 'Cancelada' : 'Cancelled';
+    case 'queued': return t.operations.queued;
+    case 'awaiting-password': return t.operations.password_required;
+    case 'running': return t.operations.in_progress;
+    case 'paused': return t.operations.paused;
+    case 'cancelling': return t.operations.cancelling;
+    case 'completed': return t.operations.completed;
+    case 'failed': return t.operations.failed;
+    case 'cancelled': return t.operations.cancelled;
   }
 }
 
 export function operationActionLabel(operation: TransferOperationView, language: 'en' | 'es'): string {
-  const spanish = language === 'es';
+  const t = translations[language as Language];
   const count = operation.sourcePaths.length;
-  if (operation.kind === 'extract') return spanish ? 'Extrayendo archivo' : 'Extracting archive';
-  if (operation.kind === 'compress') return spanish ? 'Creando archivo ZIP' : 'Creating ZIP archive';
+  if (operation.kind === 'extract') return t.operations.extracting_archive;
+  if (operation.kind === 'compress') return t.operations.creating_zip_archive;
   if (operation.kind === 'delete') {
     if (count === 0 || operation.sourcePaths[0] === '::recycle-bin::') {
-      return spanish ? 'Vaciando papelera de reciclaje' : 'Emptying Recycle Bin';
+      return t.operations.emptying_recycle_bin;
     }
-    return spanish
-      ? `Eliminando permanentemente ${count} ${count === 1 ? 'elemento' : 'elementos'}`
-      : `Permanently deleting ${count} ${count === 1 ? 'item' : 'items'}`;
+    return count === 1
+      ? t.operations.deletingPermanentlyOne.replace('{count}', String(count))
+      : t.operations.deletingPermanently.replace('{count}', String(count));
   }
   if (operation.kind === 'recycle') {
-    return spanish
-      ? `Enviando a papelera ${count} ${count === 1 ? 'elemento' : 'elementos'}`
-      : `Moving ${count} ${count === 1 ? 'item' : 'items'} to Recycle Bin`;
+    return count === 1
+      ? t.operations.movingToRecycleBinOne.replace('{count}', String(count))
+      : t.operations.movingToRecycleBin.replace('{count}', String(count));
   }
   if (operation.kind === 'restore') {
-    return spanish
-      ? `Restaurando ${count} ${count === 1 ? 'elemento' : 'elementos'}`
-      : `Restoring ${count} ${count === 1 ? 'item' : 'items'}`;
+    return count === 1
+      ? t.operations.restoringOne.replace('{count}', String(count))
+      : t.operations.restoring.replace('{count}', String(count));
   }
   if (operation.kind === 'create') {
     if (operation.archiveName === 'folder') {
-      return spanish ? 'Carpeta creada' : 'Created folder';
+      return t.operations.created_folder;
     }
     if (operation.archiveName === 'shortcut') {
-      return spanish ? 'Acceso directo creado' : 'Created shortcut';
+      return t.operations.created_shortcut;
     }
     if (operation.archiveName === 'image') {
-      return spanish ? 'Imagen pegada' : 'Pasted image';
+      return t.operations.pasted_image;
     }
-    return spanish ? 'Archivo creado' : 'Created file';
+    return t.operations.created_file;
   }
   if (operation.kind === 'rename') {
-    return spanish
-      ? `Renombrando ${count} ${count === 1 ? 'elemento' : 'elementos'}`
-      : `Renaming ${count} ${count === 1 ? 'item' : 'items'}`;
+    return count === 1
+      ? t.operations.renamingOne.replace('{count}', String(count))
+      : t.operations.renaming.replace('{count}', String(count));
   }
   if (operation.kind === 'attributes') {
-    return spanish
-      ? `Actualizando fechas y atributos (${count})`
-      : `Updating timestamps & attributes (${count})`;
+    return t.operations.updatingTimestampsAttributes.replace('{count}', String(count));
   }
-  if (operation.kind === 'copy') return spanish
-    ? `Copiando ${count} ${count === 1 ? 'elemento' : 'elementos'}`
-    : `Copying ${count} ${count === 1 ? 'item' : 'items'}`;
-  return spanish
-    ? `Moviendo ${count} ${count === 1 ? 'elemento' : 'elementos'}`
-    : `Moving ${count} ${count === 1 ? 'item' : 'items'}`;
+  if (operation.kind === 'copy') return count === 1
+    ? t.operations.copyingOne.replace('{count}', String(count))
+    : t.operations.copying.replace('{count}', String(count));
+  return count === 1
+    ? t.operations.movingOne.replace('{count}', String(count))
+    : t.operations.moving.replace('{count}', String(count));
 }
 
 export function sourceLabel(operation: TransferOperationView, language: 'en' | 'es'): string {
+  const t = translations[language as Language];
   if (operation.kind === 'extract') {
-    return operation.sourcePaths[0]?.split(/[\\/]/).pop() || (language === 'es' ? 'Archivo comprimido' : 'Archive');
+    return operation.sourcePaths[0]?.split(/[\\/]/).pop() || (t.operations.archive);
   }
-  if (operation.kind === 'compress') return operation.archiveName || (language === 'es' ? 'Archivo ZIP' : 'ZIP archive');
+  if (operation.kind === 'compress') return operation.archiveName || (t.operations.zip_archive);
   if (operation.sourcePaths[0] === '::recycle-bin::') {
-    return language === 'es' ? 'Papelera de reciclaje' : 'Recycle Bin';
+    return t.operations.recycle_bin;
   }
   return operation.sourcePaths.length === 1
     ? operation.sourcePaths[0].split(/[\\/]/).pop() || operation.sourcePaths[0]
-    : (language === 'es' ? `${operation.sourcePaths.length} elementos seleccionados` : `${operation.sourcePaths.length} selected items`);
+    : t.operations.selectedItemsCount.replace('{count}', String(operation.sourcePaths.length));
 }
 
 function formatRelativeTime(timestamp: number | null | undefined, language: 'en' | 'es'): string {
+  const t = translations[language as Language];
   if (!timestamp) return '';
   const now = Date.now();
   const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
-  const isSpanish = language === 'es';
-  if (diffSec < 45) return isSpanish ? 'Hace un momento' : 'Just now';
+  if (diffSec < 45) return t.operations.just_now;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return isSpanish ? `Hace ${diffMin} min` : `${diffMin}m ago`;
+  if (diffMin < 60) return t.operations.minutesAgo.replace('{count}', String(diffMin));
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return isSpanish ? `Hace ${diffHours} h` : `${diffHours}h ago`;
+  if (diffHours < 24) return t.operations.hoursAgo.replace('{count}', String(diffHours));
   const date = new Date(timestamp);
-  return date.toLocaleTimeString(isSpanish ? 'es-CR' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString(intlLocale(language), { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatDuration(startedAt: number | null | undefined, finishedAt: number | null | undefined): string {
@@ -206,6 +209,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   onSubmitPassword,
   onClearHistory,
 }) => {
+  const t = translations[language as Language];
   const [isPinned, setIsPinned] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [speed, setSpeed] = useState(0);
@@ -223,7 +227,6 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const activeRef = useRef(activeOperation);
   activeRef.current = activeOperation;
 
-  const isSpanish = language === 'es';
   const pendingCount = operations.filter(operation => ['queued', 'awaiting-password', 'running', 'paused', 'cancelling'].includes(operation.status)).length;
   const queuedOperations = operations.filter(operation => operation.status === 'queued');
   const passwordOperations = operations.filter(operation => operation.status === 'awaiting-password');
@@ -233,7 +236,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const previousPendingCount = useRef(pendingCount);
   const openDelayTimer = useRef<number | null>(null);
   const closeDelayTimer = useRef<number | null>(null);
-  const title = isSpanish ? 'Centro de operaciones' : 'Operations center';
+  const title = t.operations.operations_center;
 
   useEffect(() => {
     if (!firstPasswordOperation) return;
@@ -377,7 +380,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
     const y = 42 - sample / graphMax * 36;
     return x + ',' + y;
   }).join(' ');
-  const currentItemLabel = activeOperation?.currentItem || activeOperation?.sourcePaths[0] || (isSpanish ? 'Preparando…' : 'Preparing…');
+  const currentItemLabel = activeOperation?.currentItem || activeOperation?.sourcePaths[0] || (t.operations.preparing);
   const remainingLabel = remaining === null ? '—' : elapsedLabel(remaining);
 
   return createPortal(
@@ -403,15 +406,15 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </h2>
             <p className="text-xs text-neutral-400">
               {pendingCount > 0
-                ? (isSpanish ? `${pendingCount} pendiente${pendingCount === 1 ? '' : 's'}` : `${pendingCount} pending`)
-                : (isSpanish ? 'Sin operaciones pendientes' : 'No pending operations')}
+                ? (pendingCount === 1 ? t.operations.pendingCountOne : t.operations.pendingCountMany).replace('{count}', String(pendingCount))
+                : (t.operations.no_pending_operations)}
             </p>
           </div>
 
-          <Tooltip label={isPinned ? (isSpanish ? 'Desanclar (permitir auto-cierre)' : 'Unpin (allow auto-close)') : (isSpanish ? 'Mantener abierto' : 'Keep open')} placement="top">
+          <Tooltip label={isPinned ? (t.operations.unpin_allow_auto_close) : (t.operations.keep_open)} placement="top">
             <button
               type="button"
-              aria-label={isPinned ? (isSpanish ? 'Desanclar' : 'Unpin') : (isSpanish ? 'Fijar panel' : 'Pin panel')}
+              aria-label={isPinned ? (t.operations.unpin) : (t.operations.pin_panel)}
               aria-pressed={isPinned}
               onClick={() => setIsPinned(value => !value)}
               className={`grid h-8 w-8 place-items-center rounded-md transition ${isPinned ? 'border border-cyan-700/50 bg-cyan-950/80 text-cyan-300' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`}
@@ -421,10 +424,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
           </Tooltip>
 
           {recentOperations.length > 0 && (
-            <Tooltip label={isSpanish ? 'Limpiar historial de operaciones' : 'Clear operation history'} placement="top">
+            <Tooltip label={t.operations.clear_operation_history} placement="top">
               <button
                 type="button"
-                aria-label={isSpanish ? 'Limpiar historial' : 'Clear history'}
+                aria-label={t.operations.clear_history}
                 onClick={onClearHistory}
                 className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-800 hover:text-neutral-100"
               >
@@ -433,10 +436,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </Tooltip>
           )}
 
-          <Tooltip label={isSpanish ? 'Minimizar a la barra de estado' : 'Minimize to the status bar'} placement="top">
+          <Tooltip label={t.operations.minimize_to_the_status_bar} placement="top">
             <button
               type="button"
-              aria-label={isSpanish ? 'Minimizar' : 'Minimize'}
+              aria-label={t.operations.minimize}
               onClick={onClose}
               className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-800 hover:text-neutral-100"
             >
@@ -444,10 +447,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </button>
           </Tooltip>
 
-          <Tooltip label={isSpanish ? 'Cerrar (Esc)' : 'Close (Esc)'} placement="top">
+          <Tooltip label={t.operations.close_esc} placement="top">
             <button
               type="button"
-              aria-label={isSpanish ? 'Cerrar' : 'Close'}
+              aria-label={t.operations.close}
               onClick={onClose}
               className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-800 hover:text-neutral-100"
             >
@@ -492,17 +495,17 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                 <div className="min-w-0 rounded-lg border border-neutral-800 bg-neutral-900/60 p-2.5">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-                      {isSpanish ? 'Desde' : 'From'}
+                      {t.operations.from}
                     </span>
                     {onNavigateTo && activeOperation.sourcePaths[0] && (
-                      <Tooltip label={isSpanish ? 'Abrir carpeta de origen' : 'Open source folder'} placement="top">
+                      <Tooltip label={t.operations.open_source_folder} placement="top">
                         <button
                           type="button"
                           onClick={() => onNavigateTo(activeOperation.sourcePaths[0])}
                           className="inline-flex items-center gap-1 text-[11px] text-cyan-400 transition-colors hover:text-cyan-300"
                         >
                           <FolderOpen className="h-3 w-3" />
-                          <span className="text-[10px]">{isSpanish ? 'Abrir' : 'Open'}</span>
+                          <span className="text-[10px]">{t.operations.open}</span>
                         </button>
                       </Tooltip>
                     )}
@@ -519,24 +522,24 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                 <div className="min-w-0 rounded-lg border border-neutral-800 bg-neutral-900/60 p-2.5">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-                      {activeOperation.kind === 'delete' ? (isSpanish ? 'Destino' : 'Destination') : (isSpanish ? 'Hacia' : 'To')}
+                      {activeOperation.kind === 'delete' ? (t.operations.destination) : (t.operations.to)}
                     </span>
                     {onNavigateTo && activeOperation.targetPath && (
-                      <Tooltip label={isSpanish ? 'Abrir carpeta de destino' : 'Open destination folder'} placement="top">
+                      <Tooltip label={t.operations.open_destination_folder} placement="top">
                         <button
                           type="button"
                           onClick={() => onNavigateTo(activeOperation.targetPath)}
                           className="inline-flex items-center gap-1 text-[11px] text-cyan-400 transition-colors hover:text-cyan-300"
                         >
                           <FolderOpen className="h-3 w-3" />
-                          <span className="text-[10px]">{isSpanish ? 'Abrir' : 'Open'}</span>
+                          <span className="text-[10px]">{t.operations.open}</span>
                         </button>
                       </Tooltip>
                     )}
                   </div>
-                  <Tooltip label={activeOperation.targetPath ? displayPath(activeOperation.targetPath, language) : (isSpanish ? 'Eliminación permanente' : 'Permanent removal')} placement="top">
+                  <Tooltip label={activeOperation.targetPath ? displayPath(activeOperation.targetPath, language) : (t.operations.permanent_removal)} placement="top">
                     <div className="truncate font-mono text-xs text-neutral-300">
-                      {activeOperation.targetPath ? displayPath(activeOperation.targetPath, language) : (isSpanish ? 'Eliminación permanente' : 'Permanent removal')}
+                      {activeOperation.targetPath ? displayPath(activeOperation.targetPath, language) : (t.operations.permanent_removal)}
                     </div>
                   </Tooltip>
                 </div>
@@ -547,14 +550,14 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   <span className="truncate text-neutral-300">
                     <span className="mr-2 text-neutral-500">
                       {activeOperation.phase === 'scanning'
-                        ? (isSpanish ? 'Analizando:' : 'Scanning:')
-                        : (isSpanish ? 'Elemento actual:' : 'Current item:')}
+                        ? (t.operations.scanning)
+                        : (t.operations.current_item)}
                     </span>
                     {currentItemLabel}
                   </span>
                   <span className="shrink-0 font-mono text-neutral-400">
                     {activeOperation.phase === 'scanning'
-                      ? activeOperation.totalItems.toLocaleString() + (isSpanish ? ' elementos detectados' : ' items found')
+                      ? activeOperation.totalItems.toLocaleString() + (t.operations.items_found)
                       : activeOperation.totalItems
                         ? `${activeOperation.itemsCompleted.toLocaleString()} / ${activeOperation.totalItems.toLocaleString()}`
                         : '…'}
@@ -564,7 +567,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                 {activeOperation.currentFileTotal > 0 && (
                   <div className="mb-2">
                     <div className="mb-1 flex justify-between font-mono text-[10px] text-neutral-400">
-                      <span>{isSpanish ? 'Archivo actual' : 'Current file'}</span>
+                      <span>{t.operations.current_file}</span>
                       <span>{formatFileSize(activeOperation.currentFileBytes)} / {formatFileSize(activeOperation.currentFileTotal)}</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-neutral-800">
@@ -586,7 +589,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   <span>{percent}%</span>
                   <span>
                     {activeOperation.phase === 'scanning'
-                      ? (isSpanish ? 'Detectado: ' : 'Found: ') + formatFileSize(activeOperation.totalBytes)
+                      ? (t.operations.found) + formatFileSize(activeOperation.totalBytes)
                       : `${formatFileSize(activeOperation.bytesCopied)} / ${formatFileSize(activeOperation.totalBytes)}`}
                   </span>
                 </div>
@@ -594,18 +597,18 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
 
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="rounded-md border border-neutral-800 bg-neutral-900/60 p-2.5">
-                  <div className="text-[11px] text-neutral-500">{isSpanish ? 'Tiempo' : 'Time'}</div>
+                  <div className="text-[11px] text-neutral-500">{t.operations.time}</div>
                   <div className="mt-1 font-mono text-neutral-200">{elapsedLabel(elapsed)}</div>
                 </div>
                 <div className="rounded-md border border-neutral-800 bg-neutral-900/60 p-2.5">
-                  <div className="text-[11px] text-neutral-500">{isSpanish ? 'Velocidad' : 'Speed'}</div>
+                  <div className="text-[11px] text-neutral-500">{t.operations.speed}</div>
                   <div className="mt-1 flex items-center gap-1.5 font-mono text-neutral-200">
                     <Gauge className="h-3.5 w-3.5 text-cyan-400" />
                     {formatFileSize(speed)}/s
                   </div>
                 </div>
                 <div className="rounded-md border border-neutral-800 bg-neutral-900/60 p-2.5">
-                  <div className="text-[11px] text-neutral-500">{isSpanish ? 'Restante aprox.' : 'Approx. remaining'}</div>
+                  <div className="text-[11px] text-neutral-500">{t.operations.approx_remaining}</div>
                   <div className="mt-1 font-mono text-neutral-200">{remainingLabel}</div>
                 </div>
               </div>
@@ -613,7 +616,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
               <div className="relative h-14 overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950/80 px-2">
                 <div className="absolute inset-x-2 top-1/2 border-t border-neutral-800/60" />
                 <div className="absolute bottom-1 left-2 font-mono text-[9px] text-neutral-500">
-                  {isSpanish ? 'Rendimiento en tiempo real' : 'Real-time throughput'}
+                  {t.operations.real_time_throughput}
                 </div>
                 <svg viewBox="0 0 100 46" preserveAspectRatio="none" className="h-full w-full">
                   {graphPoints && (
@@ -627,7 +630,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   {statusLabel(activeOperation, language)}
                 </span>
                 <div className="flex gap-2">
-                  <Tooltip label={activeOperation.status === 'paused' ? (isSpanish ? 'Continuar la transferencia' : 'Resume transfer') : (isSpanish ? 'Pausar la transferencia' : 'Pause transfer')} placement="top">
+                  <Tooltip label={activeOperation.status === 'paused' ? (t.operations.resume_transfer) : (t.operations.pause_transfer)} placement="top">
                     <button
                       type="button"
                       disabled={activeOperation.status === 'cancelling'}
@@ -635,10 +638,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                       className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-800 px-3 text-xs font-medium text-neutral-200 transition hover:bg-neutral-700 disabled:opacity-50"
                     >
                       {activeOperation.status === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                      {activeOperation.status === 'paused' ? (isSpanish ? 'Continuar' : 'Resume') : (isSpanish ? 'Pausar' : 'Pause')}
+                      {activeOperation.status === 'paused' ? (t.operations.resume) : (t.operations.pause)}
                     </button>
                   </Tooltip>
-                  <Tooltip label={isSpanish ? 'Cancelar la operación actual' : 'Cancel current operation'} placement="top">
+                  <Tooltip label={t.operations.cancel_current_operation} placement="top">
                     <button
                       type="button"
                       disabled={activeOperation.status === 'cancelling'}
@@ -646,7 +649,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                       className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-800/80 bg-rose-950/50 px-3 text-xs font-medium text-rose-200 transition hover:bg-rose-950/80 disabled:opacity-50"
                     >
                       <X className="h-3.5 w-3.5" />
-                      {isSpanish ? 'Cancelar' : 'Cancel'}
+                      {t.operations.cancel}
                     </button>
                   </Tooltip>
                 </div>
@@ -655,10 +658,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
           )}
 
           {passwordOperations.map((operation, index) => (
-            <section key={operation.jobId} className="space-y-2 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3" aria-label={isSpanish ? 'Contraseña requerida' : 'Password required'}>
-              <div className="text-sm font-medium text-neutral-100">{isSpanish ? 'Introduce la contraseña del archivo' : 'Enter the archive password'}</div>
+            <section key={operation.jobId} className="space-y-2 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3" aria-label={t.operations.password_required}>
+              <div className="text-sm font-medium text-neutral-100">{t.operations.enter_the_archive_password}</div>
               <div className="truncate font-mono text-xs text-neutral-400">{displayPath(operation.sourcePaths[0] ?? '')}</div>
-              <p className="text-xs text-amber-200">{operation.error ?? (isSpanish ? 'El archivo está protegido con contraseña.' : 'This archive is password protected.')}</p>
+              <p className="text-xs text-amber-200">{operation.error ?? (t.operations.this_archive_is_password_protected)}</p>
               <form
                 className="flex gap-2"
                 onSubmit={event => {
@@ -675,8 +678,8 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   autoComplete="new-password"
                   value={passwordValues[operation.jobId] ?? ''}
                   onChange={event => setPasswordValues(previous => ({ ...previous, [operation.jobId]: event.target.value }))}
-                  placeholder={isSpanish ? 'Contraseña' : 'Password'}
-                  aria-label={isSpanish ? 'Contraseña del archivo' : 'Archive password'}
+                  placeholder={t.operations.password}
+                  aria-label={t.operations.archive_password}
                   className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-cyan-500"
                 />
                 <button
@@ -684,7 +687,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   disabled={!(passwordValues[operation.jobId] ?? '')}
                   className="rounded-md bg-cyan-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isSpanish ? 'Reintentar' : 'Retry'}
+                  {t.operations.retry}
                 </button>
                 <button
                   type="button"
@@ -694,27 +697,27 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   }}
                   className="rounded-md border border-neutral-700 px-3 py-2 text-xs text-neutral-300 transition hover:bg-neutral-800"
                 >
-                  {isSpanish ? 'Cancelar' : 'Cancel'}
+                  {t.operations.cancel}
                 </button>
               </form>
             </section>
           ))}
 
           {queuedOperations.length > 0 && (
-            <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={isSpanish ? 'Operaciones en cola' : 'Queued operations'}>
+            <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={t.operations.queued_operations}>
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  {isSpanish ? 'En cola' : 'Queue'} ({queuedOperations.length})
+                  {t.operations.queue} ({queuedOperations.length})
                 </h3>
                 {onCancelAll && queuedOperations.length > 0 && (
-                  <Tooltip label={isSpanish ? 'Cancelar todas las operaciones en cola' : 'Cancel all queued operations'} placement="top">
+                  <Tooltip label={t.operations.cancel_all_queued_operations} placement="top">
                     <button
                       type="button"
                       onClick={onCancelAll}
                       className="inline-flex items-center gap-1 text-[11px] text-rose-400 transition-colors hover:text-rose-300"
                     >
                       <XCircle className="h-3 w-3" />
-                      {isSpanish ? 'Cancelar todas' : 'Cancel all'}
+                      {t.operations.cancel_all}
                     </button>
                   </Tooltip>
                 )}
@@ -746,17 +749,17 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                         {operation.kind === 'compress'
                           ? sourceLabel(operation, language)
                           : operation.sourcePaths.length > 1
-                            ? `${operation.sourcePaths.length} ${isSpanish ? 'elementos' : 'items'}`
+                            ? `${operation.sourcePaths.length} ${t.operations.items}`
                             : displayPath(operation.sourcePaths[0], language)}
                       </div>
                       <div className="truncate font-mono text-[11px] text-neutral-500">
                         {operation.targetPath
-                          ? (isSpanish ? 'Hacia ' : 'To ') + displayPath(operation.targetPath, language)
-                          : (isSpanish ? 'Eliminación permanente' : 'Permanent removal')}
+                          ? (t.operations.to_2) + displayPath(operation.targetPath, language)
+                          : (t.operations.permanent_removal)}
                       </div>
                     </div>
                     {onNavigateTo && operation.targetPath && (
-                      <Tooltip label={isSpanish ? 'Abrir carpeta de destino' : 'Open destination folder'} placement="top">
+                      <Tooltip label={t.operations.open_destination_folder} placement="top">
                         <button
                           type="button"
                           onClick={() => onNavigateTo(operation.targetPath)}
@@ -766,10 +769,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                         </button>
                       </Tooltip>
                     )}
-                    <Tooltip label={isSpanish ? 'Quitar de la cola' : 'Remove from queue'} placement="top">
+                    <Tooltip label={t.operations.remove_from_queue} placement="top">
                       <button
                         type="button"
-                        aria-label={isSpanish ? 'Quitar de la cola' : 'Remove from queue'}
+                        aria-label={t.operations.remove_from_queue}
                         onClick={() => onCancel(operation.jobId)}
                         className="grid h-7 w-7 place-items-center rounded text-neutral-400 transition hover:bg-neutral-800 hover:text-rose-300"
                       >
@@ -783,10 +786,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
           )}
 
           {recentOperations.length > 0 && (
-            <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={isSpanish ? 'Operaciones recientes' : 'Recent operations'}>
+            <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={t.operations.recent_operations}>
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  {isSpanish ? 'Historial de actividad' : 'Activity history'} ({recentOperations.length})
+                  {t.operations.activity_history} ({recentOperations.length})
                 </h3>
               </div>
               <div className="space-y-1.5">
@@ -831,7 +834,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                               {operation.kind === 'compress'
                                 ? operation.resultPath ?? sourceLabel(operation, language)
                                 : operation.kind === 'rename' && operation.sourcePaths.length === 1 && operation.resultPath
-                                  ? `${isSpanish ? 'Renombrado' : 'Renamed'}: ${operation.sourcePaths[0].split(/[\\/]/).pop() ?? operation.sourcePaths[0]} → ${operation.resultPath.split(/[\\/]/).pop() ?? operation.resultPath}`
+                                  ? `${t.operations.renamed}: ${operation.sourcePaths[0].split(/[\\/]/).pop() ?? operation.sourcePaths[0]} → ${operation.resultPath.split(/[\\/]/).pop() ?? operation.resultPath}`
                                   : operation.kind === 'delete' || operation.kind === 'recycle' || operation.kind === 'restore' || operation.kind === 'create' || operation.kind === 'rename' || operation.kind === 'attributes'
                                     ? `${operationActionLabel(operation, language)}${operation.sourcePaths.length === 1 && operation.sourcePaths[0] && operation.sourcePaths[0] !== '::recycle-bin::' ? `: ${displayPath(operation.sourcePaths[0], language)}` : ''}`
                                     : operation.sourcePaths.length > 1
@@ -850,7 +853,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                               {statusLabel(operation, language)}
                             </span>
                             {relativeTime && <span>· {relativeTime}</span>}
-                            {duration && <span>· {isSpanish ? `Duración: ${duration}` : `Duration: ${duration}`}</span>}
+                            {duration && <span>· {t.operations.durationLabel.replace('{duration}', duration)}</span>}
                             {operation.error && (
                               <span className="max-w-[280px] truncate font-mono text-[10px] text-rose-300/90">
                                 : {operation.error}
@@ -861,7 +864,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
 
                         <div className="flex shrink-0 items-center gap-1">
                           {onNavigateTo && targetToNavigate && (
-                            <Tooltip label={isSpanish ? 'Abrir destino en el panel activo' : 'Open destination in active pane'} placement="top">
+                            <Tooltip label={t.operations.open_destination_in_active_pane} placement="top">
                               <button
                                 type="button"
                                 onClick={() => onNavigateTo(targetToNavigate)}
@@ -873,7 +876,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                           )}
 
                           {(isFailed || isCancelled) && onRetry && (
-                            <Tooltip label={isSpanish ? 'Reintentar esta operación' : 'Retry this operation'} placement="top">
+                            <Tooltip label={t.operations.retry_this_operation} placement="top">
                               <button
                                 type="button"
                                 onClick={() => onRetry(operation)}
@@ -885,7 +888,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                           )}
 
                           {operation.error && (
-                            <Tooltip label={copiedErrorJobId === operation.jobId ? (isSpanish ? '¡Copiado!' : 'Copied!') : (isSpanish ? 'Copiar detalle del error' : 'Copy error details')} placement="top">
+                            <Tooltip label={copiedErrorJobId === operation.jobId ? (t.operations.copied) : (t.operations.copy_error_details)} placement="top">
                               <button
                                 type="button"
                                 onClick={() => void copyErrorDetails(operation)}
@@ -897,7 +900,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                           )}
 
                           {operation.failures && operation.failures.length > 0 && (
-                            <Tooltip label={isExpandedFailures ? (isSpanish ? 'Ocultar fallos' : 'Hide failures') : (isSpanish ? 'Ver fallos detallados' : 'View detailed failures')} placement="top">
+                            <Tooltip label={isExpandedFailures ? (t.operations.hide_failures) : (t.operations.view_detailed_failures)} placement="top">
                               <button
                                 type="button"
                                 onClick={() => setExpandedFailuresJobId(prev => prev === operation.jobId ? null : operation.jobId)}
@@ -913,7 +916,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                       {isExpandedFailures && operation.failures && operation.failures.length > 0 && (
                         <div className="mt-2.5 space-y-1 border-t border-rose-900/40 pl-6 pt-2 font-mono text-[11px]">
                           <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-rose-400">
-                            {isSpanish ? 'Elementos con error:' : 'Failed items:'}
+                            {t.operations.failed_items}
                           </div>
                           <div className="max-h-32 space-y-1 overflow-y-auto">
                             {operation.failures.map((failure, idx) => (
@@ -935,9 +938,9 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
           {!activeOperation && passwordOperations.length === 0 && queuedOperations.length === 0 && recentOperations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-8 text-center text-neutral-500">
               <ListChecks className="mb-2 h-8 w-8 text-neutral-700" />
-              <p className="text-sm">{isSpanish ? 'El historial de operaciones está vacío.' : 'Operation history is empty.'}</p>
+              <p className="text-sm">{t.operations.operation_history_is_empty}</p>
               <p className="mt-1 text-xs text-neutral-600">
-                {isSpanish ? 'Las operaciones de copia, movimiento y compresión aparecerán aquí.' : 'Copy, move, and archive operations will appear here.'}
+                {t.operations.copy_move_and_archive_operations_will_ap}
               </p>
             </div>
           )}
