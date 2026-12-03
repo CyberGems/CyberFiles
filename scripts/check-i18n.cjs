@@ -74,6 +74,62 @@ function placeholders(value) {
     .join(',');
 }
 
+/**
+ * Typographic defects that survived the automatic translation passes and only
+ * showed up when the interface was read in the app.
+ *
+ * - A space after an apostrophe ("un' istanza") is never correct in Italian;
+ *   it came from the model splitting the elision from the word.
+ * - "e'" standing alone is an ASCII substitute for "è"; Italian elides with
+ *   the apostrophe (un'altra), it never ends a word with it.
+ * - The A-Z/Z-A sort buttons were replaced by garbage ("Arzyz", "ZILOGA")
+ *   because the model saw a short, context-free token and hallucinated.
+ *
+ * Each rule is scoped to the language it applies to, so a valid French or
+ * Portuguese string is not flagged by an Italian rule.
+ */
+const TYPOGRAPHY_RULES = [
+  {
+    code: 'it',
+    name: 'space after an apostrophe',
+    // Only elided particles take an apostrophe directly before a word. The
+    // pattern lists them because a bare `\w' ` also matches apocopes such as
+    // "un po' e", which are correct Italian.
+    re: /\b(?:l|un|una|uno|all|dall|nell|sull|coll|dell|quest|quell|anch|dov|com|n|m|t|s|c|v|gl)' [A-Za-zÀ-ÿ]/i,
+    hint: 'Italian elides without a space: un\'istanza, All\'avvio.',
+  },
+  {
+    code: 'it',
+    name: "ASCII \"e'\" for \"è\"",
+    re: /\b[EAea]'(?=\s|$|[.,;:!?])/,
+    hint: 'Write è (or the correct accented vowel), not an apostrophe.',
+  },
+];
+
+/** The sort menu's two labels, identical in every shipped language. */
+const SORT_LABEL_KEYS = ['quickAccessSortName', 'quickAccessSortNameDescending'];
+const SORT_LABELS = { quickAccessSortName: 'A–Z', quickAccessSortNameDescending: 'Z–A' };
+
+function typographyProblems(locale, values) {
+  const problems = [];
+  for (const [key, value] of values) {
+    for (const rule of TYPOGRAPHY_RULES) {
+      if (rule.code !== locale) continue;
+      if (rule.re.test(value)) problems.push({ key, rule: rule.name, hint: rule.hint, value });
+    }
+    const leaf = key.split('.').pop();
+    if (SORT_LABEL_KEYS.includes(leaf) && SORT_LABELS[leaf] !== value) {
+      problems.push({
+        key,
+        rule: 'corrupted sort label',
+        hint: `The sort buttons read ${SORT_LABELS[leaf]} in every language.`,
+        value,
+      });
+    }
+  }
+  return problems;
+}
+
 function* sourceFiles(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -282,6 +338,17 @@ function main() {
       failed = true;
     }
 
+    const typographic = typographyProblems(locale, values);
+    if (typographic.length > 0) {
+      console.error(`i18n:check: ${typographic.length} typographic defect(s) in ${locale}.json:`);
+      for (const { key, rule, hint, value } of typographic) {
+        console.error(`  - ${key} [${rule}] ${JSON.stringify(value)}`);
+        console.error(`      ${hint}`);
+      }
+      recordFailure('Typography', typographic.length);
+      failed = true;
+    }
+
     if (!failed) {
       console.log(`i18n:check: ${locale}.json covers all ${used.size} referenced keys`);
     }
@@ -323,3 +390,5 @@ function checkInstallerSelector() {
 }
 
 main();
+
+module.exports = { typographyProblems, TYPOGRAPHY_RULES, SORT_LABELS };
