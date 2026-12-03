@@ -46,5 +46,49 @@
     "failedHint": "Prüfe deine Verbindung und versuche es erneut, oder lade das Installationsprogramm von GitHub herunter.",
     "openReleasePage": "Versionsseite",
     "retry": "Erneut versuchen"
+  },
+  "loadFailure": {
+    "title": "CyberFiles wird nicht mehr angezeigt",
+    "description": "Beim Zeichnen des Fensters ist ein Fehler aufgetreten. Auf dem Datenträger wurde nichts geändert.",
+    "chunkDescription": "Ein Teil der Anwendung konnte nicht geladen werden, deshalb blieb die Ansicht leer. Meist bedeutet das, dass der Entwicklungsserver beendet oder ein Update unterbrochen wurde.",
+    "retry": "Erneut versuchen",
+    "reload": "Fenster neu laden",
+    "detailsLabel": "Technisches Detail",
+    "devHint": "Entwicklungsmodus: Das Fenster wird von 127.0.0.1:1421 bereitgestellt. Prüfe, ob npm run dev noch läuft, und versuche es dann erneut.",
+    "moduleToast": "Dieses Fenster konnte nicht geöffnet werden. Versuche es in einigen Sekunden erneut.",
+    "paneMessage": "Die Dateiansicht konnte nicht geladen werden."
+  },
+  "header": {
+    "openSidebar": "Seitenleiste öffnen",
+    "closeSidebar": "Seitenleiste schließen",
+    "layoutModes": "Bereichslayout",
+    "layoutDualVertical": "Zweifach vertikal",
+    "layoutDualHorizontal": "Zweifach horizontal",
+    "layoutSingle": "Einzelner Bereich",
+    "resizePanels": "Ziehen oder Tab drücken, um den Trenner zu fokussieren, dann die Pfeiltasten verwenden; Pos1/Ende verschieben ihn an die Grenzen",
+    "resizePreview": "Ziehen oder Tab drücken, um den Trenner zu fokussieren, und mit den Pfeiltasten die Breite des Eigenschaftenbereichs ändern",
+    "resizeSidebar": "Ziehen oder Tab drücken, um den Trenner zu fokussieren, und mit den Pfeiltasten die Breite der Seitenleiste ändern",
+    "shortcutsTooltip": "Übersicht der Tastenkürzel (?)",
+    "language": "Sprache",
+    "switchLanguage": "Zu Español wechseln"
+  },
+  "recovery": {
+    "title": "Sitzungswiederherstellung",
+    "description": "CyberFiles wurde nicht ordnungsgemäß beendet: Ein erzwungenes Schließen oder ein Stromausfall hat die App mitten in der Arbeit beendet. Vergleiche den Stand, der in Gebrauch war, mit dem zuletzt gespeicherten Stand und entscheide, ob du ihn wiederherstellst.",
+    "lastSnapshot": "Letzter Speicherstand:",
+    "savedLabel": "Gespeichert",
+    "recoveredLabel": "Wiederhergestellt",
+    "paneTabsLabel": "Registerkarten",
+    "activeTabLabel": "Aktive Registerkarte",
+    "noTabs": "Keine Registerkarten geöffnet",
+    "badgeNew": "Neu",
+    "badgeChanged": "Geändert",
+    "badgeSame": "Unverändert",
+    "badgeRemoved": "Entfernt",
+    "filterActive": "Filter aktiv",
+    "leftPane": "Linker Bereich",
+    "rightPane": "Rechter Bereich",
+    "recover": "Sitzung wiederherstellen",
+    "discard": "Änderungen verwerfen"
   }
 }
