@@ -13,5 +13,16 @@
     "title": "CyberFiles",
     "subtitle": "Schneller Datei-Explorer für Windows mit zwei Bereichen",
     "stageBadge": "Entwicklung"
+  },
+  "loadFailure": {
+    "title": "CyberFiles wird nicht mehr angezeigt",
+    "description": "Beim Zeichnen des Fensters ist ein Fehler aufgetreten. Auf dem Datenträger wurde nichts geändert.",
+    "chunkDescription": "Ein Teil der Anwendung konnte nicht geladen werden, deshalb blieb die Ansicht leer. Meist bedeutet das, dass der Entwicklungsserver beendet oder ein Update unterbrochen wurde.",
+    "retry": "Erneut versuchen",
+    "reload": "Fenster neu laden",
+    "detailsLabel": "Technisches Detail",
+    "devHint": "Entwicklungsmodus: Das Fenster wird von 127.0.0.1:1421 bereitgestellt. Prüfe, ob npm run dev noch läuft, und versuche es dann erneut.",
+    "moduleToast": "Dieses Fenster konnte nicht geöffnet werden. Versuche es in einigen Sekunden erneut.",
+    "paneMessage": "Die Dateiansicht konnte nicht geladen werden."
   }
 }
