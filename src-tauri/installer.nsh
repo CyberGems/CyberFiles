@@ -32,11 +32,11 @@ LangString CYBERFILES_FOLDER_HANDLER_ERROR 1046 "Não foi possível restaurar a 
 !define MUI_LANGDLL_WINDOWTITLE "CyberFiles"
 
 LangString CYBERFILES_LANGDLL_INFO 1033 "Select the installer language.$\r$\nIt applies to the installer only."
+LangString CYBERFILES_LANGDLL_INFO 1034 "Selecciona el idioma del instalador.$\r$\nSolo se aplica al instalador."
 LangString CYBERFILES_LANGDLL_INFO 1031 "Wählen Sie die Sprache des Installers.$\r$\nSie gilt nur für den Installer."
 LangString CYBERFILES_LANGDLL_INFO 1036 "Choisissez la langue de l'installateur.$\r$\nElle s'applique uniquement à l'installateur."
 LangString CYBERFILES_LANGDLL_INFO 1040 "Scegli la lingua del programma di installazione.$\r$\nVale solo per il programma di installazione."
 LangString CYBERFILES_LANGDLL_INFO 1046 "Selecione o idioma do instalador.$\r$\nAplica-se apenas ao instalador."
-LangString CYBERFILES_LANGDLL_INFO 1034 "Selecciona el idioma del instalador.$\r$\nSolo se aplica al instalador."
 !define MUI_LANGDLL_INFO "$(CYBERFILES_LANGDLL_INFO)"
 
 ; Keep the header layout unchanged (text left, artwork right) now that a
