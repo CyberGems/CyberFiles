@@ -31,6 +31,8 @@ mod update_download;
 mod windows_file_icons;
 #[cfg(target_os = "windows")]
 mod windows_folder_handler;
+#[cfg(target_os = "windows")]
+mod windows_notification_area;
 mod windows_outbound_drag;
 mod windows_portable_devices;
 mod windows_shell_menu;
@@ -7027,7 +7029,14 @@ fn open_tray_pin_settings(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("tray_pin_tip") {
         let _ = window.hide();
     }
-    let _ = tauri_plugin_opener::OpenerExt::opener(&app).open_url("ms-settings:taskbar", None::<&str>);
+    #[cfg(target_os = "windows")]
+    {
+        windows_notification_area::open_icon_settings();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = tauri_plugin_opener::OpenerExt::opener(&app).open_url("ms-settings:taskbar", None::<&str>);
+    }
 }
 
 #[derive(Serialize)]
