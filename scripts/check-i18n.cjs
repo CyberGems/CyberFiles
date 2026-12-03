@@ -87,6 +87,7 @@ function* sourceFiles(dir) {
 }
 
 const T_USAGE_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+)/g;
+const T_DYNAMIC_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[/g;
 const T_ALIAS_RE = /const t = translations\[[^\]]+\](?:\.([A-Za-z0-9_]+))?;/;
 const METHOD_SEGMENTS = new Set([
   'replace', 'map', 'filter', 'join', 'trim', 'slice', 'includes', 'split',
@@ -96,6 +97,7 @@ const METHOD_SEGMENTS = new Set([
 
 function collectUsedKeys() {
   const used = new Set();
+  const dynamicNamespaces = new Set();
   for (const file of sourceFiles(srcDir)) {
     const source = fs.readFileSync(file, 'utf8');
     const alias = T_ALIAS_RE.exec(source);
@@ -108,8 +110,13 @@ function collectUsedKeys() {
       if (segments.length === 0) continue;
       used.add(section ? `${section}.${segments.join('.')}` : segments.join('.'));
     }
+    for (const match of source.matchAll(T_DYNAMIC_RE)) {
+      const namespace = section ? `${section}.${match[1]}` : match[1];
+      dynamicNamespaces.add(namespace);
+      used.add(namespace);
+    }
   }
-  return used;
+  return { used, dynamicNamespaces };
 }
 
 const LANGUAGE_CODE_SET = new Set(LOCALES);
@@ -165,7 +172,7 @@ function main() {
     return;
   }
 
-  const used = collectUsedKeys();
+  const { used, dynamicNamespaces } = collectUsedKeys();
   if (used.size === 0) {
     console.error(
       `i18n:check: no catalog key was found under ${path.relative(root, srcDir)}. ` +
@@ -190,6 +197,21 @@ function main() {
     return;
   }
   const referenceNamespaces = addNamespaces(reference.keys());
+
+  // A dynamic index (t.pane.groups[sizeGroup]) can pick any key of its catalog
+  // object, so the closed set is every key the reference has under that
+  // namespace. That turns today's non-enumerable accesses into concrete keys
+  // without duplicating their possible values in this guard.
+  for (const namespace of dynamicNamespaces) {
+    const candidates = [...reference.keys()].filter((key) => key.startsWith(`${namespace}.`));
+    if (candidates.length === 0) {
+      console.error(`i18n:check: dynamic access to unknown namespace ${namespace}.`);
+      recordFailure('Unresolved dynamic keys');
+      process.exitCode = 1;
+      return;
+    }
+    for (const key of candidates) used.add(key);
+  }
 
   let failed = false;
   for (const locale of LOCALES) {
@@ -266,11 +288,38 @@ function main() {
   }
 
   if (checkSourceText() > 0) failed = true;
+  if (checkInstallerSelector()) failed = true;
 
   if (failed) {
     printFailureSummary();
     process.exitCode = 1;
   }
+}
+
+/**
+ * The installer must offer the shipped languages.
+ *
+ * `tauri.conf.json` lists all six, but `displayLanguageSelector` defaults to
+ * false, and without it the wizard silently takes the Windows language and the
+ * languages are never offered. The line is easy to drop and nothing else
+ * notices, so it is checked here.
+ */
+function checkInstallerSelector() {
+  try {
+    const nsis = JSON.parse(
+      fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')
+    ).bundle.windows.nsis;
+    if (nsis.displayLanguageSelector === true) return false;
+  } catch (error) {
+    console.error(`i18n:check: cannot read the NSIS config: ${error.message}`);
+    recordFailure('Installer language drift');
+    return true;
+  }
+  console.error(
+    'i18n:check: tauri.conf.json does not set displayLanguageSelector: true, so the installer never offers the shipped languages'
+  );
+  recordFailure('Installer language drift');
+  return true;
 }
 
 main();
