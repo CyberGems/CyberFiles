@@ -3,6 +3,7 @@ import { Check, Compass, Download, ExternalLink, FolderOpen, Info, Keyboard, Pal
 import { invoke } from '@tauri-apps/api/core';
 import { useLanguage } from '../locales/LanguageContext';
 import { plural } from '../locales/plural';
+import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
 import { Tooltip } from './Tooltip';
 import { DialogButton } from './DialogButton';
@@ -1047,8 +1048,8 @@ export function SettingsModal({
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{t.settings.language}</div>
             <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
-              {(['es', 'en'] as const).map(code => (
-                <button key={code} onClick={() => setLanguage(code)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${language === code ? 'bg-cyan-950 text-cyan-200' : 'text-neutral-400 hover:text-neutral-100'}`}>{({ es: t.settings.spanish, en: t.settings.english } as Record<string,string>)[code] ?? t.settings.english}</button>
+              {LANGUAGE_OPTIONS.map(option => (
+                <button key={option.value} onClick={() => setLanguage(option.value)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${language === option.value ? 'bg-cyan-950 text-cyan-200' : 'text-neutral-400 hover:text-neutral-100'}`}>{option.label}</button>
               ))}
             </div>
           </div>

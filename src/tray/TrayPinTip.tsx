@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { Check, ChevronUp, X } from 'lucide-react';
 import { translations, type Language } from '../locales/translations';
+import { resolveLanguage } from '../locales/languages';
 
 type AppTheme = 'cyberfiles' | 'gray' | 'light';
 
@@ -20,12 +21,11 @@ function readTheme(): AppTheme {
 
 function readLang(): Language {
   try {
-    const v = window.localStorage.getItem('cyberfiles_lang');
-    if (v === 'en' || v === 'es') return v;
+    return resolveLanguage(window.localStorage.getItem('cyberfiles_lang')) as Language;
   } catch {
     // Storage may be unavailable
+    return resolveLanguage(null) as Language;
   }
-  return 'es';
 }
 
 export function TrayPinTip() {
