@@ -61,6 +61,16 @@ test('accepts the A-Z / Z-A labels in every language', () => {
   }
 });
 
+test('reports an ASCII hyphen in a sort label as its own defect', () => {
+  const found = problems('en', [
+    ['sidebar.quickAccessSortName', 'A-Z'],
+    ['sidebar.quickAccessSortNameDescending', 'Z-A'],
+  ]);
+  assert.equal(found.length, 2);
+  assert.ok(found.every((problem) => problem.rule === 'ASCII hyphen in a sort label'));
+  assert.match(found[0].hint, /en dash/);
+});
+
 test('does not apply Italian rules to other languages', () => {
   // French and Portuguese legitimately elide with a space in some tools, and
   // a rule scoped to `it` must not fire on them.

@@ -108,7 +108,11 @@ const TYPOGRAPHY_RULES = [
 
 /** The sort menu's two labels, identical in every shipped language. */
 const SORT_LABEL_KEYS = ['quickAccessSortName', 'quickAccessSortNameDescending'];
+// The separator is an en dash, not a hyphen: `A-Z` reads as a range of three
+// characters next to the app's typography, so a hyphen is reported separately
+// instead of being lumped in with a garbage label.
 const SORT_LABELS = { quickAccessSortName: 'A–Z', quickAccessSortNameDescending: 'Z–A' };
+const SORT_ASCII_HYPHEN = /^[A-Za-z]-[A-Za-z]$/;
 
 function typographyProblems(locale, values) {
   const problems = [];
@@ -119,10 +123,13 @@ function typographyProblems(locale, values) {
     }
     const leaf = key.split('.').pop();
     if (SORT_LABEL_KEYS.includes(leaf) && SORT_LABELS[leaf] !== value) {
+      const ascii = SORT_ASCII_HYPHEN.test(value);
       problems.push({
         key,
-        rule: 'corrupted sort label',
-        hint: `The sort buttons read ${SORT_LABELS[leaf]} in every language.`,
+        rule: ascii ? 'ASCII hyphen in a sort label' : 'corrupted sort label',
+        hint: ascii
+          ? `Use an en dash: ${SORT_LABELS[leaf]}, not ${value}.`
+          : `The sort buttons read ${SORT_LABELS[leaf]} in every language.`,
         value,
       });
     }
