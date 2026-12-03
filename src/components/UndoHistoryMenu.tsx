@@ -42,7 +42,12 @@ function actionLabel(item: UndoHistoryItem, language: string, translations: Retu
     case 'recycle': return plural(language, count, labels.recycleOne, labels.recycle).replace('{count}', String(count));
     case 'restore': return plural(language, count, labels.restoreOne, labels.restore).replace('{count}', String(count));
     case 'permanent-delete': return plural(language, count, labels.permanentDeleteOne, labels.permanentDelete).replace('{count}', String(count));
-    case 'attributes': return plural(language, count, labels.attributesOne, labels.attributesMany).replace('{count}', String(count));
+    case 'attributes': return plural(
+      language,
+      count,
+      labels.attributesOne.replace('{name}', name),
+      labels.attributesMany,
+    ).replace('{count}', String(count));
   }
 }
 
