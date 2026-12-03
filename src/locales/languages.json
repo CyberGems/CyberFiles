@@ -35,6 +35,13 @@
       "htmlLang": "it",
       "intlLocale": "it-IT",
       "nsisLanguage": "Italian"
+    },
+    {
+      "code": "pt",
+      "nativeName": "Português",
+      "htmlLang": "pt-BR",
+      "intlLocale": "pt-BR",
+      "nsisLanguage": "PortugueseBR"
     }
   ]
 }

@@ -174,7 +174,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 
 ### 🎨 Personalización
 - **3 temas**: CyberFiles (oscuro con acento cian), Gris y Claro
-- **Interfaz multilingüe**: interfaz en inglés, español, alemán, francés e italiano con un catálogo JSON por idioma, y portugués aún en cola
+- **Interfaz multilingüe**: interfaz en inglés, español, alemán, francés, italiano y portugués con un catálogo JSON por idioma
 - **Formatos de fecha**: estilo de la aplicación, configuración regional del sistema o ISO
 - **Opciones de visualización**: resaltado de elementos recientes y estilo de elementos ocultos con tus propios colores, miniaturas de imágenes en tooltips, avisos y tooltips opcionales
 - **Escala de la interfaz y avisos**: tamaño de texto del listador con filas y cabeceras escaladas, y duración de los avisos de 1,5 a 15 segundos con pausa al pasar el cursor y botón de cierre
@@ -260,7 +260,7 @@ CyberFiles/
 ├── src/                        Frontend React
 │   ├── components/             Paneles, pestañas, diálogos, ajustes, vista previa
 │   ├── hooks/                  Hook de arrastre externo del sistema
-│   ├── locales/                Un catálogo JSON por idioma (inglés, español, alemán, francés, italiano)
+│   ├── locales/                Un catálogo JSON por idioma (inglés, español, alemán, francés, italiano, portugués)
 │   ├── themes/                 Contexto de temas
 │   ├── tray/                   Ventana de bandeja, catálogo de la suite y estilos
 │   ├── utils/                  Utilidades de archivos, espacios de trabajo, índice de búsqueda
