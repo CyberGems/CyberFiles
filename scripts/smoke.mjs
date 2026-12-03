@@ -203,3 +203,19 @@ if (problems.length) {
 console.log(`SMOKE PASS ${APP} (${cfg.files.length} paths, ${cfg.keywords.length} keywords)`);
 
 execFileSync(process.execPath, ['scripts/check-github-star.mjs'], { stdio: 'inherit' });
+
+// `src-tauri/gen/schemas/` is build output: Tauri writes it on every build and
+// ships a src-tauri/.gitignore that excludes it. This project used to track it,
+// so a stale copy would show up as an ordinary diff and be committed again.
+if (fs.existsSync(path.join('src-tauri', 'gen'))) {
+  const tracked = execFileSync('git', ['ls-files', 'src-tauri/gen'], { encoding: 'utf8' })
+    .split(/\r?\n/)
+    .filter(Boolean);
+  if (tracked.length) {
+    console.error('SMOKE FAIL generated Tauri schemas are tracked:');
+    for (const file of tracked) console.error(` - ${file}`);
+    console.error('  Run `git rm -r --cached src-tauri/gen` and keep src-tauri/.gitignore.');
+    process.exit(1);
+  }
+  console.log('SMOKE PASS generated schemas untracked');
+}
