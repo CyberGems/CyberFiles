@@ -204,18 +204,19 @@ console.log(`SMOKE PASS ${APP} (${cfg.files.length} paths, ${cfg.keywords.length
 
 execFileSync(process.execPath, ['scripts/check-github-star.mjs'], { stdio: 'inherit' });
 
-// `src-tauri/gen/schemas/` is build output: Tauri writes it on every build and
-// ships a src-tauri/.gitignore that excludes it. This project used to track it,
-// so a stale copy would show up as an ordinary diff and be committed again.
-if (fs.existsSync(path.join('src-tauri', 'gen'))) {
-  const tracked = execFileSync('git', ['ls-files', 'src-tauri/gen'], { encoding: 'utf8' })
-    .split(/\r?\n/)
-    .filter(Boolean);
-  if (tracked.length) {
-    console.error('SMOKE FAIL generated Tauri schemas are tracked:');
-    for (const file of tracked) console.error(` - ${file}`);
-    console.error('  Run `git rm -r --cached src-tauri/gen` and keep src-tauri/.gitignore.');
-    process.exit(1);
-  }
-  console.log('SMOKE PASS generated schemas untracked');
+// A file that is both ignored and tracked is always a mistake: the ignore rule
+// says it is generated, and git keeps shipping it anyway. Tracking
+// `src-tauri/gen/schemas` was undone twice in this suite that way, so this asks
+// git for the whole class instead of naming one folder.
+const trackedIgnored = execFileSync('git', ['ls-files', '-ci', '--exclude-standard'], {
+  encoding: 'utf8',
+})
+  .split(/\r?\n/)
+  .filter(Boolean);
+if (trackedIgnored.length) {
+  console.error('SMOKE FAIL files are ignored but still tracked:');
+  for (const file of trackedIgnored) console.error(` - ${file}`);
+  console.error('  Run `git rm -r --cached <path>` for each, so the ignore rule applies.');
+  process.exit(1);
 }
+console.log('SMOKE PASS no ignored file is tracked');
