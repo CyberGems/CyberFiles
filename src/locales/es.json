@@ -1772,5 +1772,24 @@
     "itemSingular": "elemento",
     "itemPlural": "elementos",
     "includedSummary": "Se incluirán {count} {item}"
+  },
+  "githubStar": {
+    "idle": "Dar una estrella en GitHub",
+    "busy": "Enviando estrella…",
+    "starred": "Estrella añadida, gracias",
+    "opened": "Completa la estrella en GitHub",
+    "error": "No se pudo abrir GitHub. Reintentar"
+  },
+  "suiteAppShort": {
+    "cyberclock": "Reloj de escritorio",
+    "cyberfeeds": "Lector RSS",
+    "cyberlauncher": "Lanzador de apps",
+    "cybermanager": "Gestor de tareas",
+    "cybernotes": "Notas",
+    "cyberpaste": "Portapapeles",
+    "cybersnap": "Capturas y grabación",
+    "cybertray": "Bandeja del sistema",
+    "cyberviewer": "Visor de imágenes",
+    "cyberwall": "Firewall por aplicación"
   }
 }

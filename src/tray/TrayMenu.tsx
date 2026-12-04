@@ -1,4 +1,4 @@
-import { githubStarLabels } from '../useGitHubStar';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -177,6 +177,9 @@ export function TrayMenu() {
     fallback: null,
   });
 
+  const catalog = translations[language];
+  // The guard follows a section alias cast from the registry, so keep the
+  // canonical shape here as well; `catalog` is the root for the new namespaces.
   const t = translations[language].trayMenu;
   const isVisible = snapshot.windowState === 'visible';
   const flyoutSide: TrayFlyoutSide = snapshot.flyoutSide === 'right' ? 'right' : 'left';
@@ -730,7 +733,7 @@ export function TrayMenu() {
             <div className="tray-group">
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => void invoke('hide_tray_menu').then(() => invoke('star_repository')).catch(console.error)}>
                 <span className="tray-item-icon"><Star size={14} /></span>
-                <span className="tray-item-label">{githubStarLabels[language as keyof typeof githubStarLabels]?.idle ?? githubStarLabels.en.idle}</span>
+                <span className="tray-item-label">{catalog.githubStar.idle}</span>
               </button>
               <div role="separator" className="tray-sub-sep" />
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.docs)}>
@@ -809,7 +812,7 @@ export function TrayMenu() {
                   </span>
                   <span className="tray-suite-copy">
                     <span className="tray-suite-name">{app.name}</span>
-                    <span className="tray-suite-short">{app.short[language as 'en' | 'es' | 'de'] ?? app.short.en}</span>
+                    <span className="tray-suite-short">{catalog.suiteAppShort[app.slug as keyof typeof catalog.suiteAppShort] ?? app.name}</span>
                   </span>
                 </button>
               ))}

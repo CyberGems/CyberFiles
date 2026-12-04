@@ -1772,5 +1772,24 @@
     "pendingCountOne": "{count} en attente",
     "pendingCountMany": "{count} en attente",
     "durationLabel": "Durée : {duration}"
+  },
+  "githubStar": {
+    "idle": "Ajouter une étoile sur GitHub",
+    "busy": "Envoi de l’étoile…",
+    "starred": "Étoile ajoutée, merci",
+    "opened": "Terminez votre étoile sur GitHub",
+    "error": "Impossible d’ouvrir GitHub. Réessayer"
+  },
+  "suiteAppShort": {
+    "cyberclock": "Horloge de bureau",
+    "cyberfeeds": "Lecteur RSS",
+    "cyberlauncher": "Lanceur d’applications",
+    "cybermanager": "Gestionnaire de tâches",
+    "cybernotes": "Notes",
+    "cyberpaste": "Presse-papiers",
+    "cybersnap": "Capture et enregistrement",
+    "cybertray": "Zone de notification",
+    "cyberviewer": "Visionneuse d’images",
+    "cyberwall": "Pare-feu applicatif"
   }
 }

@@ -1,19 +1,27 @@
 import { useState } from 'react';
+import { translations, type Language } from './locales/translations';
 
-export const githubStarLabels = {
-  es: { idle: 'Dar una estrella en GitHub', busy: 'Enviando estrella…', starred: 'Estrella añadida, gracias', opened: 'Completa la estrella en GitHub', error: 'No se pudo abrir GitHub. Reintentar' },
-  en: { idle: 'Star on GitHub', busy: 'Starring…', starred: 'Starred, thank you', opened: 'Complete your star on GitHub', error: 'Could not open GitHub. Retry' },
-  de: { idle: 'Auf GitHub mit Stern versehen', busy: 'Stern wird gesetzt…', starred: 'Mit Stern versehen, danke', opened: 'Stern auf GitHub abschließen', error: 'GitHub konnte nicht geöffnet werden. Erneut versuchen' },
-};
-type StarState = keyof typeof githubStarLabels.en;
+/** The five states the star button cycles through. Keys live in the catalog. */
+export type StarState = 'idle' | 'busy' | 'starred' | 'opened' | 'error';
 
+/**
+ * Star button. The labels come from the `githubStar` namespace of the shipped
+ * catalogs, so every language the app ships carries them. They used to sit in a
+ * local table with three languages (es, en, de), which left French, Italian and
+ * Portuguese falling back to English.
+ */
 export function useGitHubStar(request: () => Promise<string>, language: string) {
   const [state, setState] = useState<StarState>('idle');
   const giveStar = async () => {
     if (state === 'busy') return;
     setState('busy');
-    try { setState(await request() === 'starred' ? 'starred' : 'opened'); }
-    catch (error) { console.error(error); setState('error'); }
+    try {
+      setState((await request()) === 'starred' ? 'starred' : 'opened');
+    } catch (error) {
+      console.error(error);
+      setState('error');
+    }
   };
-  return { giveStar, starState: state, starLabel: (githubStarLabels as Record<string, typeof githubStarLabels.en>)[language]?.[state] ?? githubStarLabels.en[state] };
+  const t = translations[language as Language] ?? translations.en;
+  return { giveStar, starState: state, starLabel: t.githubStar[state] };
 }

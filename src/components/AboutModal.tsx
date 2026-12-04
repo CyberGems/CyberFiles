@@ -228,10 +228,10 @@ export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpda
 
             <div className="flex items-center justify-center gap-2">
               {suiteApps.map(app => (
-                <Tooltip key={app.slug} label={app.short[language as 'en' | 'es' | 'de'] ?? app.short.en} placement="top">
+                <Tooltip key={app.slug} label={t.suiteAppShort[app.slug as keyof typeof t.suiteAppShort] ?? app.name} placement="top">
                   <button
                     type="button"
-                    aria-label={`${app.name}: ${app.short[language as 'en' | 'es' | 'de'] ?? app.short.en}`}
+                    aria-label={`${app.name}: ${t.suiteAppShort[app.slug as keyof typeof t.suiteAppShort] ?? app.name}`}
                     onClick={() => openExternal(app.site)}
                     className="cyberfiles-about-suite-btn grid h-10 w-10 place-items-center rounded-[10px] border-0 bg-transparent p-0 transition hover:bg-neutral-800/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-500/70"
                   >

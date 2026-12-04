@@ -1772,5 +1772,24 @@
     "itemSingular": "item",
     "itemPlural": "items",
     "includedSummary": "{count} {item} will be included"
+  },
+  "githubStar": {
+    "idle": "Star on GitHub",
+    "busy": "Starring…",
+    "starred": "Starred, thank you",
+    "opened": "Complete your star on GitHub",
+    "error": "Could not open GitHub. Retry"
+  },
+  "suiteAppShort": {
+    "cyberclock": "Desktop clock",
+    "cyberfeeds": "RSS reader",
+    "cyberlauncher": "App launcher",
+    "cybermanager": "Task manager",
+    "cybernotes": "Notes",
+    "cyberpaste": "Clipboard",
+    "cybersnap": "Capture and recording",
+    "cybertray": "System tray",
+    "cyberviewer": "Image viewer",
+    "cyberwall": "App firewall"
   }
 }
