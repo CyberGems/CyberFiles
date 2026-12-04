@@ -1169,16 +1169,16 @@ html[data-theme='light'] {
   --color-neutral-800: oklch(0.88 0.005 250);
   --color-neutral-900: oklch(0.94 0.004 250);
   --color-neutral-950: oklch(0.98 0.003 250);
-  --color-cyan-100: oklch(0.36 0.09 235);
-  --color-cyan-200: oklch(0.42 0.1 235);
-  --color-cyan-300: oklch(0.46 0.12 235);
-  --color-cyan-400: oklch(0.5 0.14 235);
-  --color-cyan-500: oklch(0.48 0.14 235);
-  --color-cyan-600: oklch(0.42 0.13 235);
-  --color-cyan-700: oklch(0.37 0.11 235);
-  --color-cyan-800: oklch(0.3 0.08 235);
-  --color-cyan-900: oklch(0.24 0.06 235);
-  --color-cyan-950: oklch(0.96 0.025 235);
+  --color-cyan-100: oklch(0.36 0.09 195);
+  --color-cyan-200: oklch(0.42 0.1 195);
+  --color-cyan-300: oklch(0.46 0.12 195);
+  --color-cyan-400: oklch(0.485 0.14 195);
+  --color-cyan-500: oklch(0.48 0.14 195);
+  --color-cyan-600: oklch(0.42 0.13 195);
+  --color-cyan-700: oklch(0.37 0.11 195);
+  --color-cyan-800: oklch(0.3 0.08 195);
+  --color-cyan-900: oklch(0.24 0.06 195);
+  --color-cyan-950: oklch(0.96 0.025 195);
   --color-blue-300: oklch(0.5 0.13 255);
   --color-blue-400: oklch(0.5 0.15 255);
   --color-blue-600: oklch(0.42 0.15 255);
@@ -1281,7 +1281,7 @@ html[data-theme='light'] .view-choice[aria-pressed='true'] {
   border-color: var(--color-cyan-600);
   background: var(--color-cyan-950);
   color: var(--color-cyan-800);
-  box-shadow: inset 0 0 0 1px rgb(8 145 178 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(0 116 118 / 10%);
 }
 
 html[data-theme='light'] button[aria-pressed='true']:not(.view-choice):not([data-folder-tab]),
@@ -1724,7 +1724,7 @@ html[data-theme='gray'] .cf-update-notes {
 .theme-preview-light { background: #f8fafc; }
 .theme-preview-light span:first-child { background: #e5e7eb; border-color: rgba(15, 23, 42, 0.12); }
 .theme-preview-light span:nth-child(2) { background: linear-gradient(135deg, #ffffff, #e8eef5); }
-.theme-preview-light span:last-child { background: #f1f5f9; border-color: rgba(15, 23, 42, 0.12); border-top: 2px solid #2787c8; }
+.theme-preview-light span:last-child { background: #f1f5f9; border-color: rgba(15, 23, 42, 0.12); border-top: 2px solid #007476; }
 
 /* The titlebar update notice breathes instead of flashing, so it is noticeable
    without competing with the active-operation animations. */
@@ -1841,7 +1841,7 @@ body.cyberfiles-file-pointer-drag-move * {
   border: 1px solid rgb(34 211 238 / 48%);
   border-radius: 7px;
   background: rgb(8 16 24 / 92%);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 38%), 0 0 14px rgb(8 145 178 / 16%);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 38%), 0 0 14px rgb(34 211 238 / 16%);
   color: rgb(226 232 240);
   opacity: 0.9;
   pointer-events: none;
@@ -1877,7 +1877,7 @@ body.cyberfiles-file-pointer-drag-move * {
 .cyberfiles-file-drag-ghost-count {
   flex: 0 0 auto;
   border-radius: 999px;
-  background: rgb(8 145 178 / 32%);
+  background: rgb(34 211 238 / 28%);
   padding: 1px 6px;
   color: rgb(165 243 252);
   font-size: 10px;
@@ -1931,8 +1931,8 @@ body.cyberfiles-file-pointer-drag-move * {
 }
 
 .cyberfiles-file-drop-target {
-  box-shadow: inset 0 0 0 2px rgb(34 211 238 / 78%), 0 0 12px rgb(8 145 178 / 22%) !important;
-  background-color: rgb(8 51 68 / 52%) !important;
+  box-shadow: inset 0 0 0 2px rgb(34 211 238 / 78%), 0 0 12px rgb(34 211 238 / 22%) !important;
+  background-color: rgb(11 68 74 / 52%) !important;
 }
 
 html[data-theme='gray'] .cyberfiles-file-drag-ghost {
