@@ -149,7 +149,10 @@ function* sourceFiles(dir) {
   }
 }
 
-const T_USAGE_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+)/g;
+// A whole namespace can be passed as an object (`<Boundary copy={t.loadFailure}>`),
+// so the root alone is a valid reference and must be collected too. Requiring a
+// dot made every key under such a namespace look dead.
+const T_USAGE_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/g;
 const T_DYNAMIC_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[/g;
 const T_ALIAS_RE = /const t = translations\[[^\]]+\](?:\.([A-Za-z0-9_]+))?;/;
 const METHOD_SEGMENTS = new Set([
@@ -364,6 +367,7 @@ function main() {
   if (checkSourceText() > 0) failed = true;
   if (checkInstallerSelector()) failed = true;
   if (checkInstallerStrings()) failed = true;
+  if (checkUnusedKeys(reference, used, dynamicNamespaces)) failed = true;
 
   if (failed) {
     printFailureSummary();
@@ -425,6 +429,51 @@ function checkInstallerStrings() {
     failed = true;
   }
   return failed;
+}
+
+/**
+ * Catalog entries no source reads. A stale key keeps six translations alive for
+ * text no user sees and, worse, hides a rename: the old key still resolves, so
+ * the missing one only shows up as English falling through.
+ *
+ * The key set already includes every key of a namespace read dynamically
+ * (`t.pane.groups[sizeGroup]` expands to all of `pane.groups.*`), so this only
+ * reports keys nothing can reach. Plural families are checked through their
+ * base, the way the runtime resolves them.
+ */
+function checkUnusedKeys(reference, used, dynamicNamespaces) {
+  const pluralBase = (key) => key.replace(/_(zero|one|two|few|many|other)$/, '');
+  // A key passed as an object (`t.pane.folderContentKinds` handed to a
+  // formatter) makes every key under it reachable, exactly like a dynamic
+  // index does. Without this, its whole subtree looks dead.
+  const reachable = new Set([...used].map(pluralBase));
+  for (const key of reference.keys()) {
+    const segments = key.split('.');
+    for (let i = 1; i < segments.length; i += 1) {
+      if (used.has(segments.slice(0, i).join('.'))) {
+        reachable.add(pluralBase(key));
+        break;
+      }
+    }
+  }
+  const unused = [];
+  for (const key of reference.keys()) {
+    if (reachable.has(pluralBase(key))) continue;
+    const leaf = key.split('.').pop();
+    // A key whose leaf is referenced somewhere is reached by a namespace the
+    // dynamic scan could not name, so it is not safe to call it dead.
+    if (used.has(leaf)) continue;
+    unused.push(key);
+  }
+  if (unused.length === 0) return false;
+  console.error(`i18n:check: ${unused.length} catalog key(s) are never referenced by a source:`);
+  for (const key of unused.sort()) console.error(`  - ${key}`);
+  console.error(
+    `  Dynamic namespaces seen: ${[...dynamicNamespaces].sort().join(', ') || '(none)'}. ` +
+      'A namespace read with a computed name belongs in that list.'
+  );
+  recordFailure('Unused keys', unused.length);
+  return true;
 }
 
 main();
