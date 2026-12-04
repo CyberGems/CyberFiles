@@ -312,7 +312,10 @@
     "transfersPendingMinimize": "As transferências ainda estão pendentes. Minimize CyberFiles para deixá-las terminar.",
     "driveConnected": "Unidade conectada: {letter}",
     "backToFolder": "Voltar para a pasta",
-    "driveRemoved": "Unidade removida: {letters}"
+    "driveRemoved": "Unidade removida: {letters}",
+    "navigateTo": "Navegando para «{name}»",
+    "previewing": "Pré-visualizando «{name}»",
+    "viewing": "Exibindo «{name}»"
   },
   "batchRename": {
     "title": "Rebatizado Estúdio",

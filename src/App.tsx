@@ -4790,7 +4790,7 @@ export default function App() {
     }, 50);
     touchFileAccessed(file.id);
     recordRecentFile(file);
-    showToast(`Navegando a "${file.name}"`);
+    showToast(t.core.navigateTo.replace('{name}', file.name));
   }, [activePane, handleNavigate, updateActiveTab, touchFileAccessed, recordRecentFile]);
 
   const handlePreviewFileFromSearch = useCallback((file: FileItem) => {
@@ -4806,7 +4806,7 @@ export default function App() {
     }, 50);
     touchFileAccessed(file.id);
     recordRecentFile(file);
-    showToast(`Previsualizando "${file.name}"`);
+    showToast(t.core.previewing.replace('{name}', file.name));
   }, [activePane, handleNavigate, updateActiveTab, touchFileAccessed, recordRecentFile]);
 
   // Tab management
@@ -5152,7 +5152,7 @@ export default function App() {
         void openNativeFileWithDefaultApp(item.path).catch(() => showToast(t.core.fileOpenFailed));
         return;
       }
-      showToast(`Visualizando "${item.name}"`);
+      showToast(t.core.viewing.replace('{name}', item.name));
     }
   };
 

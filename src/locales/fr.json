@@ -312,7 +312,10 @@
     "transfersPendingMinimize": "Des transferts sont encore en attente. Réduisez CyberFiles pour les laisser se terminer.",
     "driveConnected": "Lecteur connecté : {letter}",
     "backToFolder": "Retour au dossier",
-    "driveRemoved": "Lecteur supprimé : {letters}"
+    "driveRemoved": "Lecteur supprimé : {letters}",
+    "navigateTo": "Navigation vers « {name} »",
+    "previewing": "Aperçu de « {name} »",
+    "viewing": "Affichage de « {name} »"
   },
   "batchRename": {
     "title": "Studio de renommage par lot",

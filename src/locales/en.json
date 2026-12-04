@@ -312,7 +312,10 @@
     "transfersPendingMinimize": "Transfers are still pending. Minimize CyberFiles to let them finish.",
     "driveConnected": "Drive connected: {letter}",
     "backToFolder": "Back to folder",
-    "driveRemoved": "Drive removed: {letters}"
+    "driveRemoved": "Drive removed: {letters}",
+    "navigateTo": "Navigating to \"{name}\"",
+    "previewing": "Previewing \"{name}\"",
+    "viewing": "Viewing \"{name}\""
   },
   "batchRename": {
     "title": "Batch Rename Studio",

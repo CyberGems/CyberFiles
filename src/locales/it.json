@@ -312,7 +312,10 @@
     "transfersPendingMinimize": "I trasferimenti sono ancora in sospeso. Minimizza CyberFiles per farli finire.",
     "driveConnected": "Unità connessa: {letter}",
     "backToFolder": "Torna alla cartella",
-    "driveRemoved": "Unità rimossa: {letters}"
+    "driveRemoved": "Unità rimossa: {letters}",
+    "navigateTo": "Apertura di «{name}»",
+    "previewing": "Anteprima di «{name}»",
+    "viewing": "Visualizzazione di «{name}»"
   },
   "batchRename": {
     "title": "Studio Rinomina Lotto",

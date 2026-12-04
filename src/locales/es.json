@@ -312,7 +312,10 @@
     "transfersPendingMinimize": "Hay transferencias pendientes. Minimiza CyberFiles para dejarlas terminar.",
     "driveConnected": "Unidad conectada: {letter}",
     "backToFolder": "Volver a la carpeta",
-    "driveRemoved": "Unidad retirada: {letters}"
+    "driveRemoved": "Unidad retirada: {letters}",
+    "navigateTo": "Navegando a «{name}»",
+    "previewing": "Previsualizando «{name}»",
+    "viewing": "Visualizando «{name}»"
   },
   "batchRename": {
     "title": "Estudio de Renombrado Masivo",

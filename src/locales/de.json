@@ -312,7 +312,10 @@
     "transfersPendingMinimize": "Übertragungen stehen noch aus. Minimiere CyberFiles, damit sie abgeschlossen werden können.",
     "driveConnected": "Laufwerk verbunden: {letter}",
     "backToFolder": "Zurück zum Ordner",
-    "driveRemoved": "Laufwerk entfernt: {letters}"
+    "driveRemoved": "Laufwerk entfernt: {letters}",
+    "navigateTo": "Navigiere zu „{name}“",
+    "previewing": "Vorschau von „{name}“",
+    "viewing": "Anzeigen von „{name}“"
   },
   "batchRename": {
     "title": "Studio für Stapelumbenennung",
