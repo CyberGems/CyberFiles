@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import guard from './check-i18n.cjs';
 
-const { typographyProblems, detectSection } = guard;
+const { typographyProblems, detectSection, INLINE_LANGUAGE_MAP_RE } = guard;
 
 /** `values` is the flattened [key, value] list the guard passes in. */
 const problems = (locale, entries) => typographyProblems(locale, entries.map(([key, value]) => [key, value]));
@@ -107,4 +107,27 @@ test('detectSection follows a two-step binding with no section', () => {
 
 test('detectSection returns no section when the file binds no catalog', () => {
   assert.equal(detectSection('const label = "hello";'), '');
+});
+
+// Inline `{ es, en }` maps. This repo shipped one in its suite list and read it
+// with a language index, so four languages rendered undefined. The string never
+// reaches a key, which is why only a shape check catches it.
+const inlineMaps = (code) => [...code.matchAll(INLINE_LANGUAGE_MAP_RE)].length;
+
+test('an inline es/en literal is reported', () => {
+  assert.equal(inlineMaps("short: { es: 'Reloj', en: 'Clock' }"), 1);
+});
+
+test('an inline map in either key order is reported', () => {
+  assert.equal(inlineMaps("label: { en: 'Clock', es: 'Reloj' }"), 1);
+});
+
+test('a single-language object is not an inline map', () => {
+  assert.equal(inlineMaps("label: { en: 'Clock' }"), 0);
+  assert.equal(inlineMaps("label: { es: 'Reloj' }"), 0);
+});
+
+test('a catalog lookup is not an inline map', () => {
+  // Moving the text into the catalog is the fix, so the check must accept it.
+  assert.equal(inlineMaps('{t.suiteAppShort[app.slug as keyof typeof t.suiteAppShort]}'), 0);
 });

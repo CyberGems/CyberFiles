@@ -215,6 +215,43 @@ const BRANCH_RES = [
 const BRAND_TEXT = /^Cyber(Files|Gems)\b/;
 const ATTRIBUTE_RE = /\b(title|aria-label|placeholder|alt)="([^"]*)"/g;
 
+/**
+ * A user-facing string kept as an inline `{ es, en }` map bypasses the catalog.
+ *
+ * This repo shipped one: its suite list carried `short: { es, en }` per app and
+ * read it with a language index, so the four other shipped languages got
+ * undefined and the line rendered empty. No key is involved, which is why only
+ * a shape check catches it.
+ *
+ * A two-letter property is also how a keyword table would be written, so the
+ * skip map exists for one; it is empty today because this repo has no such
+ * table, and a file only goes in it with the reason written next to it.
+ */
+const INLINE_LANGUAGE_MAP_SKIP = new Map();
+const INLINE_LANGUAGE_MAP_RE =
+  /\{\s*(?:es|en)\s*:\s*['"`][^'"`]*['"`]\s*,\s*(?:es|en)\s*:\s*['"`]/g;
+
+function checkInlineLanguageMaps() {
+  const problems = [];
+  for (const file of sourceFiles(srcDir)) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    if (INLINE_LANGUAGE_MAP_SKIP.has(relative)) continue;
+    const source = fs.readFileSync(file, 'utf8');
+    // A comment can quote the shape; only look at code.
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const match of code.matchAll(INLINE_LANGUAGE_MAP_RE)) {
+      const line = code.slice(0, match.index).split('\n').length;
+      problems.push(`${relative}:${line}`);
+    }
+  }
+  if (problems.length === 0) return 0;
+  console.error(`i18n:check: ${problems.length} inline { es, en } literal(s) bypass the catalog:`);
+  for (const problem of problems) console.error(`  - ${problem}`);
+  console.error('  Move the text into every shipped catalog.');
+  recordFailure('Inline language maps', problems.length);
+  return problems.length;
+}
+
 function checkSourceText() {
   let branched = 0;
   let inline = 0;
@@ -240,7 +277,7 @@ function checkSourceText() {
     console.error(`i18n:check: ${inline} literal user-facing attribute(s) found.`);
     recordFailure('Inline UI attributes', inline);
   }
-  return branched + inline;
+  return branched + inline + checkInlineLanguageMaps();
 }
 
 function pluralFamilyMissing(key, available) {
@@ -530,4 +567,10 @@ function checkUnusedKeys(reference, used, dynamicNamespaces) {
 
 main();
 
-module.exports = { typographyProblems, TYPOGRAPHY_RULES, SORT_LABELS, detectSection };
+module.exports = {
+  typographyProblems,
+  TYPOGRAPHY_RULES,
+  SORT_LABELS,
+  detectSection,
+  INLINE_LANGUAGE_MAP_RE
+};
