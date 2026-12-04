@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import guard from './check-i18n.cjs';
 
-const { typographyProblems } = guard;
+const { typographyProblems, detectSection } = guard;
 
 /** `values` is the flattened [key, value] list the guard passes in. */
 const problems = (locale, entries) => typographyProblems(locale, entries.map(([key, value]) => [key, value]));
@@ -76,4 +76,35 @@ test('does not apply Italian rules to other languages', () => {
   // a rule scoped to `it` must not fire on them.
   assert.deepEqual(problems('fr', [["a", "l' autre"]]), []);
   assert.deepEqual(problems('pt', [['a', "d' água"]]), []);
+});
+
+// The section a file reads its catalog from. A file that binds the catalog and
+// then a section used to lose the prefix, and every key it read was reported
+// missing from the catalog: 138 problems from a single refactor.
+test('detectSection reads a one-step section binding', () => {
+  assert.equal(detectSection('const t = translations[language].trayMenu;'), 'trayMenu');
+});
+
+test('detectSection reads a whole-catalog binding as no section', () => {
+  assert.equal(detectSection('const t = translations[language];'), '');
+});
+
+test('detectSection follows a two-step binding through an intermediate name', () => {
+  const source = [
+    'const catalog = translations[language];',
+    'const t = catalog.trayMenu;',
+  ].join('\n');
+  assert.equal(detectSection(source), 'trayMenu');
+});
+
+test('detectSection follows a two-step binding with no section', () => {
+  const source = [
+    'const catalog = translations[language];',
+    'const t = catalog;',
+  ].join('\n');
+  assert.equal(detectSection(source), '');
+});
+
+test('detectSection returns no section when the file binds no catalog', () => {
+  assert.equal(detectSection('const label = "hello";'), '');
 });

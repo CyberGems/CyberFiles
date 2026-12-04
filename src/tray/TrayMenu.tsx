@@ -178,9 +178,7 @@ export function TrayMenu() {
   });
 
   const catalog = translations[language];
-  // The guard follows a section alias cast from the registry, so keep the
-  // canonical shape here as well; `catalog` is the root for the new namespaces.
-  const t = translations[language].trayMenu;
+  const t = catalog.trayMenu;
   const isVisible = snapshot.windowState === 'visible';
   const flyoutSide: TrayFlyoutSide = snapshot.flyoutSide === 'right' ? 'right' : 'left';
   const verticalAlign: TrayVerticalAlign = snapshot.verticalAlign === 'top' ? 'top' : 'bottom';

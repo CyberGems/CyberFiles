@@ -154,20 +154,41 @@ function* sourceFiles(dir) {
 // dot made every key under such a namespace look dead.
 const T_USAGE_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/g;
 const T_DYNAMIC_RE = /\bt\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\[/g;
-const T_ALIAS_RE = /const t = translations\[[^\]]+\](?:\.([A-Za-z0-9_]+))?;/;
 const METHOD_SEGMENTS = new Set([
   'replace', 'map', 'filter', 'join', 'trim', 'slice', 'includes', 'split',
   'toUpperCase', 'toLowerCase', 'length', 'sort', 'find', 'some', 'every',
   'forEach', 'concat', 'at', 'toString', 'startsWith', 'endsWith',
 ]);
 
+/**
+ * The section a file reads its catalog from, or `''` for the whole catalog.
+ *
+ * Two shapes are common and both have to work: the one-step
+ * `const t = translations[lang].trayMenu;` and the two-step binding through an
+ * intermediate (`const catalog = translations[lang]; const t = catalog.trayMenu;`).
+ * The old regex only matched the first, so a two-step file lost its prefix and
+ * every `t.changelog` it read was reported missing from the catalog.
+ */
+function detectSection(source) {
+  const direct = /const\s+t\s*=\s*translations\[[^\]]+\](?:\.([A-Za-z0-9_]+))?\s*;/.exec(source);
+  if (direct) return direct[1] ?? '';
+  const indirect = /const\s+([A-Za-z_$][\w$]*)\s*=\s*translations\[[^\]]+\]\s*;/.exec(source);
+  if (indirect) {
+    const name = indirect[1];
+    const section = new RegExp(
+      `const\\s+t\\s*=\\s*${name.replace(/[$]/g, '\\$&')}(?:\\.([A-Za-z0-9_]+))?\\s*;`
+    ).exec(source);
+    if (section) return section[1] ?? '';
+  }
+  return '';
+}
+
 function collectUsedKeys() {
   const used = new Set();
   const dynamicNamespaces = new Set();
   for (const file of sourceFiles(srcDir)) {
     const source = fs.readFileSync(file, 'utf8');
-    const alias = T_ALIAS_RE.exec(source);
-    const section = alias ? alias[1] : '';
+    const section = detectSection(source);
     for (const match of source.matchAll(T_USAGE_RE)) {
       const segments = match[1].split('.');
       while (segments.length > 1 && METHOD_SEGMENTS.has(segments[segments.length - 1])) {
@@ -489,10 +510,11 @@ function checkUnusedKeys(reference, used, dynamicNamespaces) {
   const unused = [];
   for (const key of reference.keys()) {
     if (reachable.has(pluralBase(key))) continue;
-    const leaf = key.split('.').pop();
-    // A key whose leaf is referenced somewhere is reached by a namespace the
-    // dynamic scan could not name, so it is not safe to call it dead.
-    if (used.has(leaf)) continue;
+    // A key is only excused when code reaches its path or a namespace above it,
+    // or when a computed read covers the whole subtree. Matching the bare leaf
+    // segment used to count as a reference, and that kept any key alive as soon
+    // as one unrelated `title` appeared anywhere in the tree: CyberPaste shipped
+    // editor.title and viewer.title with no caller because of exactly that rule.
     unused.push(key);
   }
   if (unused.length === 0) return false;
@@ -508,4 +530,4 @@ function checkUnusedKeys(reference, used, dynamicNamespaces) {
 
 main();
 
-module.exports = { typographyProblems, TYPOGRAPHY_RULES, SORT_LABELS };
+module.exports = { typographyProblems, TYPOGRAPHY_RULES, SORT_LABELS, detectSection };
