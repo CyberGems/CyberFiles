@@ -627,13 +627,6 @@ export function TrayMenu() {
             onMouseEnter={cancelFlyoutTimers}
             className={`tray-flyout ${activeFlyout === 'quick' ? 'is-open' : ''}`}
           >
-            <div className="tray-flyout-header">
-              <span className="tray-flyout-header-icon"><Star size={14} /></span>
-              <span className="tray-sub-title">{t.quickAccess}</span>
-            </div>
-
-            <div className="tray-divider" />
-
             <div className="tray-group tray-quick-list">
               <button
                 type="button"
@@ -721,13 +714,6 @@ export function TrayMenu() {
             onMouseEnter={cancelFlyoutTimers}
             className={`tray-flyout ${activeFlyout === 'help' ? 'is-open' : ''}`}
           >
-            <div className="tray-flyout-header">
-              <span className="tray-flyout-header-icon"><HelpCircle size={14} /></span>
-              <span className="tray-sub-title">{t.help}</span>
-            </div>
-
-            <div className="tray-divider" />
-
             <div className="tray-group">
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => void invoke('hide_tray_menu').then(() => invoke('star_repository')).catch(console.error)}>
                 <span className="tray-item-icon"><Star size={14} /></span>
@@ -791,7 +777,6 @@ export function TrayMenu() {
                 <img className="tray-brand-mark" src="/cybergems-logo.svg" alt="" />
                 <span className="tray-brand-name">CyberGems</span>
               </button>
-              <span className="tray-flyout-badge">{SUITE_APPS.length}</span>
             </div>
 
             <div className="tray-divider" />
