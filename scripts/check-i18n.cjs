@@ -428,6 +428,36 @@ function checkInstallerStrings() {
     recordFailure('Installer strings');
     failed = true;
   }
+
+  // Every LangString must cover as many LCIDs as the installer offers languages.
+  // A language a string lacks falls back to English in the wizard, which looks
+  // like a translation gap rather than a missing line, and only shows up when
+  // someone installs in that language. The count comes from tauri.conf.json, so
+  // the LCID table is not duplicated here.
+  let configuredCount = 0;
+  try {
+    const configured = JSON.parse(
+      fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')
+    ).bundle.windows.nsis.languages;
+    configuredCount = Array.isArray(configured) ? configured.length : 0;
+  } catch {
+    configuredCount = 0;
+  }
+  const lcidsByName = new Map();
+  for (const match of hook.matchAll(/^\s*LangString\s+([A-Za-z_][\w]*)\s+(\d+)/gm)) {
+    if (!lcidsByName.has(match[1])) lcidsByName.set(match[1], new Set());
+    lcidsByName.get(match[1]).add(match[2]);
+  }
+  if (configuredCount > 0) {
+    for (const [name, lcids] of lcidsByName) {
+      if (lcids.size >= configuredCount) continue;
+      console.error(
+        `i18n:check: installer.nsh has ${name} for ${lcids.size} of ${configuredCount} installer languages, so the rest fall back to English`
+      );
+      recordFailure('Installer strings', configuredCount - lcids.size);
+      failed = true;
+    }
+  }
   return failed;
 }
 
