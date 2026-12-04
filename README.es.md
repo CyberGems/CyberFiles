@@ -68,6 +68,8 @@ El Explorador de Windows te da un panel, una pestaña y un diálogo para cada co
 
 - **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). CyberFiles no envía tus datos por su cuenta. Las únicas conexiones automáticas están listadas ahí y ninguna contiene datos personales.
 
+> 🌐 La interfaz admite varios idiomas. Consulta [Idiomas y localización](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization-es) para ver la lista actual y cómo cambiarlos.
+
 ---
 
 ## 🖼️ Capturas
