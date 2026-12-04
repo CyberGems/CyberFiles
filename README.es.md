@@ -348,6 +348,10 @@ Tres limitaciones actuales son intencionadas y están documentadas:
 
 Consulta [Operaciones de archivos y seguridad](https://github.com/CyberGems/CyberFiles/wiki/File-Operations-and-Safety-es) para la lista completa de comportamientos.
 
+### 🌍 Ayuda a traducir
+
+¿Encontraste una redacción mejor o un error en una traducción? Abre un pull request contra el catálogo de un idioma en este repositorio. Cambia solo el valor traducido, usa un pull request por idioma y ejecuta la verificación de localización antes de enviarlo. Consulta la [guía de traducciones](https://cybergems.org/es/translations/) o la [ruta del catálogo y el comando](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization-es).
+
 ### 🤝 Contribuir
 
 Las contribuciones son bienvenidas. Abre un issue describiendo el cambio antes de empezar un trabajo grande y envía pull requests contra la rama principal. Mantén cada texto visible para el usuario en todos los idiomas que se envían y actualiza todos los catálogos en el mismo cambio; `npm run i18n:check` verifica los catálogos.

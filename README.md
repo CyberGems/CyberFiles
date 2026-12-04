@@ -350,6 +350,10 @@ Three current limitations are intentional and documented:
 
 See [File Operations and Safety](https://github.com/CyberGems/CyberFiles/wiki/File-Operations-and-Safety) for the full list of behaviors.
 
+### 🌍 Help translate
+
+Found a wording issue or a better translation? Open a pull request against one language catalog in this repository. Change only the translated value, keep one language per pull request, and run the localization check before submitting. See the [translation guide](https://cybergems.org/translations/) or the [catalog path and check command](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization).
+
 ### 🤝 Contributing
 
 Contributions are welcome. Please open an issue describing the change before starting large work, and submit pull requests against the main branch. Keep every user-facing string in all shipped languages and update every catalog in the same change; `npm run i18n:check` verifies the catalogs.
