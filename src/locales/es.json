@@ -454,7 +454,9 @@
     "autoSaveOffTooltip": "Activar autoguardado para los cambios de pestañas y diseño",
     "invalidName": "Escribe un nombre para guardar.",
     "duplicateName": "Ya existe un elemento guardado con ese nombre.",
-    "restoreDefault": "Restaurar diseño predeterminado"
+    "restoreDefault": "Restaurar diseño predeterminado",
+    "migratedLayout": "Diseño anterior",
+    "migratedSession": "Sesión anterior"
   },
   "settings": {
     "title": "Configuración",
@@ -1476,7 +1478,9 @@
     "typeFolder": "Solo carpetas",
     "searchFilesButton": "Buscar archivos",
     "searchPlaceholder": "Buscar por nombre, extensión o contenido (ej: informe, .pdf, presupuesto)...",
-    "showingMore": "Mostrando {visible} de {total} resultados (desplázate para ver más)"
+    "showingMore": "Mostrando {visible} de {total} resultados (desplázate para ver más)",
+    "foundInContent": "Encontrado en contenido (línea {line})",
+    "lineLabel": "Línea {line}:"
   },
   "folderIconModal": {
     "title": "Personalizar icono de carpeta",

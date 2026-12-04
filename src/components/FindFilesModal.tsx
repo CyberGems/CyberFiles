@@ -800,7 +800,12 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
                           {match.matchType === 'content' && (
                             <span className="text-[10px] font-sans px-1.5 py-0.2 rounded bg-amber-950/70 text-amber-300 border border-amber-800/60 flex items-center gap-1">
                               <Sparkles className="w-2.5 h-2.5" />
-                              <span>Encontrado en contenido (línea {match.matchedLineNumber || 1})</span>
+                              <span>
+                                {t.findFiles.foundInContent.replace(
+                                  '{line}',
+                                  String(match.matchedLineNumber || 1),
+                                )}
+                              </span>
                             </span>
                           )}
                         </div>
@@ -808,7 +813,12 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
                         {/* Content match snippet preview */}
                         {match.matchType === 'content' && match.contentSnippet && (
                           <div className="mt-1 px-2 py-1 rounded bg-black/60 border border-neutral-800 font-sans text-[11px] text-neutral-300 overflow-hidden text-ellipsis whitespace-nowrap max-w-xl">
-                            <span className="text-neutral-500 mr-2">Línea {match.matchedLineNumber}:</span>
+                            <span className="text-neutral-500 mr-2">
+                              {t.findFiles.lineLabel.replace(
+                                '{line}',
+                                String(match.matchedLineNumber),
+                              )}
+                            </span>
                             {renderHighlightedText(match.contentSnippet)}
                           </div>
                         )}

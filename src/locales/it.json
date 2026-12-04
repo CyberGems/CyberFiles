@@ -454,7 +454,9 @@
     "autoSaveOffTooltip": "Attiva il salvataggio automatico per modifiche alla scheda e al layout",
     "invalidName": "Inserire un nome da salvare.",
     "duplicateName": "Esiste già un elemento salvato con quel nome.",
-    "restoreDefault": "Ripristina la disposizione predefinita"
+    "restoreDefault": "Ripristina la disposizione predefinita",
+    "migratedLayout": "Layout precedente",
+    "migratedSession": "Sessione precedente"
   },
   "settings": {
     "title": "Impostazioni",
@@ -1476,7 +1478,9 @@
     "typeFolder": "Solo cartelle",
     "searchFilesButton": "Cerca file",
     "searchPlaceholder": "Ricerca per nome, estensione o contenuto (ad esempio report, .pdf, budget)...",
-    "showingMore": "Visualizzati {visible} di {total} risultati (scorri per caricarne altri)"
+    "showingMore": "Visualizzati {visible} di {total} risultati (scorri per caricarne altri)",
+    "foundInContent": "Trovato nel contenuto (riga {line})",
+    "lineLabel": "Riga {line}:"
   },
   "folderIconModal": {
     "title": "Personalizza l'icona della cartella",

@@ -454,7 +454,9 @@
     "autoSaveOffTooltip": "Automatisches Speichern für Änderungen an Registerkarten und Layout aktivieren",
     "invalidName": "Gib einen Namen zum Speichern ein.",
     "duplicateName": "Ein gespeichertes Element mit diesem Namen ist bereits vorhanden.",
-    "restoreDefault": "Standardlayout wiederherstellen"
+    "restoreDefault": "Standardlayout wiederherstellen",
+    "migratedLayout": "Vorheriges Layout",
+    "migratedSession": "Vorherige Sitzung"
   },
   "settings": {
     "title": "Einstellungen",
@@ -1476,7 +1478,9 @@
     "typeFolder": "Nur Ordner",
     "searchFilesButton": "Dateien suchen",
     "searchPlaceholder": "Nach Name, Erweiterung oder Inhalt suchen (z. B. Bericht, .pdf, Budget)...",
-    "showingMore": "Zeige {visible} von {total} Ergebnissen (nach unten scrollen für mehr)"
+    "showingMore": "Zeige {visible} von {total} Ergebnissen (nach unten scrollen für mehr)",
+    "foundInContent": "Im Inhalt gefunden (Zeile {line})",
+    "lineLabel": "Zeile {line}:"
   },
   "folderIconModal": {
     "title": "Ordnersymbol anpassen",

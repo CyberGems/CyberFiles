@@ -454,7 +454,9 @@
     "autoSaveOffTooltip": "Turn on auto-save for tab and layout changes",
     "invalidName": "Enter a name to save.",
     "duplicateName": "A saved item with that name already exists.",
-    "restoreDefault": "Restore default layout"
+    "restoreDefault": "Restore default layout",
+    "migratedLayout": "Previous layout",
+    "migratedSession": "Previous session"
   },
   "settings": {
     "title": "Settings",
@@ -1476,7 +1478,9 @@
     "typeFolder": "Folders only",
     "searchFilesButton": "Search files",
     "searchPlaceholder": "Search by name, extension, or content (e.g. report, .pdf, budget)...",
-    "showingMore": "Showing {visible} of {total} results (scroll down to load more)"
+    "showingMore": "Showing {visible} of {total} results (scroll down to load more)",
+    "foundInContent": "Found in content (line {line})",
+    "lineLabel": "Line {line}:"
   },
   "folderIconModal": {
     "title": "Customize folder icon",

@@ -454,7 +454,9 @@
     "autoSaveOffTooltip": "Ative o salvamento automático para alterações de guia e layout",
     "invalidName": "Digite um nome para salvar.",
     "duplicateName": "Um item salvo com esse nome já existe.",
-    "restoreDefault": "Restaurar o layout padrão"
+    "restoreDefault": "Restaurar o layout padrão",
+    "migratedLayout": "Layout anterior",
+    "migratedSession": "Sessão anterior"
   },
   "settings": {
     "title": "Configurações",
@@ -1476,7 +1478,9 @@
     "typeFolder": "Somente pastas",
     "searchFilesButton": "Pesquisar arquivos",
     "searchPlaceholder": "Pesquisar por nome, extensão ou conteúdo (por exemplo, relatório, .pdf, orçamento)...",
-    "showingMore": "Mostrando {visible} de {total} resultados (role para carregar mais)"
+    "showingMore": "Mostrando {visible} de {total} resultados (role para carregar mais)",
+    "foundInContent": "Encontrado no conteúdo (linha {line})",
+    "lineLabel": "Linha {line}:"
   },
   "folderIconModal": {
     "title": "Personalizar o ícone da pasta",

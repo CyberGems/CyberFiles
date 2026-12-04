@@ -454,7 +454,9 @@
     "autoSaveOffTooltip": "Activer l’enregistrement automatique des modifications d’onglets et de disposition",
     "invalidName": "Saisissez un nom à enregistrer.",
     "duplicateName": "Un élément enregistré portant ce nom existe déjà.",
-    "restoreDefault": "Restaurer la disposition par défaut"
+    "restoreDefault": "Restaurer la disposition par défaut",
+    "migratedLayout": "Disposition précédente",
+    "migratedSession": "Session précédente"
   },
   "settings": {
     "title": "Paramètres",
@@ -1427,7 +1429,9 @@
     "typeFolder": "Dossiers uniquement",
     "searchFilesButton": "Rechercher des fichiers",
     "searchPlaceholder": "Rechercher par nom, extension ou contenu (ex. rapport, .pdf, budget)...",
-    "showingMore": "Affichage de {visible} résultats sur {total} (faites défiler pour en charger plus)"
+    "showingMore": "Affichage de {visible} résultats sur {total} (faites défiler pour en charger plus)",
+    "foundInContent": "Trouvé dans le contenu (ligne {line})",
+    "lineLabel": "Ligne {line} :"
   },
   "createZip": {
     "title": "Créer une archive ZIP",

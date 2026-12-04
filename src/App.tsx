@@ -151,6 +151,9 @@ import { bringDesktopWindowToFront } from './utils/desktopWindow';
 import { bootRecoveryResult, clearRecoverySnapshot, compareSnapshots, writeRecoverySnapshot, type RecoverySnapshot } from './utils/recoverySnapshot';
 import { recentFileActions, recordRecentEntry, removeRecentEntry, renameRecentEntries, toRecentFileItem, type RecentEntry } from './utils/recentFiles';
 import { AUTO_CHECK_INTERVAL_MS, checkForUpdate, getAutoCheckUpdates, getNotifiedVersion, isSkippedVersion, setAutoCheckUpdates, setNotifiedVersion, setSkippedVersion, type AvailableUpdate } from './utils/updates';
+import { readStoredLanguage } from './locales/LanguageContext';
+import { resolveLanguage } from './locales/languages';
+import { translations, type Language } from './locales/translations';
 
 const AboutModal = lazyWithRetry(() => import('./components/AboutModal').then(module => ({ default: module.AboutModal })));
 const UpdateModal = lazyWithRetry(() => import('./components/UpdateModal').then(module => ({ default: module.UpdateModal })));
@@ -171,9 +174,6 @@ const CLOSE_BEHAVIOR_STORAGE_KEY = 'cyberfiles_close_behavior';
 // folder is large enough for an accidental click to be expensive.
 const FLAT_VIEW_CONFIRM_FOLDER_THRESHOLD = 20;
 const PANEL_VIEW_PREFERENCES_KEY = 'cyberfiles_panel_view_preferences_v1';
-// The language preference lives under the same key LanguageContext writes, so
-// legacy-profile migration can name the migrated profiles in the user's language.
-const LANGUAGE_STORAGE_KEY = 'cyberfiles_lang';
 const EMPTY_AREA_DOUBLE_CLICK_KEY = 'cyberfiles_empty_area_double_click_navigate_up';
 const TYPING_ACTIVATES_FILTER_KEY = 'cyberfiles_typing_activates_filter_v1';
 const MOUSE_GESTURES_ENABLED_KEY = 'cyberfiles_mouse_gestures_enabled_v1';
@@ -320,15 +320,20 @@ const DEFAULT_PANEL_VIEW_PREFERENCES: PanelViewPreferences = {
   sidebarSplitPercent: 22,
 };
 
+/**
+ * Names for the one-time migration profiles. They are read at startup, before
+ * the language provider mounts, so the stored language is resolved directly.
+ * The app used to branch on `=== 'en'` and return literals in English or
+ * Spanish, which gave German, French, Italian and Portuguese readers a profile
+ * named in Spanish.
+ */
 function migratedProfileNames(): { layout: string; session: string } {
-  try {
-    if (window.localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'en') {
-      return { layout: 'Previous layout', session: 'Previous session' };
-    }
-  } catch {
-    // Storage unavailable: fall back to the default language used by the app.
-  }
-  return { layout: 'Diseño anterior', session: 'Sesión anterior' };
+  const language = resolveLanguage(readStoredLanguage());
+  const catalog = translations[language as Language] ?? translations.en;
+  return {
+    layout: catalog.workspaceProfiles.migratedLayout,
+    session: catalog.workspaceProfiles.migratedSession,
+  };
 }
 
 function initialWorkspaceProfileStore(): WorkspaceProfileStore {
