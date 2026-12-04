@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import guard from './check-i18n.cjs';
 
-const { typographyProblems, detectSection, INLINE_LANGUAGE_MAP_RE } = guard;
+const { typographyProblems, detectSection, inlineLanguageMapProblems } = guard;
 
 /** `values` is the flattened [key, value] list the guard passes in. */
 const problems = (locale, entries) => typographyProblems(locale, entries.map(([key, value]) => [key, value]));
@@ -109,25 +109,60 @@ test('detectSection returns no section when the file binds no catalog', () => {
   assert.equal(detectSection('const label = "hello";'), '');
 });
 
-// Inline `{ es, en }` maps. This repo shipped one in its suite list and read it
-// with a language index, so four languages rendered undefined. The string never
-// reaches a key, which is why only a shape check catches it.
-const inlineMaps = (code) => [...code.matchAll(INLINE_LANGUAGE_MAP_RE)].length;
+// Per-language tables. This repo shipped one in its suite list, carried one
+// code per shipped language and read with a language index, so the four other
+// languages rendered undefined. No key is involved, which is why no other check
+// sees it. The rule counts languages rather than matching a shape: a correct
+// six-language table still writes `en, es` on one line.
+const LOCALES = ['en', 'es', 'de', 'fr', 'it', 'pt'];
+const table = (body) => `const TABLE = {\n${body}\n};\n`;
+const entry = (name, value) => `  ${name}: { ${value} },`;
+const tableProblems = (code) => inlineLanguageMapProblems(code, LOCALES);
+const SIX = "en: 'Clock', es: 'Reloj', de: 'Uhr', fr: 'Horloge', it: 'Orologio', pt: 'Relógio'";
 
-test('an inline es/en literal is reported', () => {
-  assert.equal(inlineMaps("short: { es: 'Reloj', en: 'Clock' }"), 1);
+test('a two-language entry is reported with the codes it lacks', () => {
+  const found = tableProblems(table(entry('cyberclock', "es: 'Reloj', en: 'Clock'")));
+  assert.equal(found.length, 1);
+  assert.equal(found[0].entry, 'cyberclock');
+  assert.deepEqual(found[0].missing, ['de', 'fr', 'it', 'pt']);
 });
 
-test('an inline map in either key order is reported', () => {
-  assert.equal(inlineMaps("label: { en: 'Clock', es: 'Reloj' }"), 1);
+test('a correct six-language table passes', () => {
+  assert.deepEqual(tableProblems(table(entry('cyberclock', SIX))), []);
 });
 
-test('a single-language object is not an inline map', () => {
-  assert.equal(inlineMaps("label: { en: 'Clock' }"), 0);
-  assert.equal(inlineMaps("label: { es: 'Reloj' }"), 0);
+test('a partial revert is reported even when a sibling entry is complete', () => {
+  const source = `${table(entry('cyberclock', SIX))}\n${table(entry('cyberwall', "en: 'Wall', es: 'Muro'"))}`;
+  const found = tableProblems(source);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].entry, 'cyberwall');
 });
 
-test('a catalog lookup is not an inline map', () => {
+test('a single shipped code on its own is reported too', () => {
+  // Stricter than the pair match this replaced: `{ en: 'Clock' }` works in one
+  // language out of six, which is the same defect as `{ es, en }`.
+  const found = tableProblems(table(entry('label', "en: 'Clock'")));
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].missing, ['es', 'de', 'fr', 'it', 'pt']);
+});
+
+test('a code the app does not ship is not a per-language table', () => {
+  // `ja` is not in the registry, so this is data or a stray object, not text the
+  // catalogs are missing.
+  assert.deepEqual(tableProblems(table(entry('label', "ja: '時計'"))), []);
+});
+
+test('a catalog lookup is not a per-language table', () => {
   // Moving the text into the catalog is the fix, so the check must accept it.
-  assert.equal(inlineMaps('{t.suiteAppShort[app.slug as keyof typeof t.suiteAppShort]}'), 0);
+  const value = 't.suiteAppShort[app.slug as keyof typeof t.suiteAppShort]';
+  assert.deepEqual(tableProblems(table(entry('cyberclock', value))), []);
+});
+
+test('a nested table is read through its braces, not its depth', () => {
+  const nested = `const TABLE = {\n  cyberclock: { short: { ${SIX} } },\n};\n`;
+  assert.deepEqual(tableProblems(nested), []);
+  const partial = `const TABLE = {\n  cyberclock: { short: { en: 'Clock', es: 'Reloj' } },\n};\n`;
+  const found = tableProblems(partial);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].missing, ['de', 'fr', 'it', 'pt']);
 });

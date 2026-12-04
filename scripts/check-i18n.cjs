@@ -216,20 +216,69 @@ const BRAND_TEXT = /^Cyber(Files|Gems)\b/;
 const ATTRIBUTE_RE = /\b(title|aria-label|placeholder|alt)="([^"]*)"/g;
 
 /**
- * A user-facing string kept as an inline `{ es, en }` map bypasses the catalog.
+ * A per-language table that misses a language the app ships.
  *
  * This repo shipped one: its suite list carried `short: { es, en }` per app and
  * read it with a language index, so the four other shipped languages got
- * undefined and the line rendered empty. No key is involved, which is why only
- * a shape check catches it.
+ * undefined and the line rendered empty. No catalog key is involved, which is
+ * why no other check sees it.
  *
- * A two-letter property is also how a keyword table would be written, so the
- * skip map exists for one; it is empty today because this repo has no such
- * table, and a file only goes in it with the reason written next to it.
+ * The rule counts languages, it does not match a shape. A correct six-language
+ * table still writes `en: '…', es: '…'` on one line, so a pair match would fail
+ * the fix along with the bug. Each entry is checked on its own: reading the
+ * codes for a whole block passes as soon as one entry names them all, which is
+ * how a partial revert slips through.
+ *
+ * A file whose per-language terms are data rather than text goes in the skip
+ * map with the reason written next to it.
  */
 const INLINE_LANGUAGE_MAP_SKIP = new Map();
-const INLINE_LANGUAGE_MAP_RE =
-  /\{\s*(?:es|en)\s*:\s*['"`][^'"`]*['"`]\s*,\s*(?:es|en)\s*:\s*['"`]/g;
+const DESC_BLOCK_RE = /\bconst\s+([A-Z_]+)\s*=\s*\{/g;
+const ENTRY_HEAD_RE = /([A-Za-z][\w]*)\s*:\s*\{/g;
+const LANGUAGE_KEY_RE = /(?:^|[\s{,])([a-z]{2})\s*:\s*['"`]/g;
+
+/** Index of the `}` that closes the `{` at `open`, or -1 when unbalanced. */
+function closingBrace(source, open) {
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    const char = source[i];
+    if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function inlineLanguageMapProblems(source, locales = LOCALES) {
+  const problems = [];
+  const shipped = new Set(locales);
+  for (const block of source.matchAll(DESC_BLOCK_RE)) {
+    const [, name] = block;
+    const open = block.index + block[0].length - 1;
+    const close = closingBrace(source, open);
+    if (close === -1) continue;
+    const body = source.slice(open + 1, close);
+    for (const entry of body.matchAll(ENTRY_HEAD_RE)) {
+      const entryOpen = entry.index + entry[0].length - 1;
+      const entryClose = closingBrace(body, entryOpen);
+      const entryBody =
+        entryClose === -1 ? body.slice(entryOpen + 1) : body.slice(entryOpen + 1, entryClose);
+      const present = new Set([...entryBody.matchAll(LANGUAGE_KEY_RE)].map((m) => m[1]));
+      // A per-language entry names a shipped code anywhere inside it.
+      if (![...present].some((code) => shipped.has(code))) continue;
+      const missing = locales.filter((code) => !present.has(code));
+      if (missing.length === 0) continue;
+      const line = source.slice(0, open + 1 + entry.index).split('\n').length;
+      // A nested entry repeats what its parent already carries; report the
+      // outermost one only.
+      if (problems.some((problem) => problem.line === line)) continue;
+      problems.push({ name, entry: entry[1], missing, line });
+    }
+  }
+  return problems;
+}
 
 function checkInlineLanguageMaps() {
   const problems = [];
@@ -237,17 +286,16 @@ function checkInlineLanguageMaps() {
     const relative = path.relative(root, file).split(path.sep).join('/');
     if (INLINE_LANGUAGE_MAP_SKIP.has(relative)) continue;
     const source = fs.readFileSync(file, 'utf8');
-    // A comment can quote the shape; only look at code.
-    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    for (const match of code.matchAll(INLINE_LANGUAGE_MAP_RE)) {
-      const line = code.slice(0, match.index).split('\n').length;
-      problems.push(`${relative}:${line}`);
+    for (const problem of inlineLanguageMapProblems(source)) {
+      problems.push(
+        `${relative}:${problem.line}  ${problem.name}.${problem.entry} lacks ${problem.missing.join(', ')}`
+      );
     }
   }
   if (problems.length === 0) return 0;
-  console.error(`i18n:check: ${problems.length} inline { es, en } literal(s) bypass the catalog:`);
+  console.error(`i18n:check: ${problems.length} per-language table(s) miss a shipped language:`);
   for (const problem of problems) console.error(`  - ${problem}`);
-  console.error('  Move the text into every shipped catalog.');
+  console.error('  Add the missing languages, or move the text into every shipped catalog.');
   recordFailure('Inline language maps', problems.length);
   return problems.length;
 }
@@ -572,5 +620,5 @@ module.exports = {
   TYPOGRAPHY_RULES,
   SORT_LABELS,
   detectSection,
-  INLINE_LANGUAGE_MAP_RE
+  inlineLanguageMapProblems
 };
