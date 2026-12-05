@@ -30,7 +30,7 @@ function readLang(): Language {
 
 export function TrayPinTip() {
   const [automatic, setAutomatic] = useState(true);
-  const [dontShow, setDontShow] = useState(false);
+  const [dontShow, setDontShow] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(readTheme);
   const [language, setLanguage] = useState<Language>(readLang);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -51,7 +51,7 @@ export function TrayPinTip() {
       if (!active) return;
       if (typeof event.payload?.automatic === 'boolean') {
         setAutomatic(event.payload.automatic);
-        if (!event.payload.automatic) setDontShow(false);
+        setDontShow(event.payload.automatic);
       }
       setTheme(readTheme());
       setLanguage(readLang());
@@ -126,9 +126,7 @@ export function TrayPinTip() {
     <div className="pin-root">
       <div ref={cardRef} className="pin-card" role="dialog" aria-labelledby="pin-title">
         <div className="pin-header">
-          <div className="pin-app-badge">
-            <img className="pin-app-icon" src="/icon.png" alt="" draggable={false} />
-          </div>
+          <img className="pin-app-icon" src="/icon.png" alt="" draggable={false} />
           <h2 id="pin-title" className="pin-title">
             {t.trayPinTitle}
           </h2>
