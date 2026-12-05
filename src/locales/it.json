@@ -28,8 +28,8 @@
     "trayPinTitle": "Mantieni CyberFiles visibile nell’area di notifica",
     "trayPinBodyBefore": "Windows nasconde le nuove icone dietro la ",
     "trayPinBodyAfter": " freccia. Trascina CyberFiles sulla barra delle applicazioni o aggiungilo nelle Impostazioni di Windows.",
-    "trayPinDontShow": "Non ti far vedere più",
-    "trayPinGotIt": "Capito.",
+    "trayPinDontShow": "Non mostrare più",
+    "trayPinGotIt": "Ho capito",
     "trayPinOpenSettings": "Apri impostazioni di Windows",
     "trayPinClose": "Chiudi"
   },
