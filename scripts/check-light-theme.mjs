@@ -130,6 +130,30 @@ assert.ok(
   'the light theme preview does not paint the cyan accent',
 );
 
+// The semantic scales (amber, emerald, rose, violet, yellow) are painted as
+// text too: a queued badge, a completed tick, a destructive label. The light
+// block redeclares each of them; measure the ones it declares as ink so a
+// future palette edit cannot leave one of them faint.
+const semanticDeclarations = [
+  ...block.matchAll(/--color-(amber|emerald|rose|violet|yellow)-(\d+):\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)/g),
+];
+assert.ok(semanticDeclarations.length > 0, 'the light block declares no semantic tokens');
+
+const fills = new Set(['amber-950', 'emerald-950', 'rose-950', 'violet-950']);
+for (const [, family, step, lightness, chroma, hueValue] of semanticDeclarations) {
+  const name = `${family}-${step}`;
+  if (fills.has(name)) continue; // a pill wash, not ink
+  const rgb = toRgb(Number(lightness), Number(chroma), Number(hueValue));
+  for (const surface of lightSurfaces) {
+    const ratio = contrast(rgb, surface.rgb);
+    assert.ok(
+      ratio >= 4.5,
+      `--color-${name} is ${ratio.toFixed(2)}:1 on the ${surface.name} surface`,
+    );
+  }
+}
+
 console.log(
-  `Light accent checks passed (${strokes.length} cyan tokens at OKLCH hue 195, 4.5:1 on the light surfaces)`,
+  `Light accent checks passed (${strokes.length} cyan tokens at OKLCH hue 195, ` +
+    `${semanticDeclarations.length} semantic tokens, 4.5:1 on the light surfaces)`,
 );
