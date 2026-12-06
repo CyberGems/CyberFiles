@@ -32,7 +32,7 @@
 
 ---
 
-## 📑 Table of Contents
+## 📑 Índice
 
 - [👋 Introducción](#-introducción)
 - [🖼️ Capturas](#️-capturas)
@@ -49,7 +49,7 @@
 - [🔗 Ver también](#-ver-también)
 
 <details>
-<summary><strong>🔗 Related links (outside this README)</strong></summary>
+<summary><strong>🔗 Enlaces relacionados (fuera de este README)</strong></summary>
 
 - 🌐 [CyberFiles en GitHub](https://github.com/CyberGems/CyberFiles) — código fuente, issues y notas de versión
 - 📚 [Documentación y FAQ — Wiki](https://github.com/CyberGems/CyberFiles/wiki/Home-es) — solución de problemas y guías detalladas
@@ -138,7 +138,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 - **Transferencias entre paneles**: copia con F5 o mueve con F6, o arrastra elementos entre paneles con la acción prevista visible antes de soltar
 - **Arrastrar y soltar con Windows**: arrastra archivos y carpetas desde el Escritorio o el Explorador de Windows hacia cualquier panel, fila o tarjeta de carpeta, miga de pan, pestaña (con activación al pasar el cursor), tarjeta de Este equipo o ubicación de la barra lateral, con desplazamiento automático en bordes, reglas de copia o movimiento del Explorador y cambio en vivo con Ctrl o Shift; arrastra elementos más allá del borde de la ventana de CyberFiles para soltarlos mediante Windows OLE en el Escritorio, el Explorador o apps externas (compatible con rutas locales, UNC y MTP)
 - **Portapapeles**: cortar, copiar y pegar con los atajos de Windows
-- **Centro de operaciones**: copia, movimiento, extracción y creación de ZIP pasan por una cola con progreso, pausa, reanudación, cancelación y errores por elemento; el botón de la barra de estado cuenta las operaciones completadas y fallidas desde tu última revisión, para que no se pase nada entre revisiones
+- **Centro de operaciones (Ctrl+J)**: copia, movimiento, extracción y creación de ZIP pasan por una cola con progreso, pausa, reanudación, cancelación y errores por elemento; el botón de la barra de estado cuenta las operaciones completadas y fallidas desde tu última revisión, para que no se pase nada entre revisiones
 - **Historial de deshacer**: las últimas diez acciones compatibles se revierten desde la barra de herramientas o desde el menú contextual del panel, con el motivo indicado cuando una acción no se puede deshacer
 - **Crear y renombrar**: carpeta nueva, documento de texto nuevo, acceso directo nuevo, renombrado individual y un estudio de renombrado múltiple con buscar y reemplazar, prefijo, sufijo, numeración secuencial y cambios de mayúsculas; renombrar y copiar ruta están en la barra de acciones del panel, el campo de nombre ocupa la fila y un clic en el nombre de un elemento seleccionado inicia el renombrado en línea
 - **Fechas y atributos (Ctrl+Enter)**: modifica las fechas de Creación, Modificación y Último acceso, aplica la hora actual, copia una fecha a otra, desplaza horas con ajustes relativos `+/−`, cambia Solo lectura, Oculto y Sistema por profundidad de subcarpetas y deshaz con Ctrl+Z
@@ -217,11 +217,11 @@ Para continuar:
 
 Windows muestra este aviso con cualquier instalador sin un certificado de firma de código de pago; no significa que el archivo sea inseguro. <strong>No</strong> pulses "No ejecutar":
 
-1. Ejecuta el instalador `CyberFiles-Setup.exe`. Windows puede mostrar el diálogo azul "Windows protegió tu PC".
+1. Ejecuta el instalador descargado `CyberFiles_<version>_x64-setup.exe`. Windows puede mostrar el diálogo azul "Windows protegió tu PC".
 
 ![Aviso de Windows SmartScreen](https://cybergems.org/branding/smartscreen-warning.svg)
 
-2. Pulsa el enlace pequeño **Más información**. El diálogo expandido muestra tu instalador: \CyberFiles-Setup.exe\.
+2. Pulsa el enlace pequeño **Más información**. El diálogo expandido muestra tu instalador: `CyberFiles_<version>_x64-setup.exe`.
 
 ![Diálogo de SmartScreen tras Más información](https://cybergems.org/branding/smartscreen-runanyway.svg)
 
@@ -270,12 +270,16 @@ CyberFiles/
 │   └── main.tsx                Punto de entrada del frontend
 ├── src-tauri/
 │   ├── src/main.rs             Comandos, integración con el Shell, bandeja y atajo global
+│   ├── src/languages.rs
+│   ├── src/update_download.rs
 │   ├── src/windows_file_icons.rs
+│   ├── src/windows_folder_handler.rs
 │   ├── src/windows_outbound_drag.rs
 │   ├── src/windows_portable_devices.rs
+│   ├── installer.nsh           Script del instalador NSIS y cadenas de idiomas
 │   ├── Cargo.toml
 │   └── tauri.conf.json
-├── scripts/                    Empaquetado portable y helper del servidor de desarrollo
+├── scripts/                    Empaquetado portable, comprobaciones i18n, pruebas de humo y helpers de desarrollo
 ├── public/                     Iconos de la aplicación
 ├── tray.html                   Entrada de la ventana de bandeja
 ├── vite.config.ts
@@ -328,13 +332,18 @@ npm run build:portable
 
 El ejecutable de depuración se genera en `src-tauri/target/debug/CyberFiles.exe`. La compilación del instalador crea un paquete NSIS en `src-tauri/target/release/bundle/nsis`, y la portable crea un ZIP en `src-tauri/target/release/bundle/portable`. La primera compilación nativa tarda varios minutos mientras se compilan las dependencias de Rust.
 
-Publicar una etiqueta anotada `v*` que coincida con las versiones de `package.json` y `src-tauri/tauri.conf.json` compila y publica una versión; el mensaje de la etiqueta se convierte en el resumen de la versión.
+Publicar una etiqueta `v*` cuya versión coincida con `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` compila y publica una versión. Antes de etiquetar, rellena `.github/release-template.md` con las notas; la CI valida esa plantilla y la usa como cuerpo del release. El mensaje de la etiqueta no se usa como resumen.
 
 #### Firma de las versiones
 
 Las copias instaladas verifican cada actualización con una clave minisign. La clave pública vive en `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`); la privada es el secreto `TAURI_SIGNING_PRIVATE_KEY` del repositorio, junto con `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` si la clave tiene contraseña. Sin ese secreto el flujo de publicación se detiene antes de compilar, porque un instalador sin firma se instalaría y luego nunca se actualizaría.
 
 Cada versión escribe además `latest.json` (versión, notas, URL del instalador y firma) y lo publica en la rama `updater`. La app lee esa rama en lugar de `releases/latest/download/latest.json`, porque todas las versiones 0.x se marcan como pre-release y el endpoint `latest` de GitHub las ignora.
+
+Secretos opcionales del release:
+
+- `VIRUSTOTAL_API_KEY`: ejecuta el escaneo de VirusTotal del instalador y del ZIP portable. Sin él, el escaneo se omite y el release continúa.
+- `WINGET_PAT`: activa el flujo de envío a winget. Sin él, el kit de winget queda inactivo y no se abre ningún PR.
 
 ### 🧪 Estado del proyecto
 
@@ -350,7 +359,7 @@ Consulta [Operaciones de archivos y seguridad](https://github.com/CyberGems/Cybe
 
 ### 🌍 Ayuda a traducir
 
-¿Encontraste una redacción mejor o un error en una traducción? Abre un pull request contra el catálogo de un idioma en este repositorio. Cambia solo el valor traducido, usa un pull request por idioma y ejecuta la verificación de localización antes de enviarlo. Consulta la [guía de traducciones](https://cybergems.org/es/translations/) o la [ruta del catálogo y el comando](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization-es).
+¿Encontraste una redacción mejor o un error en una traducción? Abre un pull request contra el catálogo de un idioma en este repositorio. Cambia solo el valor traducido, usa un pull request por idioma y ejecuta la verificación de localización antes de enviarlo. Consulta la [guía de traducciones](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization-es) para la ruta del catálogo y el comando.
 
 ### 🤝 Contribuir
 
@@ -384,6 +393,7 @@ La compatibilidad con RAR incluye código fuente de UnRAR. Sus términos de lice
 | `Alt+Enter` | Abrir Propiedades de Windows del elemento seleccionado |
 | `Ctrl+F` | Buscar por nombre, ruta o contenido disponible |
 | `Ctrl+K` | Abrir la paleta de comandos y ubicaciones |
+| `Ctrl+J` | Mostrar u ocultar el centro de operaciones |
 | `Ctrl+T` / `Ctrl+W` | Abrir una pestaña / cerrar la pestaña activa |
 | `Ctrl+1` a `Ctrl+4` | Cambiar entre las vistas Detalles, Lista, Iconos grandes y Mosaicos |
 | `Ctrl+=` / `Ctrl+-` | Ampliar o reducir las celdas de las vistas Iconos grandes y Mosaicos |
@@ -475,6 +485,7 @@ Para guías de uso, configuración, atajos de teclado, detalles de seguridad y s
 | [Configuración](https://github.com/CyberGems/CyberFiles/wiki/Settings-es) | Temas, idioma, navegación, inicio y atajo global |
 | [Operaciones de archivos y seguridad](https://github.com/CyberGems/CyberFiles/wiki/File-Operations-and-Safety-es) | Cola, deshacer, Papelera y restricciones de red |
 | [Instalación y configuración](https://github.com/CyberGems/CyberFiles/wiki/Installation-and-Setup-es) | Versiones, edición portable, comandos de desarrollo y compilaciones |
+| [Atajos de teclado](https://github.com/CyberGems/CyberFiles/wiki/Keyboard-Shortcuts-es) | Mapa completo de teclas, incluidos Ctrl+J, Ctrl+Z, Ctrl+H/E/B/G, Alt+1/2/3 y Alt+W |
 | [Solución de problemas](https://github.com/CyberGems/CyberFiles/wiki/Troubleshooting-es) | Dudas habituales sobre operaciones, archivos comprimidos y atajos |
 
 ---

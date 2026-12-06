@@ -138,7 +138,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Two-pane transfers**: copy with F5 or move with F6, or drag items between panes with the intended action shown before you drop
 - **System drag-and-drop**: drag files and folders from the Windows Desktop or File Explorer into any pane, folder row, breadcrumb, tab (with hover activation), This PC card, or sidebar location, with edge auto-scrolling, Explorer copy/move rules, and live Ctrl/Shift overrides; drag items across the CyberFiles window edge to drop them via Windows OLE onto Desktop, Explorer, or external apps (local, UNC, and MTP items supported)
 - **Clipboard**: cut, copy and paste with Windows keyboard shortcuts
-- **Operations center**: copy, move, extraction and ZIP creation run through a queue with progress, pause, resume, cancel and per-item errors; the status bar button counts completed and failed operations since your last review, so nothing is missed between checks
+- **Operations center (Ctrl+J)**: copy, move, extraction and ZIP creation run through a queue with progress, pause, resume, cancel and per-item errors; the status bar button counts completed and failed operations since your last review, so nothing is missed between checks
 - **Undo history**: the last ten supported actions can be reversed from the toolbar or from the pane context menu, with clear reasons when an action cannot be undone
 - **Create and rename**: new folder, new text document, new shortcut, single rename and a batch rename studio with search and replace, prefix, suffix, sequential numbering and case changes; rename and copy path sit in the pane action bar, the name field fills the row, and clicking the name of a selected item starts an inline rename
 - **Timestamps & attributes (Ctrl+Enter)**: edit Created, Modified and Accessed timestamps, fill current time, copy dates between fields, shift timestamps with relative `+/−` offsets, change Read-Only, Hidden and System flags across subfolder depths, and undo with Ctrl+Z
@@ -219,11 +219,11 @@ To continue:
 
 Windows shows this warning for any installer without a paid code-signing certificate; it does not mean the file is unsafe. Do <strong>not</strong> click "Don't run":
 
-1. Run the `CyberFiles-Setup.exe` installer. Windows may show the blue "Windows protected your PC" dialog.
+1. Run the downloaded `CyberFiles_<version>_x64-setup.exe` installer. Windows may show the blue "Windows protected your PC" dialog.
 
 ![Windows SmartScreen warning](https://cybergems.org/branding/smartscreen-warning.svg)
 
-2. Click the small **More info** link. The expanded dialog shows your installer: `CyberFiles-Setup.exe`.
+2. Click the small **More info** link. The expanded dialog shows your installer: `CyberFiles_<version>_x64-setup.exe`.
 
 ![SmartScreen dialog after More info](https://cybergems.org/branding/smartscreen-runanyway.svg)
 
@@ -272,12 +272,16 @@ CyberFiles/
 │   └── main.tsx                Frontend entry point
 ├── src-tauri/
 │   ├── src/main.rs             Commands, Windows Shell integration, tray and hotkey
+│   ├── src/languages.rs
+│   ├── src/update_download.rs
 │   ├── src/windows_file_icons.rs
+│   ├── src/windows_folder_handler.rs
 │   ├── src/windows_outbound_drag.rs
 │   ├── src/windows_portable_devices.rs
+│   ├── installer.nsh           NSIS installer script and language strings
 │   ├── Cargo.toml
 │   └── tauri.conf.json
-├── scripts/                    Portable packaging and dev server helper
+├── scripts/                    Portable packaging, i18n checks, smoke tests and dev helpers
 ├── public/                     Application icons
 ├── tray.html                   Tray window entry
 ├── vite.config.ts
@@ -330,13 +334,18 @@ npm run build:portable
 
 The debug executable is written to `src-tauri/target/debug/CyberFiles.exe`. The installer build creates an NSIS package under `src-tauri/target/release/bundle/nsis`, and the portable build creates a ZIP under `src-tauri/target/release/bundle/portable`. The first native build takes several minutes while Rust dependencies compile.
 
-Pushing an annotated `v*` tag that matches the versions in `package.json` and `src-tauri/tauri.conf.json` builds and publishes a release; the tag message becomes the release summary.
+Pushing a `v*` tag whose version matches `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` builds and publishes a release. Before tagging, fill in `.github/release-template.md` with the release notes; CI validates that template and uses it as the release body. The tag message is not used as the release summary.
 
 #### Release signing
 
 Installed builds verify every update against a minisign key. The public key lives in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`); the private key is the `TAURI_SIGNING_PRIVATE_KEY` repository secret, with `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` when the key has a password. Without the secret the release job stops before building, because an unsigned installer would install and then never update.
 
 Each release also writes `latest.json` (version, notes, installer URL and signature) and publishes it to the `updater` branch. The app reads that branch instead of `releases/latest/download/latest.json`, because every 0.x release is marked as a pre-release and GitHub's `latest` endpoint skips those.
+
+Optional release secrets:
+
+- `VIRUSTOTAL_API_KEY`: runs the VirusTotal scan on the installer and portable ZIP. Without it the scan is skipped and the release continues.
+- `WINGET_PAT`: arms the winget submission workflow. Without it the winget kit stays idle and no PR is opened.
 
 ### 🧪 Project status
 
@@ -352,7 +361,7 @@ See [File Operations and Safety](https://github.com/CyberGems/CyberFiles/wiki/Fi
 
 ### 🌍 Help translate
 
-Found a wording issue or a better translation? Open a pull request against one language catalog in this repository. Change only the translated value, keep one language per pull request, and run the localization check before submitting. See the [translation guide](https://cybergems.org/translations/) or the [catalog path and check command](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization).
+Found a wording issue or a better translation? Open a pull request against one language catalog in this repository. Change only the translated value, keep one language per pull request, and run the localization check before submitting. See the [translation guide](https://github.com/CyberGems/CyberFiles/wiki/Languages-and-Localization) for the catalog path and check command.
 
 ### 🤝 Contributing
 
@@ -386,6 +395,7 @@ The RAR support includes UnRAR source code. Its license terms are reproduced in 
 | `Alt+Enter` | Open Windows Properties for the selected item |
 | `Ctrl+F` | Search by name, path or available content |
 | `Ctrl+K` | Open the command palette for commands and locations |
+| `Ctrl+J` | Show or hide the operations center |
 | `Ctrl+T` / `Ctrl+W` | Open a tab / close the active tab |
 | `Ctrl+1` to `Ctrl+4` | Switch between the Details, List, Large Icons and Tiles views |
 | `Ctrl+=` / `Ctrl+-` | Zoom the Large Icons or Tiles preview cells in or out |
@@ -477,6 +487,7 @@ For usage guides, settings, keyboard shortcuts, safety details and troubleshooti
 | [Settings](https://github.com/CyberGems/CyberFiles/wiki/Settings) | Themes, language, navigation, startup and the global shortcut |
 | [File Operations and Safety](https://github.com/CyberGems/CyberFiles/wiki/File-Operations-and-Safety) | Queue, undo, Recycle Bin behavior and network restrictions |
 | [Installation and Setup](https://github.com/CyberGems/CyberFiles/wiki/Installation-and-Setup) | Releases, portable edition, development commands and builds |
+| [Keyboard Shortcuts](https://github.com/CyberGems/CyberFiles/wiki/Keyboard-Shortcuts) | Full key map, including Ctrl+J, Ctrl+Z, Ctrl+H/E/B/G, Alt+1/2/3 and Alt+W |
 | [Troubleshooting](https://github.com/CyberGems/CyberFiles/wiki/Troubleshooting) | Common questions about operations, archives and shortcuts |
 
 ---

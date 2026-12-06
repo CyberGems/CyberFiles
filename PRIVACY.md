@@ -2,7 +2,7 @@
 
 CyberFiles runs on your PC and keeps your data on your PC. It has **no account, no telemetry, no analytics SDK and no ads**. It never sends your paths, view preferences or backups to its author or to anyone else.
 
-Everything it knows (paths, view preferences or backups) stays in `%APPDATA%\com.cybergems.cyberfiles\` (JSON configuration). Portable builds keep everything in `CyberFiles_Data\config` next to the executable. The installer includes a **Delete app data** checkbox. Portable builds store their data next to the executable.
+Settings live in `%APPDATA%\com.cybergems.cyberfiles`; the WebView2 profile lives in `%LOCALAPPDATA%\com.cybergems.cyberfiles`. Portable builds keep both under `CyberFiles_Data` (`config` for settings and `WebView2` for the profile) next to the executable. The installer includes a **Delete app data** checkbox.
 
 ## When CyberFiles goes online
 
@@ -10,7 +10,7 @@ These are all the connections CyberFiles makes by itself. None of them sends you
 
 | When | Where | What for | How to turn it off |
 |---|---|---|---|
-| On startup and every 6 hours | `raw.githubusercontent.com` (signed update manifest) | Check for a newer version | Toggle in About → Automatic update checks (`cyberfiles_auto_check_updates_v1`); portable builds disable the updater |
+| On startup and every 6 hours | `raw.githubusercontent.com` (signed update manifest) | Check for a newer version | Toggle in About → Automatic update checks (`cyberfiles_auto_check_updates_v1`). The same switch applies to both editions; portable builds download the portable ZIP and verify its published SHA-256 checksum instead of running the installer. |
 
 Opening a network location or SMB share happens only when you choose it.
 
