@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Adds Windows portable device browsing, native system drag-and-drop, a bulk timestamps and attributes editor with R/H/S flags, Explorer Shell flyouts, persistent filter history, automatic media-folder views, live folder watching, instant scan cancellation, clearer update controls, and refined tray, menu and title bar behavior.
+Ships German, French, Italian and Brazilian Portuguese interface catalogs alongside English and Spanish, adds a six-language installer language selector, introduces tray pinning with a first-run guide tip, shows installed and available versions in update notices, adds a bilingual GitHub star section, and repaints the light theme accent in cyan.
 <!-- changelog-summary:end -->
 
 > **New to CyberFiles?** A dual-pane Windows file manager with tabs, queued copy and move operations you can pause or undo, archive tools, and previews powered by the real Windows Shell.
@@ -18,23 +18,20 @@ Adds Windows portable device browsing, native system drag-and-drop, a bulk times
 
 ### ✨ Key Features & Highlights
 
-- 📱 **Portable devices (MTP/PTP) and system drag-and-drop**: Browse `mtp:\` phones, tablets, and cameras in This PC and the sidebar, and drag files cleanly via Windows OLE between Desktop/Explorer and any CyberFiles pane, tab, breadcrumb, or sidebar target.
-- 🕒 **Bulk timestamps & attributes studio (`Ctrl+Enter`)**: Modify Created, Modified, and Accessed dates, fill current time, copy dates between fields, shift timestamps with `+/−` relative offsets, change Read-Only/Hidden/System flags across subfolders, and inspect sortable `R/H/S` badges in the lister and Properties panel.
-- 🪟 **Integrated Explorer Shell flyouts & sidebar menus**: Open "Show more options" with extracted native icons inside the app's own flyout menus, alongside full sidebar context menus, inline This PC tree browsing, and drag-to-Recycle-Bin.
-- 🔎 **Persistent filter history with pins**: Reopen or pin frequent filter queries from a dropdown right below each pane's filter bar.
-- 👁️ **Automatic default views & style controls**: Open media folders and Explorer icon-mode folders in Large Icons automatically, lock folder styles from the footer, and toggle Workspace Auto-Save from the header.
-- ⚡ **Live watchers & instant cancellation**: Keep status bar drive capacities, folder counts, and flat-view caches updated immediately, and cancel hover-tooltip scans, manual size checks, Properties scans, and archive reads the moment focus moves.
-- 🔄 **Update notification controls**: Expose toggles in Settings and About, separate download from installation in the notice, and improve the contrast of the control so automatic updates are easier to understand and manage.
-- 🖥️ **Tray and title bar behavior**: Bring the window forward when a tray quit opens the unsaved-changes dialog, use the app name first in the tray window title, and standardize title bar hotkeys and `Alt+F4` so closing and quitting stay consistent.
-- 🧭 **Quick Access and lister menus**: Group Recents and Recycle Bin under Quick Access, move Network to the end, keep the lister More-actions menu visible on short windows, and unify pane dropdown feedback and sidebar menu order, tooltips and target highlight.
-- 🎯 **Usability & theme polish**: Firefox-style circular address bar buttons, shortcut badges on dialog buttons, reliable `Alt+Enter` Windows Properties, fixed GPU tab marquee animation, keep the restored tab centered at startup, toggleable footer selection menu, and theme-synced native window borders.
+- 🌍 **Six interface languages**: German, French, Italian and Brazilian Portuguese catalogs join English and Spanish; the interface follows Windows on first run and you can switch languages from Settings at any time.
+- 🗂️ **Six-language installer**: the NSIS setup offers all six suite languages in its selection dialog, each with properly translated labels and strings.
+- 📌 **Tray pinning**: keep CyberFiles pinned to the system tray from its menu or popup, with an animated first-run guide tip and a direct link to the Windows 10 tray icon list.
+- 🔄 **Clearer update notices**: the update notice now shows both the installed and the available version, so you always know what is running and what is waiting.
+- ⭐ **GitHub star section**: a bilingual prompt in the About and Help menus invites you to star the project, with automatic status checks.
+- 🎨 **Cyan light theme**: the light accent is painted in cyan instead of blue, with contrast-guarded semantic scales, plus a cleaner tray menu and title bar branding.
+- 💝 **Dogecoin donations**: Dogecoin joins the crypto donation table in the READMEs.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Añade navegación por dispositivos portátiles Windows, arrastrar y soltar nativo, editor múltiple de fechas y atributos con insignias R/H/S, menús Shell, historial de filtros, vistas automáticas multimedia, vigilancia en vivo, cancelación inmediata de escaneos, controles de actualización más claros y bandeja, menús y barra de título refinados.
+Añade catálogos de interfaz en alemán, francés, italiano y portugués de Brasil junto a inglés y español, un selector de seis idiomas en el instalador, anclaje en la bandeja con consejo guiado, aviso de actualización con versión instalada y disponible, sección bilingüe de estrella en GitHub y acento cian en el tema claro.
 
 > **¿Nuevo en CyberFiles?** Un gestor de archivos Windows de doble panel, con pestañas, operaciones de copia y movimiento en cola que puedes pausar o deshacer, herramientas de archivos comprimidos y vistas previas con el Shell real de Windows.
 
@@ -42,16 +39,13 @@ Añade navegación por dispositivos portátiles Windows, arrastrar y soltar nati
 
 ### ✨ Novedades destacadas
 
-- 📱 **Dispositivos portátiles (MTP/PTP) y arrastrar y soltar**: Explora teléfonos, tabletas y cámaras (`mtp:\`) desde Este equipo y la barra lateral, y arrastra archivos mediante Windows OLE entre el Escritorio/Explorador y cualquier panel, pestaña o miga de pan.
-- 🕒 **Editor múltiple de fechas y atributos (`Ctrl+Enter`)**: Cambia fechas de Creación, Modificación y Último acceso, aplica la hora actual, copia una fecha a otra, desplaza horas con ajustes relativos `+/−`, edita Solo lectura/Oculto/Sistema en subcarpetas y visualiza insignias ordenables `R/H/S` en el listador y Propiedades.
-- 🪟 **Menús Shell integrados y barra lateral contextual**: Abre "Mostrar más opciones" con sus iconos nativos dentro de los flyouts de la app, además de menús contextuales en la barra lateral, expansión en Este equipo y envío directo a la Papelera al soltar.
-- 🔎 **Historial de filtros persistente y fijados**: Reutiliza o fija filtros frecuentes desde el desplegable situado bajo la barra de filtrado de cada panel.
-- 👁️ **Vistas predeterminadas automáticas y control de estilos**: Abre carpetas multimedia en Iconos grandes automáticamente, bloquea estilos desde el pie del panel y activa o desactiva el autoguardado de espacios de trabajo desde la cabecera.
-- ⚡ **Vigilancia en vivo y cancelación instantánea**: Mantiene al día capacidades de unidad, conteos en la barra de estado y vista plana, e interrumpe al instante cualquier escaneo de carpetas o comprimidos al retirar el cursor o cambiar de selección.
-- 🔄 **Controles de notificaciones de actualización**: Añade interruptores en Ajustes y Acerca de, separa la descarga de la instalación en el aviso y mejora el contraste del control para entender y gestionar mejor las actualizaciones automáticas.
-- 🖥️ **Comportamiento de bandeja y barra de título**: Trae la ventana al frente cuando la salida desde la bandeja abre el diálogo de cambios sin guardar, usa primero el nombre de la app en el título de la ventana de bandeja y unifica los atajos de la barra de título y `Alt+F4`.
-- 🧭 **Acceso rápido y menús del listador**: Agrupa Recientes y Papelera en Acceso rápido, mueve Red al final, mantiene visible el menú Más acciones del listador en ventanas bajas y unifica la respuesta de los desplegables de panel y el orden, tooltips y resaltado de destino de los menús de la barra lateral.
-- 🎯 **Mejoras de usabilidad y temas**: Botones circulares estilo Firefox en la barra de dirección, badges de atajos en botones de diálogos, `Alt+Enter` corregido para Propiedades de Windows, marquee GPU de pestañas reparado, pestaña restaurada centrada al iniciar y bordes nativos sincronizados con los tres temas.
+- 🌍 **Seis idiomas de interfaz**: los catálogos en alemán, francés, italiano y portugués de Brasil se suman a inglés y español; la interfaz sigue a Windows en el primer inicio y puedes cambiar el idioma desde Ajustes en cualquier momento.
+- 🗂️ **Instalador en seis idiomas**: el instalador NSIS ofrece los seis idiomas de la suite en su diálogo de selección, con etiquetas y cadenas debidamente traducidas.
+- 📌 **Anclaje en la bandeja**: mantiene CyberFiles anclado en la bandeja del sistema desde su menú o ventana emergente, con un consejo guiado animado en el primer inicio y un enlace directo a la lista de iconos de la bandeja de Windows 10.
+- 🔄 **Avisos de actualización más claros**: el aviso de actualización muestra ahora la versión instalada y la disponible, para saber siempre qué se ejecuta y qué espera.
+- ⭐ **Sección de estrella en GitHub**: un aviso bilingüe en los menús Acerca de y Ayuda invita a marcar el proyecto, con comprobaciones automáticas de estado.
+- 🎨 **Tema claro cian**: el acento del tema claro se pinta en cian en lugar de azul, con escalas semánticas protegidas por contraste, además de un menú de bandeja más limpio y la marca CyberGems alineada a la derecha.
+- 💝 **Donaciones en Dogecoin**: Dogecoin se suma a la tabla de donaciones con criptomonedas en los README.
 
 ### ℹ️ Antes de instalar
 

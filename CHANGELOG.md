@@ -2,6 +2,28 @@
 
 All notable changes to CyberFiles are documented here.
 
+## [0.13.0] - 2026-12-06
+
+### 🇺🇸 English
+
+- Add German, French, Italian and Brazilian Portuguese interface catalogs, so the app now ships the six suite languages alongside English and Spanish; the interface follows Windows on first run and can be switched from Settings at any time.
+- The NSIS installer now offers all six suite languages in its language selection dialog, with translated labels and strings for each.
+- Add tray pinning: keep CyberFiles pinned to the system tray from its menu or popup, with an animated first-run guide tip and a direct link to the Windows 10 tray icon list.
+- Show the installed and the available version in the update notice, so it is always clear what is running and what is waiting.
+- Add a bilingual GitHub star section to the About and Help menus, with automatic status checks.
+- Repaint the light theme accent in cyan instead of blue, with contrast-guarded semantic scales, and clean up the tray menu and title bar branding.
+- Add Dogecoin to the crypto donation table.
+
+### 🇪🇸 Español
+
+- Añade catálogos de interfaz en alemán, francés, italiano y portugués de Brasil, así que la app ya incluye los seis idiomas de la suite junto a inglés y español; la interfaz sigue a Windows en el primer inicio y se puede cambiar desde Ajustes en cualquier momento.
+- El instalador NSIS ofrece ahora los seis idiomas de la suite en su diálogo de selección, con etiquetas y cadenas traducidas para cada uno.
+- Añade el anclaje en la bandeja: mantiene CyberFiles anclado en la bandeja del sistema desde su menú o ventana emergente, con un consejo guiado animado en el primer inicio y un enlace directo a la lista de iconos de la bandeja de Windows 10.
+- Muestra la versión instalada y la disponible en el aviso de actualización, para saber siempre qué se ejecuta y qué espera.
+- Añade una sección bilingüe de estrella en GitHub en los menús Acerca de y Ayuda, con comprobaciones automáticas de estado.
+- Pinta el acento del tema claro en cian en lugar de azul, con escalas semánticas protegidas por contraste, y limpia el menú de bandeja y la marca de la barra de título.
+- Añade Dogecoin a la tabla de donaciones con criptomonedas.
+
 ## [0.12.0] - 2026-11-26
 
 ### 🇺🇸 English
