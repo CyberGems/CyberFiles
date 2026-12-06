@@ -4,7 +4,7 @@ PackageVersion: {{VERSION}}
 PackageLocale: en-US
 Publisher: CyberGems
 PackageName: CyberFiles
-License: GPL-3.0-or-later
+License: GPL-3.0-only
 LicenseUrl: https://github.com/CyberGems/CyberFiles/blob/main/LICENSE
 Copyright: Copyright (C) 2026 CyberGems
 ShortDescription: Dual-pane file manager built for keyboard-first work
