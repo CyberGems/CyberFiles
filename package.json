@@ -16,7 +16,7 @@
     "check": "npm run lint && npm run build",
     "i18n:sync": "node scripts/sync-languages.mjs",
     "test": "npm run test:unit",
-    "test:unit": "tsx --test src/utils/fileSystem.test.ts src/utils/externalDrop.test.ts src/utils/searchIndex.test.ts src/utils/folderStylePreferences.test.ts src/utils/mouseGesture.test.ts src/utils/folderIconPreferences.test.ts src/utils/systemIntegration.test.ts src/utils/locations.test.ts src/utils/fileAttributes.test.ts && node --test scripts/check-i18n.test.mjs",
+    "test:unit": "tsx --test src/utils/fileSystem.test.ts src/utils/externalDrop.test.ts src/utils/searchIndex.test.ts src/utils/folderStylePreferences.test.ts src/utils/mouseGesture.test.ts src/utils/folderIconPreferences.test.ts src/utils/systemIntegration.test.ts src/utils/locations.test.ts src/utils/fileAttributes.test.ts src/utils/tabBarScroll.test.ts && node --test scripts/check-i18n.test.mjs",
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
     "build:installer": "tauri build --bundles nsis",
     "build:portable": "tauri build --no-bundle && npm run package:portable",

@@ -59,6 +59,7 @@ import { isValidDropDestinationPath, filterOutboundDraggablePaths } from '../uti
 import { cancelNativeFolderSizeCalculation, getNativeFileIcons, getNativeFileThumbnails, isTauriDesktop, loadNativeImageThumbnail, loadNativeMediaPreviewUrl, startNativeFolderSizeCalculation, type NativeFileIconRequest, type WindowsSpecialFolder } from '../utils/nativeFileSystem';
 import { formatFolderContentLabel, loadFolderContentSummary, type FolderContentSummary } from '../utils/folderContent';
 import { advanceMouseGesturePath, MOUSE_GESTURE_MIN_DISTANCE, type MouseGesturePath } from '../utils/mouseGesture';
+import { TAB_HOVER_REVEAL_MS, computeClippedTabScrollDelta } from '../utils/tabBarScroll';
 import { getCustomFolderIcon, type SavedFolderIcons } from '../utils/folderIconPreferences';
 import { FolderIconRenderer, FolderStatusBadge } from './folderIconsData';
 import { PaneActionBar, type PaneSelectionActions } from './PaneActionBar';
@@ -1206,7 +1207,78 @@ export const FilePane: React.FC<FilePaneProps> = ({
   const activeTabsListItemRef = useRef<HTMLButtonElement>(null);
   const tabStripHoldFrameRef = useRef<number | null>(null);
   const tabStripHoldTimerRef = useRef<number | null>(null);
+  const tabHoverRevealTimerRef = useRef<number | null>(null);
+  const tabScrollIdleTimerRef = useRef<number | null>(null);
+  const suppressTabRevealUntilMoveRef = useRef(false);
+  const tabRevealPointerOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const clearTabHoverRevealTimer = useCallback(() => {
+    if (tabHoverRevealTimerRef.current !== null) {
+      window.clearTimeout(tabHoverRevealTimerRef.current);
+      tabHoverRevealTimerRef.current = null;
+    }
+  }, []);
+  const handleHorizontalTabListScroll = useCallback(() => {
+    clearTabHoverRevealTimer();
+    if (tabScrollIdleTimerRef.current !== null) {
+      window.clearTimeout(tabScrollIdleTimerRef.current);
+    }
+    tabScrollIdleTimerRef.current = window.setTimeout(() => {
+      tabScrollIdleTimerRef.current = null;
+    }, TAB_HOVER_REVEAL_MS);
+  }, [clearTabHoverRevealTimer]);
+  const handleHorizontalTabListPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!suppressTabRevealUntilMoveRef.current) return;
+    const origin = tabRevealPointerOriginRef.current;
+    if (!origin || Math.abs(event.clientX - origin.x) >= 3 || Math.abs(event.clientY - origin.y) >= 3) {
+      suppressTabRevealUntilMoveRef.current = false;
+      tabRevealPointerOriginRef.current = null;
+    }
+  }, []);
+  const handleHorizontalTabListPointerLeave = useCallback(() => {
+    clearTabHoverRevealTimer();
+    suppressTabRevealUntilMoveRef.current = false;
+    tabRevealPointerOriginRef.current = null;
+  }, [clearTabHoverRevealTimer]);
+  const scheduleTabHoverReveal = useCallback((tabEl: HTMLDivElement, clientX: number, clientY: number) => {
+    clearTabHoverRevealTimer();
+    const strip = horizontalTabListRef.current;
+    if (
+      !strip ||
+      strip.scrollWidth <= strip.clientWidth + 2 ||
+      suppressTabRevealUntilMoveRef.current ||
+      tabScrollIdleTimerRef.current !== null ||
+      tabStripHoldFrameRef.current !== null
+    ) {
+      return;
+    }
+    const pointerPos = { x: clientX, y: clientY };
+    tabHoverRevealTimerRef.current = window.setTimeout(() => {
+      tabHoverRevealTimerRef.current = null;
+      const activeStrip = horizontalTabListRef.current;
+      if (
+        !activeStrip ||
+        !tabEl.isConnected ||
+        !tabEl.matches(':hover') ||
+        suppressTabRevealUntilMoveRef.current ||
+        tabScrollIdleTimerRef.current !== null ||
+        tabStripHoldFrameRef.current !== null
+      ) {
+        return;
+      }
+      const delta = computeClippedTabScrollDelta(
+        tabEl.getBoundingClientRect(),
+        activeStrip.getBoundingClientRect()
+      );
+      if (delta !== 0) {
+        stripStartupAlignRef.current = false;
+        suppressTabRevealUntilMoveRef.current = true;
+        tabRevealPointerOriginRef.current = pointerPos;
+        activeStrip.scrollBy({ left: delta, behavior: 'smooth' });
+      }
+    }, TAB_HOVER_REVEAL_MS);
+  }, [clearTabHoverRevealTimer]);
   const scrollTabStrip = (direction: -1 | 1) => {
+    clearTabHoverRevealTimer();
     stripStartupAlignRef.current = false;
     const el = horizontalTabListRef.current;
     if (!el) return;
@@ -1225,6 +1297,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   /* Press and hold: one smooth step right away, then a continuous glide until
      the pointer leaves the button. */
   const startTabStripHold = (direction: -1 | 1) => {
+    clearTabHoverRevealTimer();
     stopTabStripHold();
     scrollTabStrip(direction);
     tabStripHoldTimerRef.current = window.setTimeout(() => {
@@ -1236,7 +1309,14 @@ export const FilePane: React.FC<FilePaneProps> = ({
       tabStripHoldFrameRef.current = requestAnimationFrame(step);
     }, 260);
   };
-  useEffect(() => stopTabStripHold, [stopTabStripHold]);
+  useEffect(() => () => {
+    stopTabStripHold();
+    clearTabHoverRevealTimer();
+    if (tabScrollIdleTimerRef.current !== null) {
+      window.clearTimeout(tabScrollIdleTimerRef.current);
+      tabScrollIdleTimerRef.current = null;
+    }
+  }, [clearTabHoverRevealTimer, stopTabStripHold]);
   /* While this flag is armed the strip keeps pulling the active tab back into
      view as its width settles (startup, session restore, splitter drag); it
      clears once the tab is fully visible or when the user scrolls the strip. */
@@ -4147,7 +4227,11 @@ export const FilePane: React.FC<FilePaneProps> = ({
           event.stopPropagation();
           onTabContextMenu(idx, event.clientX, event.clientY);
         }}
-        onMouseEnter={event => setTabTitleMarquee(event.currentTarget, tabTitleMarquee)}
+        onMouseEnter={event => {
+          setTabTitleMarquee(event.currentTarget, tabTitleMarquee);
+          if (!vertical) scheduleTabHoverReveal(event.currentTarget, event.clientX, event.clientY);
+        }}
+        onMouseLeave={vertical ? undefined : clearTabHoverRevealTimer}
         onFocus={event => setTabTitleMarquee(event.currentTarget, tabTitleMarquee)}
         style={horizontalTabStyle}
         className={vertical
@@ -4264,8 +4348,12 @@ export const FilePane: React.FC<FilePaneProps> = ({
           ref={horizontalTabListRef}
           data-tab-strip-space="true"
           className={`cyberfiles-tab-scroll relative flex h-full min-w-0 flex-1 ${tabStripPosition === 'bottom' ? 'items-center' : 'items-end'} gap-0.5 overflow-x-auto overflow-y-hidden scroll-smooth`}
+          onScroll={handleHorizontalTabListScroll}
+          onPointerMove={handleHorizontalTabListPointerMove}
+          onPointerLeave={handleHorizontalTabListPointerLeave}
           onWheel={event => {
             stripStartupAlignRef.current = false;
+            clearTabHoverRevealTimer();
             if (event.currentTarget.scrollWidth <= event.currentTarget.clientWidth + 1 || event.deltaY === 0 || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
             event.preventDefault();
             const deltaScale = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? event.currentTarget.clientWidth : 1;
