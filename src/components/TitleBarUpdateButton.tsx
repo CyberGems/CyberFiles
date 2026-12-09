@@ -15,9 +15,9 @@ export function TitleBarUpdateButton({ version, onClick }: { version: string; on
         data-titlebar-no-drag=""
         aria-label={tooltip}
         onClick={onClick}
-        className="flex h-8 w-8 items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 transition-colors hover:bg-cyan-500/25 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 motion-safe:animate-[cyberfiles-update-badge-pulse_3.5s_ease-in-out_infinite]"
+        className="group flex h-8 w-8 items-center justify-center rounded-md bg-cyan-500/10 text-cyan-300 transition-colors hover:bg-cyan-500/25 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 motion-safe:animate-[cyberfiles-update-badge-pulse_3.5s_ease-in-out_infinite]"
       >
-        <ArrowDown className="h-4 w-4" />
+        <ArrowDown className="h-4 w-4 transition-transform duration-200 motion-safe:group-hover:scale-110 motion-safe:group-focus-visible:scale-110" />
       </button>
     </Tooltip>
   );
