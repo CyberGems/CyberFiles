@@ -315,7 +315,9 @@
     "navigateTo": "Navegando a «{name}»",
     "previewing": "Previsualizando «{name}»",
     "viewing": "Visualizando «{name}»",
-    "browserPreviewNotice": "App de escritorio para Windows. Esta ventana del navegador solo sirve para inspeccionar la interfaz: las operaciones de archivos, la bandeja y el actualizador necesitan la compilación de escritorio."
+    "browserPreviewNotice": "App de escritorio para Windows. Esta ventana del navegador solo sirve para inspeccionar la interfaz: las operaciones de archivos, la bandeja y el actualizador necesitan la compilación de escritorio.",
+    "addressNotFolderOrFile": "La dirección no es una carpeta ni un archivo.",
+    "addressNotFound": "Esa dirección no existe."
   },
   "batchRename": {
     "title": "Estudio de Renombrado Masivo",

@@ -315,7 +315,9 @@
     "navigateTo": "Apertura di «{name}»",
     "previewing": "Anteprima di «{name}»",
     "viewing": "Visualizzazione di «{name}»",
-    "browserPreviewNotice": "App desktop per Windows. Questa finestra del browser serve solo a ispezionare l'interfaccia: le operazioni sui file, la tray e l'aggiornamento richiedono la build desktop."
+    "browserPreviewNotice": "App desktop per Windows. Questa finestra del browser serve solo a ispezionare l'interfaccia: le operazioni sui file, la tray e l'aggiornamento richiedono la build desktop.",
+    "addressNotFolderOrFile": "L'indirizzo non è né una cartella né un file.",
+    "addressNotFound": "Questo indirizzo non esiste."
   },
   "batchRename": {
     "title": "Studio Rinomina Lotto",

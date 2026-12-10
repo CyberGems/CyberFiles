@@ -134,7 +134,7 @@ import {
   type WorkspaceProfile,
   type WorkspaceProfileStore,
 } from './utils/workspaceProfiles';
-import { authenticateNativeNetworkResource, disconnectNativeNetworkDrive, expandNativeEnvironmentPath, chooseNativeFile, chooseNativeFolder, clearNativeFileClipboard, cancelNativeTransferOperation, createNativeDirectory, createNativeTextFile, createNativeShortcut, editWindowsHostsFile, ejectNativePortableDevice, emptyNativeRecycleBin, getNativeDriveCapacities, getNativeFileClipboard, invokeNativeShellMenuVerb, getWindowsSpecialFolders, mapNativeNetworkDrive, openFolderInWindowsExplorer, openWindowsTerminalHere, parseNetworkAuthFailedError, parseNetworkAuthRequiredError, parseNetworkMapFailedError, pasteNativeClipboardImage, probeNativeNetworkHosts, getNativeRecycleBinStatus, isTauriDesktop, listNativeDirectory, listNativeFlatDirectory, listNativeDrives, listNativeNetworkResources, listNativeRecycleBin, listNativeSystemLocations, loadNativeTextPreview, moveNativeItemsToRecycleBin, permanentlyDeleteNativeItems, openNativeFileWithDefaultApp, renameNativeItem, restoreNativeFileMetadataBatch, restoreNativeRecycleBinItems, setNativeFileClipboard, setNativeTrayLanguage, setNativeWatchedDirectories, buildNativeShellMenu, dropNativeShellMenu, showNativeFileProperties, showNativeShellContextMenu, startNativeTransferOperation, startNativeArchiveExtractionOperation, startNativeZipCompressionOperation, startNativeOutboundFileDrag, pauseNativeTransferOperation, resumeNativeTransferOperation, updateNativeFileMetadataBatch, type BuiltNativeShellMenu, type FileMetadataUpdateRequest, type NativeDirectoryCounts, type NativeFileMetadataRestoreEntry, type NativeTransferProgress, type NativeTransferFinished, type NativeLocation, type RecycleBinStatus, type WindowsSpecialFolder, type WindowsTerminalOption } from './utils/nativeFileSystem';
+import { authenticateNativeNetworkResource, disconnectNativeNetworkDrive, describeNativeAddressTarget, expandNativeEnvironmentPath, chooseNativeFile, chooseNativeFolder, clearNativeFileClipboard, cancelNativeTransferOperation, createNativeDirectory, createNativeTextFile, createNativeShortcut, editWindowsHostsFile, ejectNativePortableDevice, emptyNativeRecycleBin, getNativeDriveCapacities, getNativeFileClipboard, invokeNativeShellMenuVerb, getWindowsSpecialFolders, mapNativeNetworkDrive, openFolderInWindowsExplorer, openWindowsTerminalHere, parseNetworkAuthFailedError, parseNetworkAuthRequiredError, parseNetworkMapFailedError, pasteNativeClipboardImage, probeNativeNetworkHosts, getNativeRecycleBinStatus, isTauriDesktop, listNativeDirectory, listNativeFlatDirectory, listNativeDrives, listNativeNetworkResources, listNativeRecycleBin, listNativeSystemLocations, loadNativeTextPreview, moveNativeItemsToRecycleBin, permanentlyDeleteNativeItems, openNativeFileWithDefaultApp, renameNativeItem, restoreNativeFileMetadataBatch, restoreNativeRecycleBinItems, setNativeFileClipboard, setNativeTrayLanguage, setNativeWatchedDirectories, buildNativeShellMenu, dropNativeShellMenu, showNativeFileProperties, showNativeShellContextMenu, startNativeTransferOperation, startNativeArchiveExtractionOperation, startNativeZipCompressionOperation, startNativeOutboundFileDrag, pauseNativeTransferOperation, resumeNativeTransferOperation, updateNativeFileMetadataBatch, type BuiltNativeShellMenu, type FileMetadataUpdateRequest, type NativeDirectoryCounts, type NativeFileMetadataRestoreEntry, type NativeTransferProgress, type NativeTransferFinished, type NativeLocation, type RecycleBinStatus, type WindowsSpecialFolder, type WindowsTerminalOption } from './utils/nativeFileSystem';
 import { formatLocalDateTime, type DateFormatMode } from './utils/dateTime';
 import { normalizeListerTextScale, type ListerTextScale } from './utils/listerTextScale';
 import {
@@ -5162,8 +5162,54 @@ export default function App() {
     }
   };
 
-  const updateTransferOperation = useCallback((jobId: string, update: (operation: TransferOperationView) => TransferOperationView) => {
-    const current = transferOperationsRef.current;
+  /* The address bar accepts a folder to navigate to and also an absolute file
+     path. Typing or pasting a file there used to send it through navigation,
+     which answered "The selected location is not a folder". A file now opens
+     with its Windows default app, and when no app claims it the same
+     association prompt Windows would show appears. */
+  const handleAddressBarNavigate = useCallback(async (typedPath: string, pane: 'left' | 'right') => {
+    const trimmed = typedPath.trim();
+    if (!trimmed) return;
+    /* Environment tokens and virtual locations resolve before the check, which
+       keeps `%USERPROFILE%\report.pdf` working like the plain path. */
+    if (trimmed.includes('%') && isTauriDesktop()) {
+      try {
+        const expanded = await expandNativeEnvironmentPath(trimmed);
+        if (expanded) return handleAddressBarNavigate(expanded, pane);
+      } catch {
+        // Fall through with the raw text; the native side reports the real error.
+      }
+    }
+    if (!isTauriDesktop()) {
+      // Browser inspection mode: there is no filesystem, so only folders navigate.
+      void handleNavigate(trimmed, pane);
+      return;
+    }
+    try {
+      const target = await describeNativeAddressTarget(trimmed);
+      if (target.kind === 'file') {
+        await openNativeFileWithDefaultApp(target.resolvedPath);
+        return;
+      }
+      if (target.kind === 'other') {
+        showToast(t.core.addressNotFolderOrFile);
+        return;
+      }
+      void handleNavigate(trimmed, pane);
+    } catch (error) {
+      /* A path that does not exist, or cannot be inspected, is still offered to
+         navigation: it produces the folder error message the user already
+         knows, and a mistyped folder keeps behaving like before. */
+      const message = String(error);
+      if (/cannot inspect the address/i.test(message)) {
+        showToast(t.core.addressNotFound);
+        return;
+      }
+      void handleNavigate(trimmed, pane);
+    }
+  }, [handleNavigate, showToast, t.core.addressNotFolderOrFile, t.core.addressNotFound]);
+
+  const updateTransferOperation = useCallback((jobId: string, update: (operation: TransferOperationView) => TransferOperationView) => {    const current = transferOperationsRef.current;
     const index = current.findIndex(operation => operation.jobId === jobId);
     if (index < 0) return;
     const updated = update(current[index]);
@@ -8639,7 +8685,7 @@ export default function App() {
                   onExitFlatView={() => updatePaneTab('left', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
                   onLoadMore={leftAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
                   allFiles={allFiles}
-                  onNavigate={(path) => handleNavigate(path, 'left')}
+                  onNavigate={(path) => void handleAddressBarNavigate(path, 'left')}
                   onRefresh={() => void handleNavigate(leftTabs[activeLeftTabIndex].currentPath, 'left', true)}
                   onClearRecentHistory={clearRecentFiles}
                   onNavigateBack={() => handleNavigateBack('left')}
@@ -8736,7 +8782,7 @@ export default function App() {
                   onExitFlatView={() => updatePaneTab('right', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
                   onLoadMore={rightAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
                   allFiles={allFiles}
-                  onNavigate={(path) => handleNavigate(path, 'right')}
+                  onNavigate={(path) => void handleAddressBarNavigate(path, 'right')}
                   onRefresh={() => void handleNavigate(rightTabs[activeRightTabIndex].currentPath, 'right', true)}
                   onClearRecentHistory={clearRecentFiles}
                   onNavigateBack={() => handleNavigateBack('right')}
@@ -8834,7 +8880,7 @@ export default function App() {
                   onExitFlatView={() => updatePaneTab('left', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
                   onLoadMore={leftAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
                   allFiles={allFiles}
-                  onNavigate={(path) => handleNavigate(path, 'left')}
+                  onNavigate={(path) => void handleAddressBarNavigate(path, 'left')}
                   onRefresh={() => void handleNavigate(leftTabs[activeLeftTabIndex].currentPath, 'left', true)}
                   onClearRecentHistory={clearRecentFiles}
                   onNavigateBack={() => handleNavigateBack('left')}
@@ -8927,7 +8973,7 @@ export default function App() {
                   onExitFlatView={() => updatePaneTab('right', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
                   onLoadMore={rightAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
                   allFiles={allFiles}
-                  onNavigate={(path) => handleNavigate(path, 'right')}
+                  onNavigate={(path) => void handleAddressBarNavigate(path, 'right')}
                   onRefresh={() => void handleNavigate(rightTabs[activeRightTabIndex].currentPath, 'right', true)}
                   onClearRecentHistory={clearRecentFiles}
                   onNavigateBack={() => handleNavigateBack('right')}
@@ -9025,7 +9071,7 @@ export default function App() {
                   onExitFlatView={() => updatePaneTab(activePane, tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
                   onLoadMore={currentAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
                   allFiles={allFiles}
-                  onNavigate={(path) => handleNavigate(path, activePane)}
+                  onNavigate={(path) => void handleAddressBarNavigate(path, activePane)}
                   onRefresh={() => void handleNavigate(currentTab.currentPath, activePane, true)}
                   onClearRecentHistory={clearRecentFiles}
                 onNavigateBack={() => handleNavigateBack(activePane)}

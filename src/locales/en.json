@@ -315,7 +315,9 @@
     "navigateTo": "Navigating to \"{name}\"",
     "previewing": "Previewing \"{name}\"",
     "viewing": "Viewing \"{name}\"",
-    "browserPreviewNotice": "Windows desktop app. This browser window is for interface inspection only: file operations, the tray and the updater need the desktop build."
+    "browserPreviewNotice": "Windows desktop app. This browser window is for interface inspection only: file operations, the tray and the updater need the desktop build.",
+    "addressNotFolderOrFile": "The address is not a folder or a file.",
+    "addressNotFound": "That address does not exist."
   },
   "batchRename": {
     "title": "Batch Rename Studio",
