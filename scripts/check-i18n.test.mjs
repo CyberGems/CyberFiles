@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import guard from './check-i18n.cjs';
 
-const { typographyProblems, detectSection, inlineLanguageMapProblems } = guard;
+const { typographyProblems, detectSection, inlineLanguageMapProblems, inlineLanguageLiteralProblems, jsxTextProblems } = guard;
 
 /** `values` is the flattened [key, value] list the guard passes in. */
 const problems = (locale, entries) => typographyProblems(locale, entries.map(([key, value]) => [key, value]));
@@ -166,3 +166,65 @@ test('a nested table is read through its braces, not its depth', () => {
   assert.equal(found.length, 1);
   assert.deepEqual(found[0].missing, ['de', 'fr', 'it', 'pt']);
 });
+
+test('flags an inline object literal that names only some shipped codes', () => {
+  /* This is the shape that rendered English for de/fr/it/pt: an es/en pair
+     indexed by the current language, with no catalog key involved. */
+  const source = `
+    const label = ({ es: preset.nameEs, en: preset.nameEn } as Record<string, string>)[language];
+  `;
+  const found = inlineLanguageLiteralProblems(source);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].missing, ['de', 'fr', 'it', 'pt']);
+});
+
+test('accepts a literal that covers every shipped code', () => {
+  const source = `const label = { en: 'a', es: 'b', de: 'c', fr: 'd', it: 'e', pt: 'f' }[language];`;
+  assert.deepEqual(inlineLanguageLiteralProblems(source), []);
+});
+
+test('is not fooled by a single language key in ordinary object literals', () => {
+  assert.deepEqual(inlineLanguageLiteralProblems(`const config = { en: true };`), []);
+  assert.deepEqual(inlineLanguageLiteralProblems(`const style = { color: 'red', size: 12 };`), []);
+});
+
+test('flags Spanish text sitting in JSX markup', () => {
+  const source = `
+    <span><kbd className="keyboard-hint">↑/↓</kbd> Navegar</span>
+    <span><kbd>Esc</kbd> Cerrar</span>
+    <div><p>Localizar en panel</p></div>
+  `;
+  const found = jsxTextProblems(source);
+  assert.equal(found.length, 3);
+  assert.deepEqual(
+    found.map((problem) => problem.text).sort(),
+    ['Cerrar', 'Localizar en panel', 'Navegar'],
+  );
+});
+
+test('accepts English JSX text and brand names', () => {
+  const source = `
+    <option>None</option>
+    <span>CyberFiles</span>
+    <p>Open in the active pane</p>
+  `;
+  assert.deepEqual(jsxTextProblems(source), []);
+});
+
+test('does not read a comparison or a generic as a JSX tag', () => {
+  const source = `
+    const ok = a > b; const label = 'Cerrar';
+    const ref = useRef<Resource>(null);
+    const [id] = useState<string | null>(null);
+  `;
+  assert.deepEqual(jsxTextProblems(source), []);
+});
+
+test('ignores Spanish inside a block comment', () => {
+  const source = `
+    /* Cerrar la carpeta activa antes de navegar */
+    <span>Close</span>
+  `;
+  assert.deepEqual(jsxTextProblems(source), []);
+});
+

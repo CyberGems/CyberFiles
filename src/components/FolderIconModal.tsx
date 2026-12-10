@@ -22,6 +22,7 @@ import {
   FolderIconRenderer,
   FolderStatusBadge,
   getBadgeColor,
+  useFolderIconLabels,
 } from './folderIconsData';
 import {
   readCustomFolderIcons,
@@ -63,7 +64,8 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
   onImportIcons,
   onClose,
 }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
+  const { presetLabel, iconLabel } = useFolderIconLabels();
   
   // Style defaults to 'symbol' as requested
   const [selectedIconId, setSelectedIconId] = useState<string>(() => currentConfig?.iconId ?? 'code');
@@ -122,12 +124,11 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
     const query = searchQuery.trim().toLowerCase();
     if (!query) return FOLDER_ICONS_CATALOG;
     return FOLDER_ICONS_CATALOG.filter(icon => {
-      const matchEn = icon.nameEn.toLowerCase().includes(query);
-      const matchEs = icon.nameEs.toLowerCase().includes(query);
+      const matchLabel = iconLabel(icon.id).toLowerCase().includes(query);
       const matchTags = icon.tags.some(tag => tag.toLowerCase().includes(query));
-      return matchEn || matchEs || matchTags;
+      return matchLabel || matchTags;
     });
-  }, [searchQuery]);
+  }, [searchQuery, iconLabel]);
 
   const draftConfig: CustomFolderIconConfig = useMemo(() => {
     const config: CustomFolderIconConfig = {
@@ -284,7 +285,7 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
                   {folderName}
                 </span>
                 {draftConfig.badge && draftConfig.badge.type !== 'none' && (
-                  <FolderStatusBadge badge={draftConfig.badge} language={language} />
+                  <FolderStatusBadge badge={draftConfig.badge} />
                 )}
               </div>
               <span className="text-[10px] text-neutral-400 mt-0.5">
@@ -342,12 +343,12 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {FOLDER_COLOR_PRESETS.map(preset => {
                     const isSelected = !isUsingCustomColor && selectedColorPreset === preset.id;
-                    const presetLabel = ({ es: preset.nameEs, en: preset.nameEn } as Record<string,string>)[language] ?? preset.nameEn;
+                    const colorPresetLabel = presetLabel(preset.id);
                     return (
-                      <Tooltip key={preset.id} label={presetLabel} placement="top">
+                      <Tooltip key={preset.id} label={colorPresetLabel} placement="top">
                         <button
                           type="button"
-                          aria-label={presetLabel}
+                          aria-label={colorPresetLabel}
                           aria-pressed={isSelected}
                           onClick={() => {
                             setIsUsingCustomColor(false);
@@ -515,7 +516,7 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
                 {filteredIcons.map(iconDef => {
                   const isSelected = selectedIconId === iconDef.id;
                   const IconComp = iconDef.icon;
-                  const iconName = ({ es: iconDef.nameEs, en: iconDef.nameEn } as Record<string,string>)[language] ?? iconDef.nameEn;
+                  const iconName = iconLabel(iconDef.id);
                   const iconHex = selectedCategory === 'neutral' ? '#d4d4d4' : iconDef.hexColor;
 
                   return (

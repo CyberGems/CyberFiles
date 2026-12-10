@@ -46,6 +46,16 @@ if (appName && new RegExp(`\\b${appName}\\b`, 'i').test(summary)) {
   errors.push(`Release summary must not repeat the app name (${appName}).`);
 }
 
+// The release workflow replaces these tokens after the build. `String.Replace`
+// is a silent no-op on a token the template does not carry, so a missing one
+// publishes incomplete notes with no failing step. Check them here, before the
+// tag costs a full build.
+for (const token of ['{{VT_SCAN_STATUS}}', '{{INSTALLER_HASH}}', '{{PORTABLE_HASH}}']) {
+  if (count(template, token) === 0) {
+    errors.push(`Release template must carry ${token}; the workflow replaces it and the replacement is a no-op when it is missing.`);
+  }
+}
+
 if (errors.length > 0) {
   for (const error of errors) console.error(`::error::${error}`);
   process.exit(1);

@@ -89,6 +89,8 @@ Añade catálogos de interfaz en alemán, francés, italiano y portugués de Bra
 {{PORTABLE_HASH}}
 ```
 
+**VirusTotal scan**: {{VT_SCAN_STATUS}}
+
 
 The checksums are also available as a downloadable [SHA256SUMS.txt](https://github.com/CyberGems/CyberFiles/releases/download/{{VERSION}}/SHA256SUMS.txt).
 

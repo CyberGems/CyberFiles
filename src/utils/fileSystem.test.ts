@@ -157,6 +157,23 @@ test('generates safe non-conflicting names and rewrites child paths', () => {
   assert.equal(isValidFileName('invalid:name.txt'), false);
 });
 
+test('never proposes a disambiguated name that is itself rejected', () => {
+  /* A 255-unit name is valid; adding " (1)" used to push it to 259, so the
+     "free" name was one isValidFileName refuses. The stem must give up as
+     many characters as the suffix needs, and the extension must survive. */
+  const longest = `${'a'.repeat(251)}.txt`;
+  assert.equal(isValidFileName(longest), true);
+  const unique = getUniqueName(longest, [longest]);
+  assert.ok(unique.length <= 255, `expected <= 255 units, got ${unique.length}`);
+  assert.equal(isValidFileName(unique), true);
+  assert.ok(unique.endsWith('.txt'), `expected the extension to survive, got ${unique}`);
+  assert.ok(unique.includes('(1)'), `expected a disambiguation marker, got ${unique}`);
+
+  // A name just below the ceiling keeps all of its stem.
+  const roomy = `${'b'.repeat(240)}.txt`;
+  assert.equal(getUniqueName(roomy, [roomy]), `${'b'.repeat(240)} (1).txt`);
+});
+
 test('rejects the names the native backend rejects', () => {
   assert.equal(isValidFileName('CON'), false);
   assert.equal(isValidFileName('con.txt'), false);
@@ -175,6 +192,35 @@ test('formats sizes through exabytes instead of returning undefined', () => {
   assert.equal(formatFileSize(1024), '1 KB');
   assert.equal(formatFileSize(1024 ** 5), '1 PB');
   assert.equal(formatFileSize(1024 ** 6), '1 EB');
+  /* A fractional or invalid total used to index the unit table with -1 and
+     render "512 undefined" / "NaN undefined" in the status bar. A positive
+     fraction now rounds through the byte branch instead of falling off it. */
+  assert.equal(formatFileSize(0.5), '1 B');
+  assert.equal(formatFileSize(-5), '0 B');
+  assert.equal(formatFileSize(NaN), '0 B');
+  assert.equal(formatFileSize(Number.POSITIVE_INFINITY), '0 B');
+});
+
+test('orders by modification date even when the month is not zero-padded', () => {
+  /* Rows the app creates carry `now.slice(0, 16)`, which yields "2026-9-22",
+     while a listing from disk carries "2026-10-02". A string compare puts
+     October before September; the sorter now compares instants. */
+  const sep = { ...item('sep', 'C:\\Files\\sep.txt'), modifiedDate: '2026-9-22 10:00' };
+  const octMorning = { ...item('oct-morning', 'C:\\Files\\oct-morning.txt'), modifiedDate: '2026-10-2 09:00' };
+  const octNoon = { ...item('oct-noon', 'C:\\Files\\oct-noon.txt'), modifiedDate: '2026-10-02 10:00' };
+
+  assert.deepEqual(
+    sortFiles([octNoon, sep, octMorning], 'modifiedDate', 'asc').map(file => file.id),
+    ['sep', 'oct-morning', 'oct-noon'],
+  );
+  assert.deepEqual(
+    sortFiles([octNoon, sep, octMorning], 'modifiedDate', 'desc').map(file => file.id),
+    ['oct-noon', 'oct-morning', 'sep'],
+  );
+
+  // The authoritative millisecond value wins when the row carries it.
+  const withMs = { ...item('ms', 'C:\\Files\\ms.txt'), modifiedDate: '2026-1-1 00:00', modifiedAtMs: Date.parse('2026-12-31T00:00:00') };
+  assert.equal(sortFiles([sep, withMs], 'modifiedDate', 'asc').map(file => file.id).join(','), 'sep,ms');
 });
 
 test('sorts folders first and file names numerically', () => {

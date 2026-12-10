@@ -300,6 +300,125 @@ function checkInlineLanguageMaps() {
   return problems.length;
 }
 
+/**
+ * JSX text nodes written in Spanish.
+ *
+ * The English base means a Spanish literal in markup is always a leftover, and
+ * nothing caught it: `<kbd>Enter</kbd> Localizar en panel` passed lint, the
+ * previous attribute rule (which only reads attributes) and the catalog checks
+ * (which only read keys). The text below a tag cannot be a key, so it is
+ * reported instead.
+ *
+ * A literal is reported when it carries an accented letter plus a Spanish
+ * function word, or when it carries a word that only exists in Spanish. The
+ * second rule is what catches `Navegar`, `Cerrar` and `Localizar en panel`,
+ * which have no accents at all, while keeping English markup such as
+ * `<option>None</option>` and brand names out of the report.
+ *
+ * The `>` must close a real JSX element: a known intrinsic tag or a component,
+ * written as `<Name>`, with no generic or comparison between. `Item<string>` in
+ * a type annotation and `a > b` in an expression are therefore not markup.
+ * Intrinsic tags are matched by name so a single-letter generic such as
+ * `<Resource>` is not mistaken for one.
+ */
+const JSX_TEXT_NODE_RE = /<(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*|(?:[A-Z][A-Za-z0-9]*))\b[^<>]*>\s*([^<>{}]*[\p{L}][^<>{}]*)\s*<\//gu;
+/* The other shape of the same defect: text sitting after a closing tag, as in
+   `<kbd>Esc</kbd> Cerrar`. It never opens a tag, so the pattern above misses it. */
+const TEXT_AFTER_CLOSING_TAG_RE = /<\/[A-Za-z][\w.:-]*>\s*([^<>{}\n][^<>{}\n]*)/g;
+const SPANISH_LETTER_RE = /[áéíóúüñÁÉÍÓÚÜÑ¿¡]/;
+const SPANISH_FUNCTION_WORD_RE = /\b(?:de|del|la|las|el|los|un|una|unos|unas|para|por|con|sin|que|como|más|pero)\b/i;
+/* Spanish-only content words: verbs and nouns an English interface never uses. */
+const SPANISH_ONLY_WORD_RE = /\b(?:navegar|cerrar|abrir|guardar|cancelar|buscar|localizar|seleccionar|copiar|mover|eliminar|renombrar|carpeta|carpetas|archivo|archivos|configuración|ajustes|idioma|nombre|nombres|tamaño|fecha|fechas|hora|horas|todos|ninguno|otro|otra|panel)\b/i;
+
+function jsxTextProblems(source) {
+  const problems = [];
+  // Comments are not markup; blank them out so an explanatory line in Spanish
+  // is not reported as interface text, and keep the newlines for line numbers.
+  const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const consider = (index, raw) => {
+    const text = raw.trim();
+    if (!text) return;
+    const spanishOnly = SPANISH_ONLY_WORD_RE.test(text);
+    const accented = SPANISH_LETTER_RE.test(text) && SPANISH_FUNCTION_WORD_RE.test(text);
+    if (!spanishOnly && !accented) return;
+    const line = withoutComments.slice(0, index).split('\n').length;
+    const reported = text.replace(/\s+/g, ' ').slice(0, 80);
+    if (problems.some(problem => problem.line === line && problem.text === reported)) return;
+    problems.push({ line, text: reported });
+  };
+  for (const match of withoutComments.matchAll(JSX_TEXT_NODE_RE)) consider(match.index, match[1]);
+  for (const match of withoutComments.matchAll(TEXT_AFTER_CLOSING_TAG_RE)) consider(match.index, match[1]);
+  return problems;
+}
+
+function checkJsxText() {
+  const problems = [];
+  for (const file of sourceFiles(srcDir)) {
+    if (!file.endsWith('.tsx')) continue;
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const source = fs.readFileSync(file, 'utf8');
+    for (const problem of jsxTextProblems(source)) {
+      problems.push(`${relative}:${problem.line}  "${problem.text}"`);
+    }
+  }
+  if (problems.length === 0) return 0;
+  console.error(`i18n:check: ${problems.length} JSX text node(s) are not read from the catalog:`);
+  for (const problem of problems) console.error(`  - ${problem}`);
+  console.error('  Add a key to every shipped catalog and read it with t.');
+  recordFailure('Hardcoded JSX text', problems.length);
+  return problems.length;
+}
+
+/**
+ * Per-language object literals that name only some of the shipped codes:
+ * `({ es: preset.nameEs, en: preset.nameEn })[language]`.
+ *
+ * The catalog guard sees no key because none is involved, and the attribute
+ * rule only reads `title`/`aria-label`/`placeholder`/`alt`. Two icon-name
+ * lookups shipped this way and rendered English for German, French, Italian
+ * and Portuguese. A literal naming at least two shipped codes is a language
+ * table by construction; the lookup then only has to cover all of them.
+ */
+const INLINE_LANGUAGE_LITERAL_RE = /\{[^{}]*\}/g;
+const LANGUAGE_PAIR_KEY_RE = /(?:^|[{,\s])([a-z]{2})\s*:/g;
+
+function inlineLanguageLiteralProblems(source) {
+  const problems = [];
+  for (const match of source.matchAll(INLINE_LANGUAGE_LITERAL_RE)) {
+    const body = match[1] ?? match[0];
+    const present = new Set(
+      [...body.matchAll(LANGUAGE_PAIR_KEY_RE)]
+        .map(key => key[1])
+        .filter(code => LANGUAGE_CODE_SET.has(code))
+    );
+    if (present.size < 2) continue;
+    const missing = LOCALES.filter(code => !present.has(code));
+    if (missing.length === 0) continue;
+    const line = source.slice(0, match.index).split('\n').length;
+    problems.push({ line, present: [...present], missing, literal: match[0].replace(/\s+/g, ' ').slice(0, 120) });
+  }
+  return problems;
+}
+
+function checkInlineLanguageLiterals() {
+  const problems = [];
+  for (const file of sourceFiles(srcDir)) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const source = fs.readFileSync(file, 'utf8');
+    for (const problem of inlineLanguageLiteralProblems(source)) {
+      problems.push(
+        `${relative}:${problem.line}  ${problem.literal} names ${problem.present.join(', ')} but not ${problem.missing.join(', ')}`
+      );
+    }
+  }
+  if (problems.length === 0) return 0;
+  console.error(`i18n:check: ${problems.length} inline per-language literal(s) miss a shipped language:`);
+  for (const problem of problems) console.error(`  - ${problem}`);
+  console.error('  Read the text from the catalog, or cover every shipped language.');
+  recordFailure('Inline language literals', problems.length);
+  return problems.length;
+}
+
 function checkSourceText() {
   let branched = 0;
   let inline = 0;
@@ -325,7 +444,7 @@ function checkSourceText() {
     console.error(`i18n:check: ${inline} literal user-facing attribute(s) found.`);
     recordFailure('Inline UI attributes', inline);
   }
-  return branched + inline + checkInlineLanguageMaps();
+  return branched + inline + checkInlineLanguageMaps() + checkInlineLanguageLiterals() + checkJsxText();
 }
 
 function pluralFamilyMissing(key, available) {
@@ -620,5 +739,7 @@ module.exports = {
   TYPOGRAPHY_RULES,
   SORT_LABELS,
   detectSection,
-  inlineLanguageMapProblems
+  inlineLanguageMapProblems,
+  inlineLanguageLiteralProblems,
+  jsxTextProblems
 };

@@ -136,8 +136,6 @@ jobs:
           $template = [System.IO.File]::ReadAllText('.github/release-template.md', [System.Text.Encoding]::UTF8)
           $notes = $template.Replace('{{VERSION}}', $env:RELEASE_TAG).
             Replace('{{VERSION_NUM}}', $versionNumber).
-            Replace('{{SETUP_SHA256}}', $installerHash).
-            Replace('{{PORTABLE_SHA256}}', $portableHash).
             Replace('{{INSTALLER_HASH}}', $installerHash).
             Replace('{{PORTABLE_HASH}}', $portableHash)
           $notes = [regex]::Replace($notes, '(?s)<!--.*?-->', '').Trim()

@@ -202,28 +202,72 @@ export function isValidFileName(name: string): boolean {
   return true;
 }
 
+/* The Windows limit is 255 UTF-16 units per name. A disambiguation suffix is
+   appended to the stem, so a name already at the limit has to give up as many
+   characters as the suffix needs; otherwise the "free" name this returns is one
+   isValidFileName rejects and the create/rename fails with a cryptic error. */
+const MAX_FILE_NAME_LENGTH = 255;
+
 export function getUniqueName(desiredName: string, existingNames: Iterable<string>): string {
   const normalizedNames = new Set(Array.from(existingNames, name => name.toLowerCase()));
   if (!normalizedNames.has(desiredName.toLowerCase())) return desiredName;
 
   const suffix = getFileNameSuffix(desiredName);
-  const baseName = suffix ? desiredName.slice(0, -suffix.length) : desiredName;
+  const fullStem = suffix ? desiredName.slice(0, -suffix.length) : desiredName;
+  /* Every candidate is built within the ceiling, including the first one: a
+     255-unit stem plus " (1)" would otherwise be the name this returns, and
+     isValidFileName rejects it. */
+  const candidateFor = (index: number) => {
+    const marker = ` (${index})`;
+    const room = MAX_FILE_NAME_LENGTH - suffix.length - marker.length;
+    return `${room > 0 ? fullStem.slice(0, room) : ''}${marker}${suffix}`;
+  };
   let index = 1;
-  let candidate = `${baseName} (${index})${suffix}`;
+  let candidate = candidateFor(index);
   while (normalizedNames.has(candidate.toLowerCase())) {
     index += 1;
-    candidate = `${baseName} (${index})${suffix}`;
+    candidate = candidateFor(index);
   }
   return candidate;
 }
 
 export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
+  /* A negative or NaN total used to index `sizes` with -1 and render "512
+     undefined" in the status bar; a positive value below 1 does the same
+     because log(0.5) is negative. Sizes are non-negative integers on disk, so
+     the index is clamped and anything invalid collapses to zero. */
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
+  const i = Math.max(0, Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1));
   const val = parseFloat((bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1));
   return `${val} ${sizes[i]}`;
+}
+
+/* Timestamps reach the sorter as `YYYY-MM-DD HH:mm` strings, but not always
+   zero-padded: App.tsx writes `now.slice(0, 16)` for rows it creates, which
+   yields `2026-9-22 10:00`, and a string comparison then sorts October before
+   September. `Date.parse` rejects those unpadded ISO-like values, so the parts
+   are read explicitly and fed to the Date constructor as local time. */
+const LOCAL_DATE_TIME_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/;
+
+function modifiedTimeValue(item: FileItem): number {
+  if (typeof item.modifiedAtMs === 'number' && Number.isFinite(item.modifiedAtMs)) return item.modifiedAtMs;
+  if (!item.modifiedDate) return 0;
+  const match = LOCAL_DATE_TIME_RE.exec(item.modifiedDate.trim());
+  if (!match) {
+    const fallback = Date.parse(item.modifiedDate);
+    return Number.isFinite(fallback) ? fallback : 0;
+  }
+  const [, year, month, day, hour, minute] = match;
+  const value = new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour ?? 0),
+    Number(minute ?? 0),
+  ).getTime();
+  return Number.isFinite(value) ? value : 0;
 }
 
 function getFileNameSuffix(filename: string): string {
@@ -471,7 +515,7 @@ export function sortFiles(items: FileItem[], field: SortField, order: SortOrder)
           || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
         break;
       case 'modifiedDate':
-        compare = a.modifiedDate.localeCompare(b.modifiedDate);
+        compare = modifiedTimeValue(a) - modifiedTimeValue(b);
         break;
       case 'createdDate':
         compare = ((a.createdAtMs ?? Date.parse(a.createdDate ?? '')) || 0) - ((b.createdAtMs ?? Date.parse(b.createdDate ?? '')) || 0);
