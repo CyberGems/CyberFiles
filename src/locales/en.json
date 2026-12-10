@@ -317,7 +317,9 @@
     "viewing": "Viewing \"{name}\"",
     "browserPreviewNotice": "Windows desktop app. This browser window is for interface inspection only: file operations, the tray and the updater need the desktop build.",
     "addressNotFolderOrFile": "The address is not a folder or a file.",
-    "addressNotFound": "That address does not exist."
+    "addressNotFound": "That address does not exist.",
+    "addressDropMixedFolders": "Those items live in different folders. Drop a single folder or items from one folder.",
+    "addressDropNoItems": "Nothing here can be shown in a pane."
   },
   "batchRename": {
     "title": "Batch Rename Studio",
@@ -1029,6 +1031,7 @@
     "dragMoveTo": "Move to {target}",
     "dragSendToRecycleBin": "Send to Recycle Bin",
     "dragNotAllowed": "Drop not allowed",
+    "dragGoToFolder": "Go to {target}",
     "dragModifierHint": "Ctrl: copy · Shift: move",
     "itemTooltipModifiedDate": "Modified: {date}",
     "itemTooltipRecentActivity": "Created or modified in the last 24 hours",

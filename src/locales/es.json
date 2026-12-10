@@ -317,7 +317,9 @@
     "viewing": "Visualizando «{name}»",
     "browserPreviewNotice": "App de escritorio para Windows. Esta ventana del navegador solo sirve para inspeccionar la interfaz: las operaciones de archivos, la bandeja y el actualizador necesitan la compilación de escritorio.",
     "addressNotFolderOrFile": "La dirección no es una carpeta ni un archivo.",
-    "addressNotFound": "Esa dirección no existe."
+    "addressNotFound": "Esa dirección no existe.",
+    "addressDropMixedFolders": "Esos elementos están en carpetas distintas. Suelta una sola carpeta o elementos de una misma carpeta.",
+    "addressDropNoItems": "Aquí no hay nada que se pueda mostrar en un panel."
   },
   "batchRename": {
     "title": "Estudio de Renombrado Masivo",
@@ -1029,6 +1031,7 @@
     "dragMoveTo": "Mover a {target}",
     "dragSendToRecycleBin": "Enviar a la Papelera de reciclaje",
     "dragNotAllowed": "Destino no permitido",
+    "dragGoToFolder": "Ir a {target}",
     "dragModifierHint": "Ctrl: copiar · Shift: mover",
     "itemTooltipModifiedDate": "Modificado: {date}",
     "itemTooltipRecentActivity": "Creado o modificado en las últimas 24 horas",

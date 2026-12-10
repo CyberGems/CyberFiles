@@ -35,7 +35,7 @@ import {
 } from './types';
 import { lazyWithRetry, MODULE_LOAD_FAILED_EVENT } from './components/LazyModule';
 import { useExternalFileDrop, type ExternalInvalidDropReason } from './hooks/useExternalFileDrop';
-import { filterOutboundDraggablePaths } from './utils/externalDrop';
+import { filterOutboundDraggablePaths, planAddressBarDrop, type AddressBarDropEntry } from './utils/externalDrop';
 import {
   getChildItems, 
   getParentPath, 
@@ -1242,6 +1242,9 @@ export default function App() {
   const nativeLoadedDirectories = useRef(new Set<string>());
   const nativeInFlightDirectories = useRef(new Map<string, number>());
   const selectAllAfterLoad = useRef(new Set<string>());
+  /* Paths a drop on the address bar asked to select once its folder lists.
+     Keyed by `pane:path`, cleared by the listing stage in `handleNavigate`. */
+  const selectPathsAfterLoad = useRef(new Map<string, string[]>());
   const flatSelectAllAfterLoad = useRef(new Set<string>());
   const showHiddenFilesRef = useRef(showHiddenFiles);
   showHiddenFilesRef.current = showHiddenFiles;
@@ -4082,8 +4085,29 @@ export default function App() {
           return { ...tab, selectedIds, focusedId: selectedIds[0] ?? null };
         });
       }
+
+      /* A drop on the address bar asked for these paths to come back
+         selected. The listing is the first moment their ids exist, so the
+         request is consumed here rather than on a timer. */
+      const pendingSelection = selectPathsAfterLoad.current.get(`${targetPane}:${pathKey}`);
+      if (pendingSelection) {
+        selectPathsAfterLoad.current.delete(`${targetPane}:${pathKey}`);
+        const wantedIds = new Set(
+          listing.entries
+            .filter(item => pendingSelection.some(path => getPathKey(path) === getPathKey(item.path)))
+            .map(item => item.id),
+        );
+        if (wantedIds.size > 0) {
+          updatePaneTab(targetPane, tab => {
+            if (getPathKey(tab.currentPath) !== pathKey) return tab;
+            const selectedIds = Array.from(wantedIds);
+            return { ...tab, selectedIds, focusedId: selectedIds[0] ?? null };
+          });
+        }
+      }
     } catch (error) {
       selectAllAfterLoad.current.delete(`${targetPane}:${pathKey}`);
+      selectPathsAfterLoad.current.delete(`${targetPane}:${pathKey}`);
       if (generation === nativeWorkspaceGeneration.current) {
         setNativeDirectories(previous => ({
           ...previous,
@@ -6295,6 +6319,59 @@ export default function App() {
     queueNativeTransfer(operation, paths, targetFolderPath, targetPane ? { selectionPane: targetPane } : {});
   }, [queueNativeTransfer]);
 
+  /* Dropping on the address bar navigates: a folder is entered, a file shows
+     the folder that holds it with the file already selected. Several items are
+     accepted only when they resolve to the same folder, because one pane
+     cannot show two locations at once. Drags from inside the app already know
+     what each item is; a drag from Explorer does not, so the missing answers
+     come from the same native classifier the typed address uses. */
+  const handleDropOnAddressBar = useCallback(async (entries: AddressBarDropEntry[], targetPane?: 'left' | 'right') => {
+    const pane = targetPane ?? activePane;
+    if (targetPane) setActivePane(targetPane);
+    const resolved: AddressBarDropEntry[] = [];
+    for (const entry of entries) {
+      if (entry.isFolder !== undefined) {
+        resolved.push(entry);
+        continue;
+      }
+      const known = filesById.get(`native-${encodeURIComponent(entry.path.toLowerCase())}`);
+      if (known) {
+        resolved.push({ path: entry.path, isFolder: known.isFolder });
+        continue;
+      }
+      try {
+        const target = await describeNativeAddressTarget(entry.path);
+        resolved.push({ path: entry.path, isFolder: target.kind === 'folder' });
+      } catch {
+        /* An unreadable item cannot be shown, so it is left out instead of
+           guessing from its name. */
+      }
+    }
+    const plan = planAddressBarDrop(resolved);
+    if (plan.kind === 'rejected') {
+      showToast(plan.reason === 'mixed-folders' ? t.core.addressDropMixedFolders : t.core.addressDropNoItems);
+      return;
+    }
+    void handleNavigate(plan.destinationPath, pane);
+    if (plan.selectionPaths.length === 0) return;
+    /* The listing is what creates the ids, so the selection is recorded here
+       and consumed by the listing stage in `handleNavigate`. A folder that was
+       already cached skips that stage, so its children are selected now. */
+    selectPathsAfterLoad.current.set(`${pane}:${getPathKey(plan.destinationPath)}`, plan.selectionPaths);
+    const cachedChildren = childrenByParent.get(getPathKey(plan.destinationPath)) ?? [];
+    const cachedIds = cachedChildren
+      .filter(item => plan.selectionPaths.some(path => getPathKey(path) === getPathKey(item.path)))
+      .map(item => item.id);
+    if (cachedIds.length > 0) {
+      selectPathsAfterLoad.current.delete(`${pane}:${getPathKey(plan.destinationPath)}`);
+      updatePaneTab(pane, tab => (
+        getPathKey(tab.currentPath) === getPathKey(plan.destinationPath)
+          ? { ...tab, selectedIds: cachedIds, focusedId: cachedIds[0] ?? null }
+          : tab
+      ));
+    }
+  }, [activePane, childrenByParent, filesById, handleNavigate, showToast, t.core.addressDropMixedFolders, t.core.addressDropNoItems, updatePaneTab]);
+
   const handleInvalidExternalDrop = useCallback((reason: ExternalInvalidDropReason, operation: FileDropOperation) => {
     if (reason === 'portable-root') {
       showToast(t.pane.portableChooseStorageFirst);
@@ -6306,8 +6383,12 @@ export default function App() {
     }
     if (reason === 'invalid-pane') {
       showToast(t.pane.chooseRealDestinationFolder);
+      return;
     }
-  }, [showToast, t.core.cannotCopyIntoSelf, t.core.cannotMoveIntoSelf, t.pane.chooseRealDestinationFolder, t.pane.portableChooseStorageFirst]);
+    if (reason === 'mixed-folders') {
+      showToast(t.core.addressDropMixedFolders);
+    }
+  }, [showToast, t.core.addressDropMixedFolders, t.core.cannotCopyIntoSelf, t.core.cannotMoveIntoSelf, t.pane.chooseRealDestinationFolder, t.pane.portableChooseStorageFirst]);
 
   const outboundDragActiveRef = useRef(false);
 
@@ -6348,9 +6429,11 @@ export default function App() {
       dragMoveTo: t.pane.dragMoveTo,
       dragSendToRecycleBin: t.pane.dragSendToRecycleBin,
       dragNotAllowed: t.pane.dragNotAllowed,
+      dragGoToFolder: t.pane.dragGoToFolder,
       dragModifierHint: t.pane.dragModifierHint,
     },
     onDropExternalFiles: handleExternalFileDrop,
+    onDropOnAddressBar: handleDropOnAddressBar,
     onInvalidDrop: handleInvalidExternalDrop,
   });
 
@@ -8702,6 +8785,7 @@ export default function App() {
                   onBackgroundClick={(_event, pane) => handleSelectItems(pane, [])}
                   onBackgroundDoubleClick={handleBackgroundDoubleClick}
                   onDropFiles={handleDropFiles}
+                  onDropOnAddressBar={handleDropOnAddressBar}
                   onStartOutboundDrag={handleStartOutboundDrag}
                   onInlineRename={handleInlineRename}
                   renameRequest={renameRequest}
@@ -8799,6 +8883,7 @@ export default function App() {
                   onBackgroundClick={(_event, pane) => handleSelectItems(pane, [])}
                   onBackgroundDoubleClick={handleBackgroundDoubleClick}
                   onDropFiles={handleDropFiles}
+                  onDropOnAddressBar={handleDropOnAddressBar}
                   onStartOutboundDrag={handleStartOutboundDrag}
                   onInlineRename={handleInlineRename}
                   renameRequest={renameRequest}
@@ -8897,6 +8982,7 @@ export default function App() {
                   onBackgroundClick={(_event, pane) => handleSelectItems(pane, [])}
                   onBackgroundDoubleClick={handleBackgroundDoubleClick}
                   onDropFiles={handleDropFiles}
+                  onDropOnAddressBar={handleDropOnAddressBar}
                   onStartOutboundDrag={handleStartOutboundDrag}
                   onInlineRename={handleInlineRename}
                   renameRequest={renameRequest}
@@ -8990,6 +9076,7 @@ export default function App() {
                   onBackgroundClick={(_event, pane) => handleSelectItems(pane, [])}
                   onBackgroundDoubleClick={handleBackgroundDoubleClick}
                   onDropFiles={handleDropFiles}
+                  onDropOnAddressBar={handleDropOnAddressBar}
                   onStartOutboundDrag={handleStartOutboundDrag}
                   onInlineRename={handleInlineRename}
                   renameRequest={renameRequest}
@@ -9088,6 +9175,7 @@ export default function App() {
                 onBackgroundClick={(_event, pane) => handleSelectItems(pane, [])}
                 onBackgroundDoubleClick={handleBackgroundDoubleClick}
                 onDropFiles={handleDropFiles}
+                onDropOnAddressBar={handleDropOnAddressBar}
                 onStartOutboundDrag={handleStartOutboundDrag}
                 onInlineRename={handleInlineRename}
                 renameRequest={renameRequest}

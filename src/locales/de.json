@@ -317,7 +317,9 @@
     "viewing": "Anzeigen von „{name}“",
     "browserPreviewNotice": "Windows-Desktop-App. Dieses Browserfenster dient nur zur Prüfung der Oberfläche: Dateioperationen, Taskleiste und Updater brauchen die Desktop-Version.",
     "addressNotFolderOrFile": "Die Adresse ist weder Ordner noch Datei.",
-    "addressNotFound": "Diese Adresse existiert nicht."
+    "addressNotFound": "Diese Adresse existiert nicht.",
+    "addressDropMixedFolders": "Diese Elemente liegen in verschiedenen Ordnern. Ziehen Sie einen einzelnen Ordner oder Elemente aus einem Ordner hierher.",
+    "addressDropNoItems": "Hier ist nichts, das in einem Bereich angezeigt werden kann."
   },
   "batchRename": {
     "title": "Studio für Stapelumbenennung",
@@ -1029,6 +1031,7 @@
     "dragMoveTo": "Nach {target} verschieben",
     "dragSendToRecycleBin": "In den Papierkorb verschieben",
     "dragNotAllowed": "Ablegen nicht erlaubt",
+    "dragGoToFolder": "Zu {target} wechseln",
     "dragModifierHint": "Strg: kopieren · Umschalt: verschieben",
     "itemTooltipModifiedDate": "Geändert: {date}",
     "itemTooltipRecentActivity": "In den letzten 24 Stunden erstellt oder geändert",

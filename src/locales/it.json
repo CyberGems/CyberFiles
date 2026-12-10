@@ -317,7 +317,9 @@
     "viewing": "Visualizzazione di «{name}»",
     "browserPreviewNotice": "App desktop per Windows. Questa finestra del browser serve solo a ispezionare l'interfaccia: le operazioni sui file, la tray e l'aggiornamento richiedono la build desktop.",
     "addressNotFolderOrFile": "L'indirizzo non è né una cartella né un file.",
-    "addressNotFound": "Questo indirizzo non esiste."
+    "addressNotFound": "Questo indirizzo non esiste.",
+    "addressDropMixedFolders": "Questi elementi si trovano in cartelle diverse. Rilascia una singola cartella o elementi di una stessa cartella.",
+    "addressDropNoItems": "Qui non c'è nulla che possa essere mostrato in un pannello."
   },
   "batchRename": {
     "title": "Studio Rinomina Lotto",
@@ -1029,6 +1031,7 @@
     "dragMoveTo": "Sposta in {target}",
     "dragSendToRecycleBin": "Invia al Cestino",
     "dragNotAllowed": "Non è consentito rilasciare",
+    "dragGoToFolder": "Vai a {target}",
     "dragModifierHint": "Ctrl: copia · Maiusc: sposta",
     "itemTooltipModifiedDate": "Modificato: {date}",
     "itemTooltipRecentActivity": "Creato o modificato nelle ultime 24 ore",
