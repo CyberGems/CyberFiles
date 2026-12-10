@@ -282,3 +282,64 @@ if (dropResolutionSmoke.length) {
   process.exit(1);
 }
 console.log('SMOKE PASS breadcrumb segments keep copy and move while the empty bar navigates');
+
+// The window state is written by Rust and read by a Node script. Nothing tied
+// the two together: renaming the file or a field in `StoredWindowState` would
+// leave `npm run window:state` reporting a file that no longer exists, or
+// silently printing undefined for a field that moved. The keys are read from
+// the Rust struct and compared with the ones the reader expects.
+const windowStateSource = fs.readFileSync('scripts/windowState.mjs', 'utf8');
+const mainRustSource = fs.readFileSync('src-tauri/src/main.rs', 'utf8');
+const windowStateSmoke = [];
+
+// Scope the search to `window_state_path`, or the first `.json` join in the
+// file wins (the global shortcut config comes earlier).
+const windowStatePathFn = mainRustSource.match(
+  /fn window_state_path[\s\S]*?\n\}/,
+)?.[0] ?? '';
+const fileNameInRust = windowStatePathFn.match(/\.join\("([\w.-]+\.json)"\)/)?.[1];
+const fileNameInReader = windowStateSource.match(/export const STATE_FILE = '([^']+)'/)?.[1];
+if (!fileNameInRust) {
+  windowStateSmoke.push('src-tauri/src/main.rs window_state_path no longer declares a .json file name');
+} else if (fileNameInRust !== fileNameInReader) {
+  windowStateSmoke.push(
+    `the app writes ${fileNameInRust} but scripts/windowState.mjs reads ${fileNameInReader}`,
+  );
+}
+
+// Every camelCase field the reader prints must exist in the Rust struct, and
+// vice versa. Serde renames fields to camelCase, so the comparison is exact.
+const structBlock = mainRustSource.match(/struct StoredWindowState \{([\s\S]*?)\n\}/)?.[1];
+if (!structBlock) {
+  windowStateSmoke.push('src-tauri/src/main.rs no longer has a StoredWindowState struct');
+} else {
+  const rustFields = new Set(
+    [...structBlock.matchAll(/^\s{4}([a-z_]+):/gm)].map(match => match[1]),
+  );
+  const expected = ['monitor_name', 'monitor_x', 'monitor_y', 'monitor_width', 'monitor_height', 'width', 'height', 'maximized', 'scale_factor'];
+  for (const field of expected) {
+    if (!rustFields.has(field)) {
+      windowStateSmoke.push(`StoredWindowState lost the ${field} field, which the reader depends on`);
+    }
+  }
+  for (const field of rustFields) {
+    if (!expected.includes(field)) {
+      windowStateSmoke.push(
+        `StoredWindowState gained ${field}; add it to the reader and to this guard`,
+      );
+    }
+  }
+  // The reader builds the camelCase name from the Rust snake_case one.
+  for (const field of ['monitorName', 'scaleFactor']) {
+    if (!windowStateSource.includes(field)) {
+      windowStateSmoke.push(`scripts/windowState.mjs no longer reads ${field}`);
+    }
+  }
+}
+
+if (windowStateSmoke.length) {
+  console.error('SMOKE FAIL window state contract:');
+  for (const problem of windowStateSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS the app and the state reader agree on the file name and fields');
