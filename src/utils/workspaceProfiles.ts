@@ -112,13 +112,34 @@ function clampNumber(value: unknown, fallback: number, min: number, max: number)
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 }
 
-function normalizeColumnLayout(value: unknown): FileColumnLayoutSnapshot {
+/**
+ * Repairs a saved column layout: keeps the order the user dragged, drops
+ * column names the app no longer knows, appends the ones the saved array
+ * omitted, and floors an empty visible list at `name`.
+ *
+ * Both the per-pane preferences and the saved profile snapshots go through
+ * this, so the two copies cannot drift.
+ */
+export function normalizeColumnLayout(value: unknown): FileColumnLayoutSnapshot {
   const raw = value && typeof value === 'object' ? value as Partial<FileColumnLayoutSnapshot> : {};
-  const order = Array.isArray(raw.order) ? VALID_COLUMNS.filter(column => raw.order!.includes(column)) : [...VALID_COLUMNS];
+  // Keep the order the user dragged: the saved array is authoritative for the
+  // columns it names, and only the ones it omits are appended. Filtering a
+  // canonical list by membership would silently restore the default order.
+  const order: FileColumnId[] = Array.isArray(raw.order)
+    ? ([] as FileColumnId[]).concat(
+        raw.order.filter((column, index): column is FileColumnId =>
+          VALID_COLUMNS.includes(column as FileColumnId) && raw.order!.indexOf(column) === index,
+        ),
+      )
+    : [...VALID_COLUMNS];
   VALID_COLUMNS.forEach(column => { if (!order.includes(column)) order.push(column); });
   const savedHadTypeColumn = Array.isArray(raw.order) && raw.order.includes('type');
+  // Files written before the type column existed must still show it. The
+  // signal is a saved `visible` list with entries but no `type`; an empty list
+  // is a deliberate "show nothing", which falls through to `name` below.
+  const backfillType = !savedHadTypeColumn && Array.isArray(raw.visible) && raw.visible.length > 0;
   const visible: FileColumnId[] = Array.isArray(raw.visible)
-    ? order.filter(column => raw.visible!.includes(column) || (column === 'type' && !savedHadTypeColumn))
+    ? order.filter(column => raw.visible!.includes(column) || (column === 'type' && backfillType))
     : ['name', 'type', 'size', 'created', 'modified'];
   return { order, visible: visible.length > 0 ? visible : ['name'] };
 }
