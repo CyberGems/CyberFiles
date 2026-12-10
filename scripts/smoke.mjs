@@ -228,3 +228,26 @@ if (!fs.existsSync(path.join('src-tauri', '.gitignore'))) {
   process.exit(1);
 }
 console.log('SMOKE PASS no ignored file is tracked, and gen/schemas is ignored');
+
+// The renderer must keep mounting outside the Tauri shell so an agent without a
+// native window can inspect the interface, and the desktop build must never show
+// the browser band. Both halves are one-line regressions that no other check
+// would catch, so they are asserted here.
+const mainSource = fs.readFileSync('src/main.tsx', 'utf8');
+const appSource = fs.readFileSync('src/App.tsx', 'utf8');
+const browserSmoke = [];
+if (/isTauriDesktop\s*\?\s*<App\s*\/>\s*:\s*<DesktopOnlyNotice/.test(mainSource)) {
+  browserSmoke.push('src/main.tsx gates App behind isTauriDesktop, so the browser check cannot render it');
+}
+if (!/<App\s*\/>/.test(mainSource)) {
+  browserSmoke.push('src/main.tsx no longer mounts <App />');
+}
+if (!/!isTauriDesktop\(\)\s*&&\s*<BrowserPreviewBanner/.test(appSource)) {
+  browserSmoke.push('src/App.tsx does not render BrowserPreviewBanner only outside the desktop shell');
+}
+if (browserSmoke.length) {
+  console.error('SMOKE FAIL browser inspection contract:');
+  for (const problem of browserSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS the interface renders in a browser and the desktop build never shows the preview band');
