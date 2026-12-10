@@ -5,8 +5,12 @@ import test from 'node:test';
 import {
   COLUMN_NORMALIZER_OWNER,
   COLUMN_NORMALIZER_READERS,
+  DATE_PADDING_READERS,
+  PADDING_NOT_A_DATE,
+  checkDatePaddingIsShared,
   checkNormalizersAreShared,
   findDuplicatedNormalizer,
+  findDuplicatedPadding,
 } from './checkSharedNormalizers.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -93,4 +97,44 @@ test('a missing reader is reported instead of crashing the run', () => {
 test('the owner is not its own reader', () => {
   // If the owner were also checked, its definitions and limits would always fail.
   assert.equal(COLUMN_NORMALIZER_READERS.includes(COLUMN_NORMALIZER_OWNER), false);
+});
+
+test('a reader that pads dates itself is reported', () => {
+  const source = 'return String(value).padStart(2, \'0\');';
+  const problems = findDuplicatedPadding(source, 'reader.ts');
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /pads dates itself instead of importing `padTwo`/);
+});
+
+test('a reader that imports padTwo is clean', () => {
+  const source = "import { padTwo } from './dateTime';\nreturn `${padTwo(month)}`;";
+  assert.deepEqual(findDuplicatedPadding(source, 'reader.ts'), []);
+});
+
+test('a two-digit pad that is not a date is excluded by name', () => {
+  // A hex channel and a media timer are not date formatting, so the check must
+  // not claim they should use the date helper.
+  assert.equal(PADDING_NOT_A_DATE.includes('src/components/ColorValueEditor.tsx'), true);
+  assert.equal(PADDING_NOT_A_DATE.includes('src/components/FileOperationModal.tsx'), true);
+  // And none of them may also be listed as a date reader.
+  for (const file of PADDING_NOT_A_DATE) {
+    assert.equal(DATE_PADDING_READERS.includes(file), false, `${file} must not be a date reader`);
+  }
+});
+
+test('the real date readers import the padding', () => {
+  const problems = checkDatePaddingIsShared(file => readFileSync(path.join(root, file), 'utf8'));
+  assert.deepEqual(problems, []);
+});
+
+test('a date reader that writes the padding inline is caught', () => {
+  const files = new Map(
+    DATE_PADDING_READERS.map(file => [
+      file,
+      "function padTwo(value) { return String(value).padStart(2, '0'); }",
+    ]),
+  );
+  const problems = checkDatePaddingIsShared(file => files.get(file) ?? '');
+  assert.equal(problems.length, DATE_PADDING_READERS.length);
+  assert.match(problems[0], /pads dates itself/);
 });
