@@ -6014,8 +6014,6 @@ struct StoredWindowState {
     monitor_y: i32,
     monitor_width: u32,
     monitor_height: u32,
-    x: i32,
-    y: i32,
     width: u32,
     height: u32,
     #[serde(default)]
@@ -6120,10 +6118,10 @@ fn default_window_state(
     let monitor_position = monitor.position();
     let monitor_size = monitor.size();
     let work_area = monitor.work_area();
-    let (work_position, work_size) = if work_area.size.width > 0 && work_area.size.height > 0 {
-        (work_area.position, work_area.size)
+    let work_size = if work_area.size.width > 0 && work_area.size.height > 0 {
+        work_area.size
     } else {
-        (*monitor_position, *monitor_size)
+        *monitor_size
     };
     let scale = monitor.scale_factor();
     let max_default_width = ((work_size.width as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO)
@@ -6147,12 +6145,6 @@ fn default_window_state(
         monitor_y: monitor_position.y,
         monitor_width: monitor_size.width,
         monitor_height: monitor_size.height,
-        x: work_position
-            .x
-            .saturating_add(work_size.width.saturating_sub(width) as i32 / 2),
-        y: work_position
-            .y
-            .saturating_add(work_size.height.saturating_sub(height) as i32 / 2),
         width,
         height,
         maximized: false,
@@ -6166,7 +6158,6 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
         .or(window
             .primary_monitor()
             .map_err(|error| error.to_string())?);
-    let position = window.outer_position().map_err(|error| error.to_string())?;
     let size = window.outer_size().map_err(|error| error.to_string())?;
     let monitor = monitor.ok_or("No monitor is available to save window state")?;
     let monitor_position = monitor.position();
@@ -6180,17 +6171,13 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
     // A maximized window reports the full monitor rectangle as its outer size.
     // Keep its last normal bounds so unmaximizing after relaunch does not restore
     // that oversized rectangle. A minimized window likewise keeps its prior state.
-    if let Some(mut state) = previous_state.clone().filter(|_| maximized || minimized) {
+    if let Some(mut state) = previous_state.filter(|_| maximized || minimized) {
         if maximized {
-            let offset_x = state.x.saturating_sub(state.monitor_x);
-            let offset_y = state.y.saturating_sub(state.monitor_y);
             state.monitor_name = monitor.name().cloned();
             state.monitor_x = monitor_position.x;
             state.monitor_y = monitor_position.y;
             state.monitor_width = monitor_size.width;
             state.monitor_height = monitor_size.height;
-            state.x = monitor_position.x.saturating_add(offset_x);
-            state.y = monitor_position.y.saturating_add(offset_y);
             state.maximized = true;
         }
         return write_window_state(path, &state);
@@ -6198,7 +6185,6 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
 
     let state = if maximized {
         let work_area = monitor.work_area();
-        let work_position = work_area.position;
         let work_size = work_area.size;
         let width = 1440.min(work_size.width);
         let height = 900.min(work_size.height);
@@ -6208,12 +6194,6 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
             monitor_y: monitor_position.y,
             monitor_width: monitor_size.width,
             monitor_height: monitor_size.height,
-            x: work_position
-                .x
-                .saturating_add(work_size.width.saturating_sub(width) as i32 / 2),
-            y: work_position
-                .y
-                .saturating_add(work_size.height.saturating_sub(height) as i32 / 2),
             width,
             height,
             maximized: true,
@@ -6225,8 +6205,6 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
             monitor_y: monitor_position.y,
             monitor_width: monitor_size.width,
             monitor_height: monitor_size.height,
-            x: position.x,
-            y: position.y,
             width: size.width,
             height: size.height,
             maximized: false,
@@ -6335,8 +6313,6 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
     state.monitor_y = monitor_position.y;
     state.monitor_width = monitor_size.width;
     state.monitor_height = monitor_size.height;
-    state.x = x;
-    state.y = y;
     state.width = width;
     state.height = height;
     state.maximized |= oversized_for_monitor;
@@ -11667,6 +11643,20 @@ mod tests {
         // work area. Placement must report that instead of dividing by it.
         let placement = plan_window_placement(1200, 760, 0, 0, 0, 0, 1920, 1080, 1.0, 16, 40);
         assert_eq!((placement.width, placement.height), (0, 0));
+    }
+
+    #[test]
+    fn a_state_file_with_saved_coordinates_still_loads() {
+        // Files written before the coordinates were dropped still carry them.
+        // Serde must ignore the extra keys instead of failing to parse, or an
+        // upgrading user would lose their size and maximized flag.
+        let legacy = br#"{"monitorName":"\\\\.\\DISPLAY2","monitorX":0,"monitorY":0,"monitorWidth":1536,"monitorHeight":864,"x":175,"y":113,"width":1303,"height":771,"maximized":true}"#;
+        let state: super::StoredWindowState =
+            serde_json::from_slice(legacy).expect("a legacy state file must parse");
+        assert_eq!(state.width, 1303);
+        assert_eq!(state.height, 771);
+        assert!(state.maximized);
+        assert_eq!(state.monitor_name.as_deref(), Some("\\\\.\\DISPLAY2"));
     }
 
     #[test]
