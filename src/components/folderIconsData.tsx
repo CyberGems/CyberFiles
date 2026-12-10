@@ -53,12 +53,18 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { CustomFolderIconConfig, FolderBadgeConfig, FolderBadgeType } from '../utils/folderIconPreferences';
+import { useLanguage } from '../locales/LanguageContext';
+
+/* The visible name of every icon and colour preset lives in the shipped
+   catalogs under `folderIconModal.icons` and `folderIconModal.presets`. The
+   catalog used to carry `nameEn` / `nameEs` pairs here and read them with
+   `({ es, en })[language]`, so German, French, Italian and Portuguese always
+   showed English. The id is the key; the text is never duplicated in this file. */
+export type FolderIconLabels = Record<string, string>;
 
 export interface FolderIconDefinition {
   id: string;
   icon: LucideIcon;
-  nameEn: string;
-  nameEs: string;
   tags: string[];
   defaultColor: string; // Tailwind text color class
   hexColor: string; // Direct RGB hex to remain vibrant across all themes including gray
@@ -66,8 +72,6 @@ export interface FolderIconDefinition {
 
 export interface FolderColorPreset {
   id: string;
-  nameEn: string;
-  nameEs: string;
   text: string;
   fill: string;
   bg: string;
@@ -76,75 +80,75 @@ export interface FolderColorPreset {
 }
 
 export const FOLDER_COLOR_PRESETS: FolderColorPreset[] = [
-  { id: 'amber', nameEn: 'Classic Amber', nameEs: 'Ámbar Clásico', text: 'text-amber-400', fill: 'fill-amber-400/20', bg: 'bg-amber-400', border: 'border-amber-400', hex: '#f59e0b' },
-  { id: 'cyan', nameEn: 'Cyber Cyan', nameEs: 'Cian Cibernético', text: 'text-cyan-400', fill: 'fill-cyan-400/20', bg: 'bg-cyan-400', border: 'border-cyan-400', hex: '#06b6d4' },
-  { id: 'emerald', nameEn: 'Neon Emerald', nameEs: 'Esmeralda Neón', text: 'text-emerald-400', fill: 'fill-emerald-400/20', bg: 'bg-emerald-400', border: 'border-emerald-400', hex: '#10b981' },
-  { id: 'purple', nameEn: 'Neon Violet', nameEs: 'Violeta Neón', text: 'text-purple-400', fill: 'fill-purple-400/20', bg: 'bg-purple-400', border: 'border-purple-400', hex: '#a855f7' },
-  { id: 'rose', nameEn: 'Neon Rose', nameEs: 'Rosa Neón', text: 'text-rose-400', fill: 'fill-rose-400/20', bg: 'bg-rose-400', border: 'border-rose-400', hex: '#f43f5e' },
-  { id: 'blue', nameEn: 'Electric Blue', nameEs: 'Azul Eléctrico', text: 'text-blue-400', fill: 'fill-blue-400/20', bg: 'bg-blue-400', border: 'border-blue-400', hex: '#3b82f6' },
-  { id: 'orange', nameEn: 'Vibrant Orange', nameEs: 'Naranja Intenso', text: 'text-orange-400', fill: 'fill-orange-400/20', bg: 'bg-orange-400', border: 'border-orange-400', hex: '#f97316' },
-  { id: 'red', nameEn: 'Ruby Red', nameEs: 'Rojo Rubí', text: 'text-red-400', fill: 'fill-red-400/20', bg: 'bg-red-400', border: 'border-red-400', hex: '#ef4444' },
-  { id: 'neutral', nameEn: 'Titanium Grey', nameEs: 'Gris Titanio', text: 'text-neutral-300', fill: 'fill-neutral-400/20', bg: 'bg-neutral-400', border: 'border-neutral-400', hex: '#9ca3af' },
+  { id: 'amber', text: 'text-amber-400', fill: 'fill-amber-400/20', bg: 'bg-amber-400', border: 'border-amber-400', hex: '#f59e0b' },
+  { id: 'cyan', text: 'text-cyan-400', fill: 'fill-cyan-400/20', bg: 'bg-cyan-400', border: 'border-cyan-400', hex: '#06b6d4' },
+  { id: 'emerald', text: 'text-emerald-400', fill: 'fill-emerald-400/20', bg: 'bg-emerald-400', border: 'border-emerald-400', hex: '#10b981' },
+  { id: 'purple', text: 'text-purple-400', fill: 'fill-purple-400/20', bg: 'bg-purple-400', border: 'border-purple-400', hex: '#a855f7' },
+  { id: 'rose', text: 'text-rose-400', fill: 'fill-rose-400/20', bg: 'bg-rose-400', border: 'border-rose-400', hex: '#f43f5e' },
+  { id: 'blue', text: 'text-blue-400', fill: 'fill-blue-400/20', bg: 'bg-blue-400', border: 'border-blue-400', hex: '#3b82f6' },
+  { id: 'orange', text: 'text-orange-400', fill: 'fill-orange-400/20', bg: 'bg-orange-400', border: 'border-orange-400', hex: '#f97316' },
+  { id: 'red', text: 'text-red-400', fill: 'fill-red-400/20', bg: 'bg-red-400', border: 'border-red-400', hex: '#ef4444' },
+  { id: 'neutral', text: 'text-neutral-300', fill: 'fill-neutral-400/20', bg: 'bg-neutral-400', border: 'border-neutral-400', hex: '#9ca3af' },
 ];
 
 export const FOLDER_ICONS_CATALOG: FolderIconDefinition[] = [
   // Development / Code
-  { id: 'code', icon: Code2, nameEn: 'Code & Dev', nameEs: 'Código y Programación', tags: ['code', 'dev', 'developer', 'source', 'código', 'desarrollo', 'git'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
-  { id: 'terminal', icon: Terminal, nameEn: 'Terminal / CLI', nameEs: 'Terminal y Comandos', tags: ['terminal', 'console', 'cli', 'bash', 'shell', 'consola', 'comandos'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
-  { id: 'file-code', icon: FileCode, nameEn: 'Source Files', nameEs: 'Archivos Fuente', tags: ['script', 'source', 'program', 'script', 'programa'], defaultColor: 'text-sky-400', hexColor: '#38bdf8' },
-  { id: 'git', icon: GitBranch, nameEn: 'Git & Branches', nameEs: 'Git y Ramas', tags: ['git', 'version', 'branch', 'vcs', 'repositorio'], defaultColor: 'text-orange-400', hexColor: '#f97316' },
-  { id: 'cpu', icon: Cpu, nameEn: 'Hardware / CPU', nameEs: 'Hardware y Chip', tags: ['cpu', 'processor', 'hardware', 'chip', 'procesador'], defaultColor: 'text-indigo-400', hexColor: '#818cf8' },
-  { id: 'database', icon: Database, nameEn: 'Database / SQL', nameEs: 'Base de Datos', tags: ['database', 'sql', 'data', 'db', 'datos'], defaultColor: 'text-amber-400', hexColor: '#f59e0b' },
-  { id: 'server', icon: Server, nameEn: 'Server & Backend', nameEs: 'Servidor y Red', tags: ['server', 'backend', 'host', 'network', 'servidor', 'red'], defaultColor: 'text-purple-400', hexColor: '#a855f7' },
-  { id: 'boxes', icon: Boxes, nameEn: 'Packages & Modules', nameEs: 'Paquetes y Módulos', tags: ['package', 'npm', 'cargo', 'modules', 'paquetes'], defaultColor: 'text-teal-400', hexColor: '#14b8a6' },
+  { id: 'code', icon: Code2, tags: ['code', 'dev', 'developer', 'source', 'código', 'desarrollo', 'git'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
+  { id: 'terminal', icon: Terminal, tags: ['terminal', 'console', 'cli', 'bash', 'shell', 'consola', 'comandos'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
+  { id: 'file-code', icon: FileCode, tags: ['script', 'source', 'program', 'script', 'programa'], defaultColor: 'text-sky-400', hexColor: '#38bdf8' },
+  { id: 'git', icon: GitBranch, tags: ['git', 'version', 'branch', 'vcs', 'repositorio'], defaultColor: 'text-orange-400', hexColor: '#f97316' },
+  { id: 'cpu', icon: Cpu, tags: ['cpu', 'processor', 'hardware', 'chip', 'procesador'], defaultColor: 'text-indigo-400', hexColor: '#818cf8' },
+  { id: 'database', icon: Database, tags: ['database', 'sql', 'data', 'db', 'datos'], defaultColor: 'text-amber-400', hexColor: '#f59e0b' },
+  { id: 'server', icon: Server, tags: ['server', 'backend', 'host', 'network', 'servidor', 'red'], defaultColor: 'text-purple-400', hexColor: '#a855f7' },
+  { id: 'boxes', icon: Boxes, tags: ['package', 'npm', 'cargo', 'modules', 'paquetes'], defaultColor: 'text-teal-400', hexColor: '#14b8a6' },
 
   // Media / Arts
-  { id: 'image', icon: Image, nameEn: 'Images & Photos', nameEs: 'Imágenes y Fotos', tags: ['image', 'photo', 'picture', 'art', 'imagen', 'fotos'], defaultColor: 'text-rose-400', hexColor: '#fb7185' },
-  { id: 'camera', icon: Camera, nameEn: 'Photography', nameEs: 'Fotografía', tags: ['camera', 'photo', 'shot', 'cámara', 'capturas'], defaultColor: 'text-pink-400', hexColor: '#f472b6' },
-  { id: 'palette', icon: Palette, nameEn: 'Design & Graphics', nameEs: 'Diseño y Gráficos', tags: ['design', 'art', 'ui', 'draw', 'diseño', 'arte', 'paleta'], defaultColor: 'text-violet-400', hexColor: '#8b5cf6' },
-  { id: 'music', icon: Music, nameEn: 'Music & Audio', nameEs: 'Música y Sonido', tags: ['music', 'audio', 'song', 'sound', 'música', 'canción', 'sonido'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
-  { id: 'headphones', icon: Headphones, nameEn: 'Headphones / Podcasts', nameEs: 'Auriculares y Podcasts', tags: ['headphones', 'podcast', 'listen', 'auriculares'], defaultColor: 'text-amber-300', hexColor: '#fcd34d' },
-  { id: 'film', icon: Film, nameEn: 'Cinema & Movies', nameEs: 'Películas y Cine', tags: ['film', 'movie', 'cinema', 'video', 'película', 'cine'], defaultColor: 'text-rose-400', hexColor: '#f43f5e' },
-  { id: 'video', icon: Video, nameEn: 'Video Production', nameEs: 'Vídeo y Grabación', tags: ['video', 'record', 'clip', 'stream', 'grabación'], defaultColor: 'text-red-400', hexColor: '#ef4444' },
-  { id: 'mic', icon: Mic, nameEn: 'Recordings / Audio', nameEs: 'Grabaciones de Voz', tags: ['mic', 'microphone', 'voice', 'audio', 'micrófono', 'voz'], defaultColor: 'text-blue-400', hexColor: '#3b82f6' },
+  { id: 'image', icon: Image, tags: ['image', 'photo', 'picture', 'art', 'imagen', 'fotos'], defaultColor: 'text-rose-400', hexColor: '#fb7185' },
+  { id: 'camera', icon: Camera, tags: ['camera', 'photo', 'shot', 'cámara', 'capturas'], defaultColor: 'text-pink-400', hexColor: '#f472b6' },
+  { id: 'palette', icon: Palette, tags: ['design', 'art', 'ui', 'draw', 'diseño', 'arte', 'paleta'], defaultColor: 'text-violet-400', hexColor: '#8b5cf6' },
+  { id: 'music', icon: Music, tags: ['music', 'audio', 'song', 'sound', 'música', 'canción', 'sonido'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
+  { id: 'headphones', icon: Headphones, tags: ['headphones', 'podcast', 'listen', 'auriculares'], defaultColor: 'text-amber-300', hexColor: '#fcd34d' },
+  { id: 'film', icon: Film, tags: ['film', 'movie', 'cinema', 'video', 'película', 'cine'], defaultColor: 'text-rose-400', hexColor: '#f43f5e' },
+  { id: 'video', icon: Video, tags: ['video', 'record', 'clip', 'stream', 'grabación'], defaultColor: 'text-red-400', hexColor: '#ef4444' },
+  { id: 'mic', icon: Mic, tags: ['mic', 'microphone', 'voice', 'audio', 'micrófono', 'voz'], defaultColor: 'text-blue-400', hexColor: '#3b82f6' },
 
   // Office / Documents
-  { id: 'file-text', icon: FileText, nameEn: 'Documents & Notes', nameEs: 'Documentos y Notas', tags: ['document', 'text', 'doc', 'pdf', 'documento', 'texto', 'apuntes'], defaultColor: 'text-blue-400', hexColor: '#3b82f6' },
-  { id: 'book-open', icon: BookOpen, nameEn: 'Books & Manuals', nameEs: 'Libros y Manuales', tags: ['book', 'read', 'guide', 'manual', 'libro', 'lectura', 'guía'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
-  { id: 'briefcase', icon: Briefcase, nameEn: 'Work & Projects', nameEs: 'Trabajo y Negocios', tags: ['work', 'job', 'business', 'project', 'trabajo', 'negocios', 'proyectos'], defaultColor: 'text-amber-500', hexColor: '#d97706' },
-  { id: 'archive', icon: Archive, nameEn: 'Archives & Backups', nameEs: 'Archivos y Respaldos', tags: ['archive', 'zip', 'rar', 'backup', 'comprimido', 'respaldo'], defaultColor: 'text-purple-400', hexColor: '#a855f7' },
-  { id: 'notebook', icon: Notebook, nameEn: 'Notebook & Journal', nameEs: 'Cuaderno y Diario', tags: ['notebook', 'journal', 'notes', 'cuaderno', 'diario'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
-  { id: 'layers', icon: Layers, nameEn: 'Layers & Resources', nameEs: 'Capas y Recursos', tags: ['layers', 'stack', 'assets', 'resources', 'capas', 'recursos'], defaultColor: 'text-emerald-300', hexColor: '#6ee7b7' },
-  { id: 'bookmark', icon: Bookmark, nameEn: 'Bookmarks', nameEs: 'Marcadores', tags: ['bookmark', 'saved', 'favorito', 'marcador'], defaultColor: 'text-amber-400', hexColor: '#f59e0b' },
+  { id: 'file-text', icon: FileText, tags: ['document', 'text', 'doc', 'pdf', 'documento', 'texto', 'apuntes'], defaultColor: 'text-blue-400', hexColor: '#3b82f6' },
+  { id: 'book-open', icon: BookOpen, tags: ['book', 'read', 'guide', 'manual', 'libro', 'lectura', 'guía'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
+  { id: 'briefcase', icon: Briefcase, tags: ['work', 'job', 'business', 'project', 'trabajo', 'negocios', 'proyectos'], defaultColor: 'text-amber-500', hexColor: '#d97706' },
+  { id: 'archive', icon: Archive, tags: ['archive', 'zip', 'rar', 'backup', 'comprimido', 'respaldo'], defaultColor: 'text-purple-400', hexColor: '#a855f7' },
+  { id: 'notebook', icon: Notebook, tags: ['notebook', 'journal', 'notes', 'cuaderno', 'diario'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
+  { id: 'layers', icon: Layers, tags: ['layers', 'stack', 'assets', 'resources', 'capas', 'recursos'], defaultColor: 'text-emerald-300', hexColor: '#6ee7b7' },
+  { id: 'bookmark', icon: Bookmark, tags: ['bookmark', 'saved', 'favorito', 'marcador'], defaultColor: 'text-amber-400', hexColor: '#f59e0b' },
 
   // System / Security / Tools
-  { id: 'shield', icon: Shield, nameEn: 'Security & Antivirus', nameEs: 'Seguridad y Protección', tags: ['security', 'shield', 'protect', 'seguridad', 'protegido'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
-  { id: 'lock', icon: Lock, nameEn: 'Private & Locked', nameEs: 'Privado y Protegido', tags: ['lock', 'private', 'secure', 'password', 'candado', 'privado', 'clave'], defaultColor: 'text-red-400', hexColor: '#ef4444' },
-  { id: 'key', icon: Key, nameEn: 'Credentials & Keys', nameEs: 'Claves y Certificados', tags: ['key', 'auth', 'pass', 'llave', 'credenciales'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
-  { id: 'settings', icon: Settings, nameEn: 'Settings & Config', nameEs: 'Configuración y Ajustes', tags: ['settings', 'config', 'preferences', 'configuración', 'ajustes'], defaultColor: 'text-neutral-300', hexColor: '#9ca3af' },
-  { id: 'wrench', icon: Wrench, nameEn: 'Tools & Utilities', nameEs: 'Herramientas y Utilidades', tags: ['tools', 'wrench', 'fix', 'utilidades', 'herramientas'], defaultColor: 'text-orange-400', hexColor: '#f97316' },
-  { id: 'hard-drive', icon: HardDrive, nameEn: 'Disks & Storage', nameEs: 'Discos y Almacenamiento', tags: ['drive', 'disk', 'storage', 'disco', 'almacenamiento'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
-  { id: 'cloud', icon: Cloud, nameEn: 'Cloud & Sync', nameEs: 'Nube y Sincronización', tags: ['cloud', 'sync', 'drive', 'onedrive', 'nube'], defaultColor: 'text-sky-400', hexColor: '#38bdf8' },
-  { id: 'download', icon: Download, nameEn: 'Downloads', nameEs: 'Descargas', tags: ['download', 'descargas', 'bajar'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
-  { id: 'upload', icon: Upload, nameEn: 'Uploads', nameEs: 'Subidas y Envíos', tags: ['upload', 'subidas', 'enviar'], defaultColor: 'text-blue-400', hexColor: '#3b82f6' },
+  { id: 'shield', icon: Shield, tags: ['security', 'shield', 'protect', 'seguridad', 'protegido'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
+  { id: 'lock', icon: Lock, tags: ['lock', 'private', 'secure', 'password', 'candado', 'privado', 'clave'], defaultColor: 'text-red-400', hexColor: '#ef4444' },
+  { id: 'key', icon: Key, tags: ['key', 'auth', 'pass', 'llave', 'credenciales'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
+  { id: 'settings', icon: Settings, tags: ['settings', 'config', 'preferences', 'configuración', 'ajustes'], defaultColor: 'text-neutral-300', hexColor: '#9ca3af' },
+  { id: 'wrench', icon: Wrench, tags: ['tools', 'wrench', 'fix', 'utilidades', 'herramientas'], defaultColor: 'text-orange-400', hexColor: '#f97316' },
+  { id: 'hard-drive', icon: HardDrive, tags: ['drive', 'disk', 'storage', 'disco', 'almacenamiento'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
+  { id: 'cloud', icon: Cloud, tags: ['cloud', 'sync', 'drive', 'onedrive', 'nube'], defaultColor: 'text-sky-400', hexColor: '#38bdf8' },
+  { id: 'download', icon: Download, tags: ['download', 'descargas', 'bajar'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
+  { id: 'upload', icon: Upload, tags: ['upload', 'subidas', 'enviar'], defaultColor: 'text-blue-400', hexColor: '#3b82f6' },
 
   // Personal / Leisure / Favorites
-  { id: 'star', icon: Star, nameEn: 'Favorites & Stars', nameEs: 'Favoritos y Destacados', tags: ['star', 'fav', 'favorite', 'estrella', 'favorito', 'destacado'], defaultColor: 'text-amber-300', hexColor: '#fcd34d' },
-  { id: 'heart', icon: Heart, nameEn: 'Personal & Liked', nameEs: 'Personal y Preferido', tags: ['heart', 'love', 'like', 'personal', 'corazón'], defaultColor: 'text-rose-400', hexColor: '#f43f5e' },
-  { id: 'gamepad', icon: Gamepad2, nameEn: 'Games & Gaming', nameEs: 'Juegos y Emuladores', tags: ['game', 'gaming', 'play', 'juegos', 'videojuegos'], defaultColor: 'text-purple-400', hexColor: '#a855f7' },
-  { id: 'coffee', icon: Coffee, nameEn: 'Coffee & Leisure', nameEs: 'Café y Descanso', tags: ['coffee', 'break', 'cafe', 'ocio'], defaultColor: 'text-amber-600', hexColor: '#d97706' },
-  { id: 'shopping', icon: ShoppingBag, nameEn: 'Shopping & Finance', nameEs: 'Compras y Facturas', tags: ['shop', 'store', 'finance', 'compras', 'facturas'], defaultColor: 'text-teal-400', hexColor: '#14b8a6' },
-  { id: 'trophy', icon: Trophy, nameEn: 'Achievements & Best', nameEs: 'Logros y Premios', tags: ['trophy', 'win', 'premio', 'logros'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
-  { id: 'rocket', icon: Rocket, nameEn: 'Launches & Fast', nameEs: 'Lanzamientos y Proyectos', tags: ['rocket', 'launch', 'fast', 'cohete', 'lanzamiento'], defaultColor: 'text-rose-500', hexColor: '#f43f5e' },
-  { id: 'gift', icon: Gift, nameEn: 'Gifts & Goodies', nameEs: 'Regalos y Extras', tags: ['gift', 'present', 'regalo', 'obsequio'], defaultColor: 'text-pink-400', hexColor: '#f472b6' },
-  { id: 'zap', icon: Zap, nameEn: 'Flash & Fast Access', nameEs: 'Rápido y Eléctrico', tags: ['zap', 'bolt', 'fast', 'rayo', 'rápido'], defaultColor: 'text-amber-400', hexColor: '#f59e0b' },
-  { id: 'sparkles', icon: Sparkles, nameEn: 'Magic & Special', nameEs: 'Especial y Mágico', tags: ['sparkles', 'magic', 'special', 'brillo', 'especial'], defaultColor: 'text-cyan-300', hexColor: '#67e8f9' },
-  { id: 'flame', icon: Flame, nameEn: 'Hot & Priority', nameEs: 'Prioritario y Urgente', tags: ['fire', 'flame', 'hot', 'fuego', 'urgente'], defaultColor: 'text-orange-500', hexColor: '#f97316' },
-  { id: 'globe', icon: Globe, nameEn: 'Web & Internet', nameEs: 'Web e Internet', tags: ['web', 'internet', 'global', 'red', 'mundo'], defaultColor: 'text-sky-400', hexColor: '#38bdf8' },
-  { id: 'users', icon: Users, nameEn: 'Team & Shared', nameEs: 'Equipo y Compartido', tags: ['users', 'team', 'shared', 'equipo', 'compartido', 'personas'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
-  { id: 'tag', icon: Tag, nameEn: 'Tagged & Categorized', nameEs: 'Etiquetas y Marcas', tags: ['tag', 'label', 'etiqueta', 'categoría'], defaultColor: 'text-indigo-400', hexColor: '#818cf8' },
-  { id: 'bell', icon: Bell, nameEn: 'Notifications & Alerts', nameEs: 'Notificaciones y Avisos', tags: ['bell', 'alert', 'campana', 'avisos'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
-  { id: 'eye', icon: Eye, nameEn: 'Review & Inspect', nameEs: 'Revisión y Vista', tags: ['eye', 'view', 'inspect', 'ojo', 'revisar'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
+  { id: 'star', icon: Star, tags: ['star', 'fav', 'favorite', 'estrella', 'favorito', 'destacado'], defaultColor: 'text-amber-300', hexColor: '#fcd34d' },
+  { id: 'heart', icon: Heart, tags: ['heart', 'love', 'like', 'personal', 'corazón'], defaultColor: 'text-rose-400', hexColor: '#f43f5e' },
+  { id: 'gamepad', icon: Gamepad2, tags: ['game', 'gaming', 'play', 'juegos', 'videojuegos'], defaultColor: 'text-purple-400', hexColor: '#a855f7' },
+  { id: 'coffee', icon: Coffee, tags: ['coffee', 'break', 'cafe', 'ocio'], defaultColor: 'text-amber-600', hexColor: '#d97706' },
+  { id: 'shopping', icon: ShoppingBag, tags: ['shop', 'store', 'finance', 'compras', 'facturas'], defaultColor: 'text-teal-400', hexColor: '#14b8a6' },
+  { id: 'trophy', icon: Trophy, tags: ['trophy', 'win', 'premio', 'logros'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
+  { id: 'rocket', icon: Rocket, tags: ['rocket', 'launch', 'fast', 'cohete', 'lanzamiento'], defaultColor: 'text-rose-500', hexColor: '#f43f5e' },
+  { id: 'gift', icon: Gift, tags: ['gift', 'present', 'regalo', 'obsequio'], defaultColor: 'text-pink-400', hexColor: '#f472b6' },
+  { id: 'zap', icon: Zap, tags: ['zap', 'bolt', 'fast', 'rayo', 'rápido'], defaultColor: 'text-amber-400', hexColor: '#f59e0b' },
+  { id: 'sparkles', icon: Sparkles, tags: ['sparkles', 'magic', 'special', 'brillo', 'especial'], defaultColor: 'text-cyan-300', hexColor: '#67e8f9' },
+  { id: 'flame', icon: Flame, tags: ['fire', 'flame', 'hot', 'fuego', 'urgente'], defaultColor: 'text-orange-500', hexColor: '#f97316' },
+  { id: 'globe', icon: Globe, tags: ['web', 'internet', 'global', 'red', 'mundo'], defaultColor: 'text-sky-400', hexColor: '#38bdf8' },
+  { id: 'users', icon: Users, tags: ['users', 'team', 'shared', 'equipo', 'compartido', 'personas'], defaultColor: 'text-emerald-400', hexColor: '#10b981' },
+  { id: 'tag', icon: Tag, tags: ['tag', 'label', 'etiqueta', 'categoría'], defaultColor: 'text-indigo-400', hexColor: '#818cf8' },
+  { id: 'bell', icon: Bell, tags: ['bell', 'alert', 'campana', 'avisos'], defaultColor: 'text-yellow-400', hexColor: '#eab308' },
+  { id: 'eye', icon: Eye, tags: ['eye', 'view', 'inspect', 'ojo', 'revisar'], defaultColor: 'text-cyan-400', hexColor: '#06b6d4' },
 ];
 
 export function getFolderIconDefinition(iconId: string): FolderIconDefinition | undefined {
@@ -168,24 +172,59 @@ export function getBadgeColor(type: FolderBadgeType, customColor?: string): stri
   }
 }
 
-const badgeDefaultLabels: Record<string, Record<string, string>> = {
-  es: { 'in-progress': 'En curso', 'done': 'Listo', 'important': 'Importante', 'urgent': 'Urgente', 'archived': 'Archivado' },
-  en: { 'in-progress': 'WIP', 'done': 'Done', 'important': 'Important', 'urgent': 'Urgent', 'archived': 'Archived' },
-  de: { 'in-progress': 'In Bearbeitung', 'done': 'Erledigt', 'important': 'Wichtig', 'urgent': 'Dringend', 'archived': 'Archiviert' },
+/* The default badge label is a catalog entry like every other string. The
+   table here carried es/en/de and fell back to English for French, Italian and
+   Portuguese, which is the same defect the icon names had. */
+const BADGE_LABEL_KEYS: Record<string, keyof typeof import('../locales/en.json').folderIconModal> = {
+  'in-progress': 'badgeInProgress',
+  done: 'badgeDone',
+  important: 'badgeImportant',
+  urgent: 'badgeUrgent',
+  archived: 'badgeArchived',
+  custom: 'badgeCustom',
 };
 
-export function getBadgeDefaultLabel(type: FolderBadgeType, lang: string): string {
-  return badgeDefaultLabels[lang]?.[type] ?? badgeDefaultLabels.en?.[type] ?? '';
+/** Text for an icon or colour preset taken from the active catalog. */
+export function useFolderIconLabels(): {
+  presetLabel: (id: string) => string;
+  iconLabel: (id: string) => string;
+  badgeLabel: (type: FolderBadgeType, customLabel?: string) => string;
+} {
+  const { t } = useLanguage();
+  /* The read functions are stable for a given catalog so a `useMemo` that lists
+     one of them as a dependency does not re-run on every render. */
+  const labels = React.useMemo(() => {
+    const folderIconModal = t.folderIconModal as unknown as {
+      presets: Record<string, string>;
+      icons: Record<string, string>;
+      [key: string]: unknown;
+    };
+    return {
+      presets: folderIconModal.presets,
+      icons: folderIconModal.icons,
+      folderIconModal,
+    };
+  }, [t]);
+  const presetLabel = React.useCallback((id: string) => labels.presets[id] ?? id, [labels]);
+  const iconLabel = React.useCallback((id: string) => labels.icons[id] ?? id, [labels]);
+  const badgeLabel = React.useCallback((type: FolderBadgeType, customLabel?: string) => {
+    const trimmed = customLabel?.trim();
+    if (trimmed) return trimmed;
+    const key = BADGE_LABEL_KEYS[type];
+    const value = key ? labels.folderIconModal[key] : undefined;
+    return typeof value === 'string' ? value : '';
+  }, [labels]);
+  return { presetLabel, iconLabel, badgeLabel };
 }
 
 export const FolderStatusBadge: React.FC<{
   badge?: FolderBadgeConfig;
-  language?: string;
   className?: string;
-}> = ({ badge, language = 'es', className = '' }) => {
+}> = ({ badge, className = '' }) => {
+  const { badgeLabel } = useFolderIconLabels();
   if (!badge || badge.type === 'none') return null;
   const color = getBadgeColor(badge.type, badge.color);
-  const label = badge.label?.trim() || getBadgeDefaultLabel(badge.type, language);
+  const label = badgeLabel(badge.type, badge.label);
 
   return (
     <span

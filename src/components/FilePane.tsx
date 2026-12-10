@@ -818,7 +818,7 @@ const DetailsFileRow = React.memo(function DetailsFileRow({
 
   const customFolderConfig = item.isFolder ? getCustomFolderIcon(item.path, customFolderIcons ?? {}) : undefined;
   const folderBadge = customFolderConfig?.badge && customFolderConfig.badge.type !== 'none'
-    ? <FolderStatusBadge badge={customFolderConfig.badge} language={language} className="flex-shrink-0" />
+    ? <FolderStatusBadge badge={customFolderConfig.badge} className="flex-shrink-0" />
     : null;
   const fileIcon = item.isFolder && customFolderConfig
     ? <FolderIconRenderer config={customFolderConfig} size="small" />
@@ -2765,7 +2765,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     return (
       <span className="inline-flex flex-shrink-0 items-center gap-1">
         {hasCustomBadge && customConfig?.badge && (
-          <FolderStatusBadge badge={customConfig.badge} language={language} className="flex-shrink-0" />
+          <FolderStatusBadge badge={customConfig.badge} className="flex-shrink-0" />
         )}
         {isExplorerException && (
           <Tooltip label={t.pane.explorerExceptionBadgeTooltip} placement="top" boundary=".cyberfiles-file-viewport">

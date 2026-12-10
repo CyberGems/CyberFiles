@@ -898,13 +898,13 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
         <div className="px-4 py-2 bg-neutral-950 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-400">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
-              <kbd className="keyboard-hint">↑/↓</kbd> Navegar
+              <kbd className="keyboard-hint">↑/↓</kbd> {t.findFiles.footerNavigate}
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="keyboard-hint"><KeyboardShortcutContent shortcut="Enter" /></kbd> Localizar en panel
+              <kbd className="keyboard-hint"><KeyboardShortcutContent shortcut="Enter" /></kbd> {t.findFiles.footerLocateInPanel}
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="keyboard-hint">Esc</kbd> Cerrar
+              <kbd className="keyboard-hint">Esc</kbd> {t.findFiles.footerClose}
             </span>
           </div>
           <div className="text-neutral-500">
