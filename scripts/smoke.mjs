@@ -204,6 +204,9 @@ console.log(`SMOKE PASS ${APP} (${cfg.files.length} paths, ${cfg.keywords.length
 
 execFileSync(process.execPath, ['scripts/check-github-star.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['scripts/check-light-theme.mjs'], { stdio: 'inherit' });
+// The same saved-layout bug shipped twice because one normalizer was copied
+// instead of imported, and the copy drifted. This keeps it single-owner.
+execFileSync(process.execPath, ['scripts/check-shared-normalizers.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking

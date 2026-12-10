@@ -61,6 +61,11 @@ jobs:
       - name: Theme accent
         run: node scripts/check-light-theme.mjs
 
+      # The column normalizer had two copies and they drifted. This keeps one
+      # owner, for the same reason as above.
+      - name: Shared normalizers
+        run: node scripts/check-shared-normalizers.mjs
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader
