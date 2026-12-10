@@ -136,7 +136,9 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
 
 /** The tag page for a version, for the "view release" links. */
 export function releasePageUrl(version: string): string {
-  const tag = version.trim().startsWith('v') ? version.trim() : `v${version.trim()}`;
+  // Strip any leading `v`s and add exactly one, so a manifest that writes
+  // "v0.13.0" and a caller that passes "vv0.13.0" both reach the real tag.
+  const tag = `v${version.trim().replace(/^v+/i, '')}`;
   return `${RELEASES_PAGE_URL}/tag/${tag}`;
 }
 
