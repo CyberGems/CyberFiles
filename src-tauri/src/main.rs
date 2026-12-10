@@ -6055,9 +6055,15 @@ struct WindowPlacement {
 /// survives, and even that is discarded when it no longer fits the monitor.
 /// The result is always inside the monitor's work area, so restoring can never
 /// hide the window.
+///
+/// `saved_scale` is the display scale the saved size was measured under. A
+/// size carried from a 100% display to a 150% one would cover half again as
+/// much, so it is converted through logical units to keep the window looking
+/// the same size. A missing or nonsense saved scale means "same as now".
 fn plan_window_placement(
     saved_width: u32,
     saved_height: u32,
+    saved_scale: f64,
     work_x: i32,
     work_y: i32,
     work_width: u32,
@@ -6074,6 +6080,24 @@ fn plan_window_placement(
         return WindowPlacement { x: work_x, y: work_y, width: 0, height: 0, oversized: false };
     }
 
+    // Convert the saved physical size into the current display's pixels. Both
+    // sides must be sane: a zero or NaN scale would produce a zero-size window.
+    let same_scale = !saved_scale.is_finite()
+        || saved_scale <= 0.0
+        || scale <= 0.0
+        || (saved_scale - scale).abs() < f64::EPSILON;
+    let effective_saved_scale = if same_scale { scale } else { saved_scale };
+    let scaled_saved_width = if same_scale {
+        saved_width
+    } else {
+        ((saved_width as f64 / effective_saved_scale) * scale).round() as u32
+    };
+    let scaled_saved_height = if same_scale {
+        saved_height
+    } else {
+        ((saved_height as f64 / effective_saved_scale) * scale).round() as u32
+    };
+
     let default_width = ((DEFAULT_WINDOW_WIDTH_LOGICAL * scale).round() as u32)
         .saturating_add(frame_width)
         .min(((work_width as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO).round() as u32)
@@ -6082,9 +6106,10 @@ fn plan_window_placement(
         .saturating_add(frame_height)
         .min(((work_height as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO).round() as u32)
         .min(work_height);
-    let oversized = saved_width > monitor_width || saved_height > monitor_height;
-    let requested_width = if oversized { default_width } else { saved_width };
-    let requested_height = if oversized { default_height } else { saved_height };
+    let oversized =
+        scaled_saved_width > monitor_width || scaled_saved_height > monitor_height;
+    let requested_width = if oversized { default_width } else { scaled_saved_width };
+    let requested_height = if oversized { default_height } else { scaled_saved_height };
     let minimum_width = (((MIN_WINDOW_WIDTH_LOGICAL * scale).round() as u32)
         .saturating_add(frame_width))
     .min(work_width)
@@ -6101,6 +6126,39 @@ fn plan_window_placement(
     let x = work_x.saturating_add(work_width.saturating_sub(width) as i32 / 2);
     let y = work_y.saturating_add(work_height.saturating_sub(height) as i32 / 2);
     WindowPlacement { x, y, width, height, oversized }
+}
+
+/// The state written back after a restore, with the chosen monitor and the
+/// final size in it.
+///
+/// Restoring rewrites the file so the next launch starts from what was really
+/// applied, not from the stale values that were just corrected. The monitor is
+/// refreshed because the window may now live on a different display, and a
+/// restored size that replaced an oversized one is remembered as maximized so
+/// Windows does not reuse the old rectangle.
+fn normalize_restored_state(
+    state: StoredWindowState,
+    monitor_name: Option<String>,
+    monitor_x: i32,
+    monitor_y: i32,
+    monitor_width: u32,
+    monitor_height: u32,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+    oversized: bool,
+) -> StoredWindowState {
+    StoredWindowState {
+        monitor_name,
+        monitor_x,
+        monitor_y,
+        monitor_width,
+        monitor_height,
+        width,
+        height,
+        maximized: state.maximized || oversized,
+        scale_factor,
+    }
 }
 
 fn window_state_path<R: tauri::Runtime, M: Manager<R>>(app: &M) -> Result<PathBuf, String> {
@@ -6390,10 +6448,11 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
     if saved_state.is_none() {
         saved_state = Some(default_window_state(&monitor, frame_width, frame_height));
     }
-    let mut state = saved_state.expect("window state was initialized above");
+    let state = saved_state.expect("window state was initialized above");
     let placement = plan_window_placement(
         state.width,
         state.height,
+        state.scale_factor,
         work_position.x,
         work_position.y,
         work_size.width,
@@ -6412,17 +6471,19 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
     // Normalize saved bounds even when launching maximized. Older state files
     // could retain an oversized restore rectangle, which Windows would reuse
     // when the user unmaximized the window.
-    let monitor_position = monitor.position();
-    state.monitor_name = monitor.name().cloned();
-    state.monitor_x = monitor_position.x;
-    state.monitor_y = monitor_position.y;
-    state.monitor_width = monitor_size.width;
-    state.monitor_height = monitor_size.height;
-    state.width = width;
-    state.height = height;
-    state.scale_factor = monitor.scale_factor();
-    state.maximized |= oversized_for_monitor;
-    write_window_state(path, &state)?;
+    let normalized = normalize_restored_state(
+        state,
+        monitor.name().cloned(),
+        monitor.position().x,
+        monitor.position().y,
+        monitor_size.width,
+        monitor_size.height,
+        width,
+        height,
+        monitor.scale_factor(),
+        oversized_for_monitor,
+    );
+    write_window_state(path, &normalized)?;
 
     // set_size changes the client area, while stored bounds describe the full
     // decorated window. Convert the desired outer size to its client size.
@@ -11690,9 +11751,10 @@ fn main() {
 mod tests {
     use super::{
         canonical_directory, choose_monitor_index, classify_address_target,
-        expand_windows_environment_path, normalize_external_drop_paths, plan_saved_window_state,
-        plan_window_placement, read_view_state_mode, runtime_info, tray_menu_bounds,
-        tray_menu_flyout_canvas_bounds, validate_recycle_source, MonitorDescriptor,
+        expand_windows_environment_path, normalize_external_drop_paths, normalize_restored_state,
+        plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
+        tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
+        MonitorDescriptor,
     };
     use std::path::{Path, PathBuf};
 
@@ -11702,6 +11764,7 @@ mod tests {
         // negative x is normal and must not be mistaken for off-screen.
         let placement = plan_window_placement(
             1400, 800, // saved size
+            1.0, // saved scale
             -1920, 0, 1920, 1040, // work area (taskbar takes 40px)
             1920, 1080, // full monitor
             1.0, 16, 40, // scale and frame
@@ -11718,7 +11781,7 @@ mod tests {
         // The user unplugged a 2560x1440 display and the window state still
         // asks for that size. It must be replaced, not clamped into a corner.
         let placement = plan_window_placement(
-            2560, 1440, 0, 0, 1280, 680, 1280, 720, 1.0, 0, 0,
+            2560, 1440, 1.0, 0, 0, 1280, 680, 1280, 720, 1.0, 0, 0,
         );
         assert!(placement.oversized);
         assert!(placement.width <= 1280);
@@ -11731,7 +11794,7 @@ mod tests {
     fn a_window_never_shrinks_below_the_minimum() {
         // A tiny saved size is raised to the app minimum, which is capped by
         // the work area so a small screen still shows the whole window.
-        let placement = plan_window_placement(120, 80, 0, 0, 800, 600, 800, 640, 1.0, 16, 40);
+        let placement = plan_window_placement(120, 80, 1.0, 0, 0, 800, 600, 800, 640, 1.0, 16, 40);
         assert!(placement.width >= 500 + 16);
         assert!(placement.height >= 480 + 40);
         assert!(placement.x + placement.width as i32 <= 800);
@@ -11739,16 +11802,44 @@ mod tests {
 
         // On a screen smaller than the minimum, the window fills the work area
         // instead of overflowing it.
-        let tiny = plan_window_placement(120, 80, 0, 0, 400, 300, 400, 340, 1.0, 16, 40);
+        let tiny = plan_window_placement(120, 80, 1.0, 0, 0, 400, 300, 400, 340, 1.0, 16, 40);
         assert_eq!((tiny.width, tiny.height), (400, 300));
         assert_eq!((tiny.x, tiny.y), (0, 0));
     }
 
     #[test]
-    fn a_degenerate_work_area_leaves_the_window_alone() {
-        // Some remote-session and display-change moments report a zero-sized
+    fn a_size_carried_to_another_display_scale_keeps_its_apparent_size() {
+        // Saved on a 100% display as 1200x760. Opened on a 150% display, the
+        // same apparent window is 1800x1140 physical pixels.
+        let placement = plan_window_placement(
+            1200, 760, 1.0, 0, 0, 2560, 1400, 2560, 1440, 1.5, 0, 0,
+        );
+        assert!(!placement.oversized);
+        assert_eq!((placement.width, placement.height), (1800, 1140));
+
+        // The reverse trip shrinks it back: 1800 physical on a 150% display is
+        // 1200 on a 100% one.
+        let back = plan_window_placement(
+            1800, 1140, 1.5, 0, 0, 1920, 1040, 1920, 1080, 1.0, 0, 0,
+        );
+        assert_eq!((back.width, back.height), (1200, 760));
+    }
+
+    #[test]
+    fn an_unusable_saved_scale_is_treated_as_the_current_one() {
+        // Legacy files default to 1.0, which is a real value. A zero, NaN or
+        // negative scale never should be, and must not produce a zero window.
+        for bad in [0.0, f64::NAN, -1.5] {
+            let placement =
+                plan_window_placement(1200, 760, bad, 0, 0, 1920, 1040, 1920, 1080, 1.0, 0, 0);
+            assert_eq!((placement.width, placement.height), (1200, 760), "scale {bad}");
+        }
+    }
+
+    #[test]
+    fn a_degenerate_work_area_leaves_the_window_alone() {        // Some remote-session and display-change moments report a zero-sized
         // work area. Placement must report that instead of dividing by it.
-        let placement = plan_window_placement(1200, 760, 0, 0, 0, 0, 1920, 1080, 1.0, 16, 40);
+        let placement = plan_window_placement(1200, 760, 1.0, 0, 0, 0, 0, 1920, 1080, 1.0, 16, 40);
         assert_eq!((placement.width, placement.height), (0, 0));
     }
 
@@ -11860,6 +11951,87 @@ mod tests {
         assert_eq!(state.monitor_name.as_deref(), Some("\\\\.\\DISPLAY2"));
         // The field did not exist then; a file without it assumes 100%.
         assert_eq!(state.scale_factor, 1.0);
+    }
+
+    #[test]
+    fn normalizing_a_restored_state_records_the_monitor_that_was_used() {
+        // The saved file pointed at a display that is gone. The written state
+        // must describe the display the window actually landed on, not the
+        // stale one, so the next launch starts from the truth.
+        let saved = super::StoredWindowState {
+            monitor_name: Some("\\\\.\\DISPLAY9".into()),
+            monitor_x: -1920,
+            monitor_y: 0,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            width: 1500,
+            height: 900,
+            maximized: false,
+            scale_factor: 1.0,
+        };
+        let normalized = super::normalize_restored_state(
+            saved,
+            Some("\\\\.\\DISPLAY2".into()),
+            0,
+            0,
+            1920,
+            1080,
+            1389,
+            833,
+            1.25,
+            false,
+        );
+        assert_eq!(normalized.monitor_name.as_deref(), Some("\\\\.\\DISPLAY2"));
+        assert_eq!((normalized.monitor_x, normalized.monitor_y), (0, 0));
+        assert_eq!((normalized.width, normalized.height), (1389, 833));
+        assert_eq!(normalized.scale_factor, 1.25);
+        assert!(!normalized.maximized);
+    }
+
+    #[test]
+    fn normalizing_an_oversized_restore_remembers_it_as_maximized() {
+        // An oversized saved rectangle is replaced. Marking the state as
+        // maximized stops Windows reusing the old rectangle on unmaximize.
+        let saved = super::StoredWindowState {
+            monitor_name: None,
+            monitor_x: 0,
+            monitor_y: 0,
+            monitor_width: 2560,
+            monitor_height: 1440,
+            width: 2560,
+            height: 1440,
+            maximized: false,
+            scale_factor: 1.0,
+        };
+        let normalized = super::normalize_restored_state(
+            saved,
+            Some("\\\\.\\DISPLAY2".into()),
+            0,
+            0,
+            1920,
+            1080,
+            1632,
+            890,
+            1.0,
+            true,
+        );
+        assert!(normalized.maximized);
+        assert_eq!((normalized.width, normalized.height), (1632, 890));
+        // A state that was already maximized stays maximized.
+        let already = super::StoredWindowState { maximized: true, ..normalized };
+        let again = super::normalize_restored_state(
+            already,
+            Some("\\\\.\\DISPLAY2".into()),
+            0,
+            0,
+            1920,
+            1080,
+            1632,
+            890,
+            1.0,
+            false,
+        );
+        assert!(again.maximized);
     }
 
     #[test]
