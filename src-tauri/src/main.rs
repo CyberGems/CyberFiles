@@ -6006,7 +6006,7 @@ async fn get_thumbnails(
     .map_err(|error| format!("Thumbnail worker failed: {error}"))?
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StoredWindowState {
     monitor_name: Option<String>,
@@ -6448,47 +6448,27 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
     if saved_state.is_none() {
         saved_state = Some(default_window_state(&monitor, frame_width, frame_height));
     }
-    let state = saved_state.expect("window state was initialized above");
-    let placement = plan_window_placement(
-        state.width,
-        state.height,
-        state.scale_factor,
-        work_position.x,
-        work_position.y,
-        work_size.width,
-        work_size.height,
-        monitor_size.width,
-        monitor_size.height,
-        monitor.scale_factor(),
-        frame_width,
-        frame_height,
-    );
-    if placement.width == 0 || placement.height == 0 {
-        return Ok(());
-    }
-    let WindowPlacement { x, y, width, height, oversized: oversized_for_monitor } = placement;
-
-    // Normalize saved bounds even when launching maximized. Older state files
-    // could retain an oversized restore rectangle, which Windows would reuse
-    // when the user unmaximized the window.
-    let normalized = normalize_restored_state(
-        state,
+    let fallback = default_window_state(&monitor, frame_width, frame_height);
+    let decision = decide_restore(
+        saved_state,
+        fallback,
         monitor.name().cloned(),
         monitor.position().x,
         monitor.position().y,
         monitor_size.width,
         monitor_size.height,
-        width,
-        height,
+        work_position.x,
+        work_position.y,
+        work_size.width,
+        work_size.height,
         monitor.scale_factor(),
-        oversized_for_monitor,
+        frame_width,
+        frame_height,
     );
-    write_window_state(path, &normalized)?;
-
-    // set_size changes the client area, while stored bounds describe the full
-    // decorated window. Convert the desired outer size to its client size.
-    let inner_width = width.saturating_sub(frame_width).max(1);
-    let inner_height = height.saturating_sub(frame_height).max(1);
+    let Some(RestoreDecision { state, x, y, inner_width, inner_height }) = decision else {
+        return Ok(());
+    };
+    write_window_state(path, &state)?;
 
     window
         .set_size(PhysicalSize::new(inner_width, inner_height))
@@ -6497,6 +6477,85 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
         .set_position(PhysicalPosition::new(x, y))
         .map_err(|error| error.to_string())?;
     Ok(())
+}
+
+/// The result of a restore: what to persist and where to put the window.
+#[derive(Debug)]
+struct RestoreDecision {
+    state: StoredWindowState,
+    x: i32,
+    y: i32,
+    inner_width: u32,
+    inner_height: u32,
+}
+
+/// Everything a restore decides, computed from plain values so it can be
+/// tested without a window, a display or a file.
+///
+/// A degenerate work area and an unreadable saved size both mean "leave the
+/// window alone", reported as `None`.
+#[allow(clippy::too_many_arguments)]
+fn decide_restore(
+    saved: Option<StoredWindowState>,
+    fallback: StoredWindowState,
+    monitor_name: Option<String>,
+    monitor_x: i32,
+    monitor_y: i32,
+    monitor_width: u32,
+    monitor_height: u32,
+    work_x: i32,
+    work_y: i32,
+    work_width: u32,
+    work_height: u32,
+    scale: f64,
+    frame_width: u32,
+    frame_height: u32,
+) -> Option<RestoreDecision> {
+    let state = saved.unwrap_or(fallback);
+    let placement = plan_window_placement(
+        state.width,
+        state.height,
+        state.scale_factor,
+        work_x,
+        work_y,
+        work_width,
+        work_height,
+        monitor_width,
+        monitor_height,
+        scale,
+        frame_width,
+        frame_height,
+    );
+    if placement.width == 0 || placement.height == 0 {
+        return None;
+    }
+    let WindowPlacement { x, y, width, height, oversized } = placement;
+
+    // Normalize saved bounds even when launching maximized. Older state files
+    // could retain an oversized restore rectangle, which Windows would reuse
+    // when the user unmaximized the window.
+    let normalized = normalize_restored_state(
+        state,
+        monitor_name,
+        monitor_x,
+        monitor_y,
+        monitor_width,
+        monitor_height,
+        width,
+        height,
+        scale,
+        oversized,
+    );
+
+    // set_size changes the client area, while stored bounds describe the full
+    // decorated window. Convert the desired outer size to its client size.
+    Some(RestoreDecision {
+        state: normalized,
+        x,
+        y,
+        inner_width: width.saturating_sub(frame_width).max(1),
+        inner_height: height.saturating_sub(frame_height).max(1),
+    })
 }
 
 fn clamp_tray_tooltip(text: String) -> String {
@@ -11750,11 +11809,11 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        canonical_directory, choose_monitor_index, classify_address_target,
+        canonical_directory, choose_monitor_index, classify_address_target, decide_restore,
         expand_windows_environment_path, normalize_external_drop_paths, normalize_restored_state,
         plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
         tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
-        MonitorDescriptor,
+        MonitorDescriptor, StoredWindowState,
     };
     use std::path::{Path, PathBuf};
 
@@ -11935,6 +11994,123 @@ mod tests {
         assert_eq!(choose_monitor_index(&monitors, None, None, None), Some(0));
         // No monitors at all is reported, not guessed.
         assert_eq!(choose_monitor_index(&[], None, None, None), None);
+    }
+
+    #[test]
+    fn a_restore_from_a_state_file_ends_to_end() {
+        // The whole path in one call: a file saved on a 150% display reopened
+        // on a 125% one. The decision must convert the size, center the window
+        // and persist the new scale.
+        let saved = StoredWindowState {
+            monitor_name: Some("\\\\.\\DISPLAY2".into()),
+            monitor_x: 0,
+            monitor_y: 0,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            width: 1980,
+            height: 1260,
+            maximized: false,
+            scale_factor: 1.5,
+        };
+        let fallback = StoredWindowState {
+            width: 1500,
+            height: 886,
+            scale_factor: 1.25,
+            ..saved.clone()
+        };
+        let decision = decide_restore(
+            Some(saved),
+            fallback,
+            Some("\\\\.\\DISPLAY2".into()),
+            0,
+            0,
+            1920,
+            1080,
+            0,
+            0,
+            1920,
+            1040,
+            1.25,
+            16,
+            40,
+        )
+        .expect("a normal display always places the window");
+
+        assert_eq!((decision.state.width, decision.state.height), (1650, 1040));
+        assert_eq!(decision.state.scale_factor, 1.25);
+        assert_eq!(decision.state.monitor_name.as_deref(), Some("\\\\.\\DISPLAY2"));
+        assert!(!decision.state.maximized);
+        // Centered in the work area: (1920 - 1650) / 2 = 135.
+        assert_eq!(decision.x, 135);
+        assert_eq!(decision.y, 0);
+        // Client size removes the frame.
+        assert_eq!((decision.inner_width, decision.inner_height), (1634, 1000));
+    }
+
+    #[test]
+    fn a_restore_without_a_file_uses_the_defaults() {
+        let fallback = StoredWindowState {
+            monitor_name: Some("\\\\.\\DISPLAY2".into()),
+            monitor_x: 0,
+            monitor_y: 0,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            width: 1500,
+            height: 886,
+            maximized: false,
+            scale_factor: 1.25,
+        };
+        let decision = decide_restore(
+            None,
+            fallback.clone(),
+            fallback.monitor_name.clone(),
+            0,
+            0,
+            1920,
+            1080,
+            0,
+            0,
+            1920,
+            1040,
+            1.25,
+            16,
+            40,
+        )
+        .expect("the default state still places the window");
+        assert_eq!((decision.state.width, decision.state.height), (1500, 886));
+        assert_eq!(decision.state.scale_factor, 1.25);
+    }
+
+    #[test]
+    fn a_restore_on_a_degenerate_work_area_does_nothing() {
+        let state = StoredWindowState {
+            monitor_name: None,
+            monitor_x: 0,
+            monitor_y: 0,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            width: 1500,
+            height: 886,
+            maximized: false,
+            scale_factor: 1.0,
+        };
+        assert!(decide_restore(
+            Some(state.clone()),
+            state,
+            None,
+            0,
+            0,
+            1920,
+            1080,
+            0,
+            0,
+            0,
+            0,
+            1.0,
+            16,
+            40,
+        )
+        .is_none());
     }
 
     #[test]
