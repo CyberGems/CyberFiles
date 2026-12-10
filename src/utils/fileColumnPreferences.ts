@@ -1,5 +1,6 @@
 import {
   normalizeColumnLayout,
+  normalizeColumnWidths,
   type FileColumnId,
   type FileColumnLayoutSnapshot,
   type FileColumnWidthsSnapshot,
@@ -42,15 +43,9 @@ function readWidths(paneId: WorkspacePaneId): FileColumnWidthsSnapshot {
   try {
     const saved = JSON.parse(window.localStorage.getItem(`${FILE_COLUMN_WIDTHS_STORAGE_KEY}_${paneId}`) || 'null');
     if (!saved || typeof saved !== 'object') return DEFAULT_FILE_COLUMN_WIDTHS;
-    return {
-      extension: typeof saved.extension === 'number' ? Math.min(220, Math.max(42, saved.extension)) : DEFAULT_FILE_COLUMN_WIDTHS.extension,
-      name: typeof saved.name === 'number' ? Math.min(1600, Math.max(100, saved.name)) : DEFAULT_FILE_COLUMN_WIDTHS.name,
-      type: typeof saved.type === 'number' ? Math.min(500, Math.max(80, saved.type)) : DEFAULT_FILE_COLUMN_WIDTHS.type,
-      size: typeof saved.size === 'number' ? Math.min(320, Math.max(56, saved.size)) : DEFAULT_FILE_COLUMN_WIDTHS.size,
-      created: typeof saved.created === 'number' ? Math.min(480, Math.max(80, saved.created)) : DEFAULT_FILE_COLUMN_WIDTHS.created,
-      modified: typeof saved.modified === 'number' ? Math.min(480, Math.max(80, saved.modified)) : DEFAULT_FILE_COLUMN_WIDTHS.modified,
-      attributes: typeof saved.attributes === 'number' ? Math.min(180, Math.max(48, saved.attributes)) : DEFAULT_FILE_COLUMN_WIDTHS.attributes,
-    };
+    // Same normalizer as the saved profiles, so a width means the same thing
+    // on a first boot and after a profile is applied.
+    return normalizeColumnWidths(saved);
   } catch {
     return DEFAULT_FILE_COLUMN_WIDTHS;
   }

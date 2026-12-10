@@ -35,12 +35,14 @@ test('a missing layout snapshot normalizes to the shipped defaults', () => {
     assert.equal(snapshot.previewOpen, DEFAULT_LAYOUT_SNAPSHOT.previewOpen);
     assert.equal(snapshot.verticalSplitPercent, DEFAULT_LAYOUT_SNAPSHOT.verticalSplitPercent);
     assert.deepEqual(snapshot.columns.left.layout, DEFAULT_LAYOUT_SNAPSHOT.columns.left.layout);
-    // Widths differ in one field on purpose: the constant stores `name: null`
-    // (auto) and the normalizer resolves an absent value to its 160 minimum.
+    // Widths now resolve the same way the pane paints them: `name` stays auto
+    // and the rest match the shipped defaults, so a profile and a first boot
+    // cannot disagree.
     for (const pane of [snapshot.columns.left, snapshot.columns.right]) {
-      assert.equal(pane.widths.name, 160);
+      assert.equal(pane.widths.name, null);
       assert.equal(pane.widths.size, DEFAULT_LAYOUT_SNAPSHOT.columns.left.widths.size);
       assert.equal(pane.widths.type, DEFAULT_LAYOUT_SNAPSHOT.columns.left.widths.type);
+      assert.equal(pane.widths.created, DEFAULT_LAYOUT_SNAPSHOT.columns.left.widths.created);
     }
   }
 });
@@ -111,8 +113,19 @@ test('column widths are clamped, and only the name column may be auto', () => {
   assert.equal(widths.name, null, 'auto width is preserved');
   assert.equal(widths.size, 56, 'too narrow is raised to the minimum');
   assert.equal(widths.type, 500, 'too wide is lowered to the maximum');
-  // A missing width takes the default rather than zero.
-  assert.equal(widths.created, 116);
+  // A missing width takes the default the pane paints on a first boot, so a
+  // profile never shrinks a column the user has not touched.
+  assert.equal(widths.created, 140);
+  assert.equal(widths.modified, 140);
+});
+
+test('an unusable name width falls back to auto, not to a fixed size', () => {
+  // The pane paints the name column as minmax(100px, 1fr); a saved string or
+  // NaN must not turn it into a fixed column.
+  for (const name of ['wide', Number.NaN, Number.POSITIVE_INFINITY, undefined]) {
+    const { name: width } = normalizeLayoutSnapshot({ columns: { left: { widths: { name } } } }).columns.left.widths;
+    assert.equal(width, null, `a name width of ${String(name)} must stay auto`);
+  }
 });
 
 test('a session snapshot always has at least one tab per pane', () => {

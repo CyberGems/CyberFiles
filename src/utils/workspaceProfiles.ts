@@ -97,11 +97,11 @@ export const DEFAULT_LAYOUT_SNAPSHOT: LayoutSnapshot = {
   columns: {
     left: {
       layout: { order: ['extension', 'name', 'type', 'size', 'created', 'modified', 'attributes'], visible: ['name', 'type', 'size', 'created', 'modified'] },
-      widths: { extension: 58, name: null, type: 148, size: 84, created: 116, modified: 116, attributes: 68 },
+      widths: { extension: 58, name: null, type: 148, size: 84, created: 140, modified: 140, attributes: 68 },
     },
     right: {
       layout: { order: ['extension', 'name', 'type', 'size', 'created', 'modified', 'attributes'], visible: ['name', 'type', 'size', 'created', 'modified'] },
-      widths: { extension: 58, name: null, type: 148, size: 84, created: 116, modified: 116, attributes: 68 },
+      widths: { extension: 58, name: null, type: 148, size: 84, created: 140, modified: 140, attributes: 68 },
     },
   },
 };
@@ -144,15 +144,30 @@ export function normalizeColumnLayout(value: unknown): FileColumnLayoutSnapshot 
   return { order, visible: visible.length > 0 ? visible : ['name'] };
 }
 
-function normalizeColumnWidths(value: unknown): FileColumnWidthsSnapshot {
+/**
+ * Repairs a saved column width set.
+ *
+ * Every limit here is the same one the header enforces while dragging, so a
+ * value that survived a resize survives a reload.
+ *
+ * `name` is the one column that may be `null`, and `null` means "share the
+ * remaining width". The pane paints it as `minmax(100px, 1fr)`, so an absent
+ * or unusable value resolves to auto rather than to a fixed 160.
+ *
+ * The defaults match `DEFAULT_FILE_COLUMN_WIDTHS` in `fileColumnPreferences`,
+ * which is what the pane paints on a first boot. They used to differ:
+ * `created` and `modified` were 116 here and 140 there, so the same column had
+ * two widths depending on whether a profile had been applied.
+ */
+export function normalizeColumnWidths(value: unknown): FileColumnWidthsSnapshot {
   const raw = value && typeof value === 'object' ? value as Partial<FileColumnWidthsSnapshot> : {};
   return {
     extension: clampNumber(raw.extension, 58, 42, 220),
-    name: raw.name === null ? null : clampNumber(raw.name, 160, 100, 1600),
+    name: typeof raw.name === 'number' && Number.isFinite(raw.name) ? clampNumber(raw.name, 140, 100, 1600) : null,
     type: clampNumber(raw.type, 148, 80, 500),
     size: clampNumber(raw.size, 84, 56, 320),
-    created: clampNumber(raw.created, 116, 80, 480),
-    modified: clampNumber(raw.modified, 116, 80, 480),
+    created: clampNumber(raw.created, 140, 80, 480),
+    modified: clampNumber(raw.modified, 140, 80, 480),
     attributes: clampNumber(raw.attributes, 68, 48, 180),
   };
 }
