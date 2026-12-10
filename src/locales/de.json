@@ -301,7 +301,6 @@
     "driveEjected": "Laufwerk sicher ausgeworfen.",
     "driveEjectFailed": "Das Laufwerk konnte nicht ausgeworfen werden: {reason}",
     "moreItems": "und {count} weitere...",
-    "desktopOnlyMessage": "CyberFiles ist für Windows konzipiert und läuft als Desktop-Anwendung. Starte die Entwicklung mit npm run dev.",
     "waitTransfersBeforeQuitting": "Warte, bis die Übertragungen abgeschlossen sind, bevor du beendest.",
     "couldNotSaveProfiles": "Profile konnten auf diesem Gerät nicht gespeichert werden.",
     "systemLocationsCouldNotLoad": "Systemspeicherorte konnten nicht geladen werden.",
@@ -315,7 +314,8 @@
     "driveRemoved": "Laufwerk entfernt: {letters}",
     "navigateTo": "Navigiere zu „{name}“",
     "previewing": "Vorschau von „{name}“",
-    "viewing": "Anzeigen von „{name}“"
+    "viewing": "Anzeigen von „{name}“",
+    "browserPreviewNotice": "Windows-Desktop-App. Dieses Browserfenster dient nur zur Prüfung der Oberfläche: Dateioperationen, Taskleiste und Updater brauchen die Desktop-Version."
   },
   "batchRename": {
     "title": "Studio für Stapelumbenennung",

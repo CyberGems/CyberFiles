@@ -5,10 +5,8 @@ import './index.css';
 import { LanguageProvider, resolveInitialLanguage } from './locales/LanguageContext';
 import { revealDesktopWindow } from './utils/desktopWindow';
 import { ThemeProvider } from './themes/ThemeContext';
-import { DesktopOnlyNotice } from './components/DesktopOnlyNotice';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 
-const isTauriDesktop = '__TAURI_INTERNALS__' in window;
 
 /* A production build loads hashed chunks, so a window left open across an update can still ask
    for a file that no longer exists. Vite reports that here and one reload picks up the new
@@ -35,11 +33,16 @@ window.addEventListener('vite:preloadError', event => {
 async function bootstrap() {
   const initialLanguage = await resolveInitialLanguage();
 
+  /* The interface renders in a plain browser too. Everything that touches the
+     file system, the tray or the updater is a Tauri command and reports that
+     it is desktop-only, so this window is for inspecting layout, themes,
+     language and copy, not for real file work. `BrowserPreviewBanner` inside
+     App says exactly that, which is why there is no separate gate here. */
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ThemeProvider>
         <LanguageProvider initialLanguage={initialLanguage}>
-          <AppErrorBoundary>{isTauriDesktop ? <App /> : <DesktopOnlyNotice />}</AppErrorBoundary>
+          <AppErrorBoundary><App /></AppErrorBoundary>
         </LanguageProvider>
       </ThemeProvider>
     </StrictMode>,

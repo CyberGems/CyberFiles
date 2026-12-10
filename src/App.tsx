@@ -76,6 +76,7 @@ import {
 } from './components/CommandBarControl';
 import type { CommandPaletteCommand } from './components/CommandPalette';
 import { WindowTitleBar } from './components/WindowTitleBar';
+import { BrowserPreviewBanner } from './components/BrowserPreviewBanner';
 import { Sidebar } from './components/Sidebar';
 import type { PaneSelectionActions } from './components/PaneActionBar';
 import { PaneSplitter } from './components/PaneSplitter';
@@ -8454,6 +8455,9 @@ export default function App() {
           className="cyberfiles-window-border pointer-events-none fixed inset-px z-[200]"
         />
       )}
+      {/* Outside the Tauri shell the app renders for interface inspection only.
+          The band states that, so nobody mistakes this window for the product. */}
+      {!isTauriDesktop() && <BrowserPreviewBanner />}
       <WindowTitleBar
         showWindowControls={isTauriDesktop()}
         onOpenSettings={() => setIsSettingsOpen(true)}
