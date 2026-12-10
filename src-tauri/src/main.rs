@@ -6018,6 +6018,16 @@ struct StoredWindowState {
     height: u32,
     #[serde(default)]
     maximized: bool,
+    /* Display scale the size was measured under. `width` and `height` are
+       physical pixels, so a file copied between a 100% and a 150% display
+       looks wrong until it is divided by this. Files written before the
+       field existed assume 1.0, which is how they were read anyway. */
+    #[serde(default = "default_scale_factor")]
+    scale_factor: f64,
+}
+
+fn default_scale_factor() -> f64 {
+    1.0
 }
 
 const DEFAULT_WINDOW_WIDTH_LOGICAL: f64 = 1200.0;
@@ -6148,6 +6158,7 @@ fn default_window_state(
         width,
         height,
         maximized: false,
+        scale_factor: scale,
     }
 }
 
@@ -6233,6 +6244,7 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
             state.monitor_y = monitor_position.y;
             state.monitor_width = monitor_size.width;
             state.monitor_height = monitor_size.height;
+            state.scale_factor = monitor.scale_factor();
             state.maximized = true;
         }
         return write_window_state(path, &state);
@@ -6247,8 +6259,62 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
         width: save.width,
         height: save.height,
         maximized: save.maximized,
+        scale_factor: monitor.scale_factor(),
     };
     write_window_state(path, &state)
+}
+
+/// The parts of a monitor that choosing one depends on, so the choice can be
+/// tested without a window or a display attached.
+#[derive(Debug, Clone, PartialEq)]
+struct MonitorDescriptor {
+    name: Option<String>,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+/// Which monitor a restored window belongs on.
+///
+/// Matched by name first, because that survives a resolution change. When the
+/// saved display is gone, the closest one by position and size wins, which
+/// keeps a two-monitor setup feeling the same after one is unplugged. The
+/// primary monitor is the fallback when there is no saved state, and the first
+/// monitor covers a file whose saved display no longer resembles any of them.
+fn choose_monitor_index(
+    monitors: &[MonitorDescriptor],
+    saved_name: Option<&str>,
+    saved_rect: Option<(i32, i32, u32, u32)>,
+    primary_index: Option<usize>,
+) -> Option<usize> {
+    if monitors.is_empty() {
+        return None;
+    }
+    if let Some(name) = saved_name {
+        if let Some(index) = monitors
+            .iter()
+            .position(|monitor| monitor.name.as_deref() == Some(name))
+        {
+            return Some(index);
+        }
+    }
+    if let Some((saved_x, saved_y, saved_width, saved_height)) = saved_rect {
+        let closest = monitors
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, monitor)| {
+                i64::from(monitor.x.saturating_sub(saved_x)).abs()
+                    + i64::from(monitor.y.saturating_sub(saved_y)).abs()
+                    + i64::from(monitor.width.abs_diff(saved_width))
+                    + i64::from(monitor.height.abs_diff(saved_height))
+            })
+            .map(|(index, _)| index);
+        if closest.is_some() {
+            return closest;
+        }
+    }
+    primary_index.or(Some(0))
 }
 
 fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<(), String> {
@@ -6262,37 +6328,38 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
         return Ok(());
     }
 
-    let primary_monitor = window
-        .primary_monitor()
-        .map_err(|error| error.to_string())?;
-    let monitor = saved_state
-        .as_ref()
-        .and_then(|state| {
-            state.monitor_name.as_ref().and_then(|name| {
-                monitors
-                    .iter()
-                    .find(|monitor| monitor.name().map(String::as_str) == Some(name.as_str()))
-                    .cloned()
-            })
+    let primary_index = window.primary_monitor().ok().flatten().and_then(|primary| {
+        monitors
+            .iter()
+            .position(|monitor| monitor.name() == primary.name())
+    });
+    let descriptors: Vec<MonitorDescriptor> = monitors
+        .iter()
+        .map(|monitor| {
+            let position = monitor.position();
+            let size = monitor.size();
+            MonitorDescriptor {
+                name: monitor.name().cloned(),
+                x: position.x,
+                y: position.y,
+                width: size.width,
+                height: size.height,
+            }
         })
-        .or_else(|| {
-            saved_state.as_ref().and_then(|state| {
-                monitors
-                    .iter()
-                    .min_by_key(|monitor| {
-                        let position = monitor.position();
-                        let size = monitor.size();
-                        i64::from(position.x.saturating_sub(state.monitor_x)).abs()
-                            + i64::from(position.y.saturating_sub(state.monitor_y)).abs()
-                            + i64::from(size.width.abs_diff(state.monitor_width))
-                            + i64::from(size.height.abs_diff(state.monitor_height))
-                    })
-                    .cloned()
-            })
-        })
-        .or(primary_monitor)
-        .or_else(|| monitors.first().cloned())
-        .ok_or("No monitor is available to restore window state")?;
+        .collect();
+    let chosen = choose_monitor_index(
+        &descriptors,
+        saved_state.as_ref().and_then(|state| state.monitor_name.as_deref()),
+        saved_state.as_ref().map(|state| {
+            (state.monitor_x, state.monitor_y, state.monitor_width, state.monitor_height)
+        }),
+        primary_index,
+    )
+    .ok_or("No monitor is available to restore window state")?;
+    let monitor = monitors
+        .get(chosen)
+        .cloned()
+        .ok_or("The chosen monitor is no longer available")?;
 
     let work_area = monitor.work_area();
     let work_position = work_area.position;
@@ -6353,6 +6420,7 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
     state.monitor_height = monitor_size.height;
     state.width = width;
     state.height = height;
+    state.scale_factor = monitor.scale_factor();
     state.maximized |= oversized_for_monitor;
     write_window_state(path, &state)?;
 
@@ -11621,10 +11689,10 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        canonical_directory, classify_address_target, expand_windows_environment_path,
-        normalize_external_drop_paths, plan_saved_window_state, plan_window_placement,
-        read_view_state_mode, runtime_info, tray_menu_bounds, tray_menu_flyout_canvas_bounds,
-        validate_recycle_source,
+        canonical_directory, choose_monitor_index, classify_address_target,
+        expand_windows_environment_path, normalize_external_drop_paths, plan_saved_window_state,
+        plan_window_placement, read_view_state_mode, runtime_info, tray_menu_bounds,
+        tray_menu_flyout_canvas_bounds, validate_recycle_source, MonitorDescriptor,
     };
     use std::path::{Path, PathBuf};
 
@@ -11725,6 +11793,60 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_monitor_name_wins_even_after_a_resolution_change() {
+        // The display kept its name but changed size. The name is the part
+        // that survives, so it must be preferred over a size match.
+        let monitors = [
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY1".into()), x: -1536, y: 0, width: 1280, height: 720 },
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY2".into()), x: 0, y: 0, width: 1920, height: 1080 },
+        ];
+        assert_eq!(
+            choose_monitor_index(&monitors, Some("\\\\.\\DISPLAY1"), Some((0, 0, 1920, 1080)), Some(1)),
+            Some(0),
+        );
+    }
+
+    #[test]
+    fn an_unplugged_display_falls_back_to_the_closest_one() {
+        // Saved on a display at (-1920, 0) that is now gone. The remaining
+        // left display sits at (-1536, 0) and is the closest by position.
+        let monitors = [
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY1".into()), x: -1536, y: 0, width: 1280, height: 720 },
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY2".into()), x: 0, y: 0, width: 1920, height: 1080 },
+        ];
+        assert_eq!(
+            choose_monitor_index(&monitors, Some("\\\\.\\DISPLAY9"), Some((-1920, 0, 1920, 1080)), Some(1)),
+            Some(0),
+        );
+    }
+
+    #[test]
+    fn a_size_match_breaks_a_tie_between_displays_at_the_same_origin() {
+        // Cloned displays can report the same origin. The size decides.
+        let monitors = [
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY1".into()), x: 0, y: 0, width: 1280, height: 720 },
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY2".into()), x: 0, y: 0, width: 1920, height: 1080 },
+        ];
+        assert_eq!(
+            choose_monitor_index(&monitors, None, Some((0, 0, 1920, 1080)), Some(0)),
+            Some(1),
+        );
+    }
+
+    #[test]
+    fn no_saved_state_uses_the_primary_monitor() {
+        let monitors = [
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY1".into()), x: -1536, y: 0, width: 1280, height: 720 },
+            MonitorDescriptor { name: Some("\\\\.\\DISPLAY2".into()), x: 0, y: 0, width: 1920, height: 1080 },
+        ];
+        assert_eq!(choose_monitor_index(&monitors, None, None, Some(1)), Some(1));
+        // No primary reported either: the first monitor is better than nothing.
+        assert_eq!(choose_monitor_index(&monitors, None, None, None), Some(0));
+        // No monitors at all is reported, not guessed.
+        assert_eq!(choose_monitor_index(&[], None, None, None), None);
+    }
+
+    #[test]
     fn a_state_file_with_saved_coordinates_still_loads() {
         // Files written before the coordinates were dropped still carry them.
         // Serde must ignore the extra keys instead of failing to parse, or an
@@ -11736,6 +11858,28 @@ mod tests {
         assert_eq!(state.height, 771);
         assert!(state.maximized);
         assert_eq!(state.monitor_name.as_deref(), Some("\\\\.\\DISPLAY2"));
+        // The field did not exist then; a file without it assumes 100%.
+        assert_eq!(state.scale_factor, 1.0);
+    }
+
+    #[test]
+    fn the_scale_factor_round_trips_through_the_state_file() {
+        let state = super::StoredWindowState {
+            monitor_name: Some("\\\\.\\DISPLAY2".into()),
+            monitor_x: 0,
+            monitor_y: 0,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            width: 1389,
+            height: 833,
+            maximized: false,
+            scale_factor: 1.25,
+        };
+        let encoded = serde_json::to_vec(&state).expect("state should serialize");
+        let decoded: super::StoredWindowState =
+            serde_json::from_slice(&encoded).expect("state should parse");
+        assert_eq!(decoded.scale_factor, 1.25);
+        assert_eq!((decoded.width, decoded.height), (1389, 833));
     }
 
     #[test]
