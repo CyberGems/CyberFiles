@@ -54,3 +54,14 @@ jobs:
 
       - name: Localization
         run: npm run i18n:check
+
+      # The light theme accent has its own guard. `scripts/smoke.mjs` also
+      # calls it, but CI must not depend on the smoke check's ordering to
+      # notice a palette drift.
+      - name: Theme accent
+        run: node scripts/check-light-theme.mjs
+
+      # The window state is written by Rust and read by Node. This prints it,
+      # and fails only if the file is present but malformed.
+      - name: Window state reader
+        run: npm run window:state
