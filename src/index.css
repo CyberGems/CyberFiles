@@ -967,6 +967,11 @@ html[data-theme='gray'] {
   --cyberfiles-window-border: rgba(255, 255, 255, 0.22);
   --cyberfiles-window-border-unfocused: rgba(255, 255, 255, 0.1);
   --cyberfiles-tooltip-background: #171717;
+  /* Dialog and workspace surfaces. The other two themes define these; without
+     them the largest surfaces fall back to the cyber navy painted on `body`. */
+  --cyberfiles-dialog-background: #141414;
+  --cyberfiles-workspace-dialog-background: #141414;
+  --cyberfiles-workspace-card-background: #1f1f1f;
   --cyberfiles-recent-item-color: #f5f5f5;
   --cyberfiles-hidden-item-color: #e5e5e5;
   --cyberfiles-scrollbar-track: #141414;
