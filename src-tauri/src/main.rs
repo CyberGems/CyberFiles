@@ -6151,6 +6151,53 @@ fn default_window_state(
     }
 }
 
+/// What saving the window state should write.
+#[derive(Debug, Clone, Copy)]
+struct WindowStateSave {
+    width: u32,
+    height: u32,
+    maximized: bool,
+    /// True when the previous file is kept instead of the live window bounds.
+    keeps_previous: bool,
+}
+
+/// Decides the state written when the window closes or hides.
+///
+/// A maximized window reports the whole monitor as its outer size, so writing
+/// those bounds would make the next unmaximize restore an oversized rectangle.
+/// A minimized window reports a parked position for the same reason. In both
+/// cases the last normal size is kept and only the monitor it lives on is
+/// refreshed. Everything else writes the live bounds.
+fn plan_saved_window_state(
+    live_width: u32,
+    live_height: u32,
+    maximized: bool,
+    minimized: bool,
+    has_previous: bool,
+    work_width: u32,
+    work_height: u32,
+) -> WindowStateSave {
+    if has_previous && (maximized || minimized) {
+        return WindowStateSave { width: 0, height: 0, maximized, keeps_previous: true };
+    }
+    if maximized {
+        // No previous file to fall back on: record a normal-size rectangle
+        // that fits the monitor, so unmaximizing still lands somewhere sane.
+        return WindowStateSave {
+            width: 1440.min(work_width),
+            height: 900.min(work_height),
+            maximized: true,
+            keeps_previous: false,
+        };
+    }
+    WindowStateSave {
+        width: live_width,
+        height: live_height,
+        maximized: false,
+        keeps_previous: false,
+    }
+}
+
 fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<(), String> {
     let monitor = window
         .current_monitor()
@@ -6167,11 +6214,19 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
     let previous_state = fs::read(path)
         .ok()
         .and_then(|encoded| serde_json::from_slice::<StoredWindowState>(&encoded).ok());
+    let work_size = monitor.work_area().size;
+    let save = plan_saved_window_state(
+        size.width,
+        size.height,
+        maximized,
+        minimized,
+        previous_state.is_some(),
+        work_size.width,
+        work_size.height,
+    );
 
-    // A maximized window reports the full monitor rectangle as its outer size.
-    // Keep its last normal bounds so unmaximizing after relaunch does not restore
-    // that oversized rectangle. A minimized window likewise keeps its prior state.
-    if let Some(mut state) = previous_state.filter(|_| maximized || minimized) {
+    if save.keeps_previous {
+        let mut state = previous_state.expect("keeps_previous implies a previous state");
         if maximized {
             state.monitor_name = monitor.name().cloned();
             state.monitor_x = monitor_position.x;
@@ -6183,32 +6238,15 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
         return write_window_state(path, &state);
     }
 
-    let state = if maximized {
-        let work_area = monitor.work_area();
-        let work_size = work_area.size;
-        let width = 1440.min(work_size.width);
-        let height = 900.min(work_size.height);
-        StoredWindowState {
-            monitor_name: monitor.name().cloned(),
-            monitor_x: monitor_position.x,
-            monitor_y: monitor_position.y,
-            monitor_width: monitor_size.width,
-            monitor_height: monitor_size.height,
-            width,
-            height,
-            maximized: true,
-        }
-    } else {
-        StoredWindowState {
-            monitor_name: monitor.name().cloned(),
-            monitor_x: monitor_position.x,
-            monitor_y: monitor_position.y,
-            monitor_width: monitor_size.width,
-            monitor_height: monitor_size.height,
-            width: size.width,
-            height: size.height,
-            maximized: false,
-        }
+    let state = StoredWindowState {
+        monitor_name: monitor.name().cloned(),
+        monitor_x: monitor_position.x,
+        monitor_y: monitor_position.y,
+        monitor_width: monitor_size.width,
+        monitor_height: monitor_size.height,
+        width: save.width,
+        height: save.height,
+        maximized: save.maximized,
     };
     write_window_state(path, &state)
 }
@@ -11584,8 +11622,9 @@ fn main() {
 mod tests {
     use super::{
         canonical_directory, classify_address_target, expand_windows_environment_path,
-        normalize_external_drop_paths, plan_window_placement, read_view_state_mode, runtime_info,
-        tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
+        normalize_external_drop_paths, plan_saved_window_state, plan_window_placement,
+        read_view_state_mode, runtime_info, tray_menu_bounds, tray_menu_flyout_canvas_bounds,
+        validate_recycle_source,
     };
     use std::path::{Path, PathBuf};
 
@@ -11643,6 +11682,46 @@ mod tests {
         // work area. Placement must report that instead of dividing by it.
         let placement = plan_window_placement(1200, 760, 0, 0, 0, 0, 1920, 1080, 1.0, 16, 40);
         assert_eq!((placement.width, placement.height), (0, 0));
+    }
+
+    #[test]
+    fn saving_a_normal_window_keeps_its_live_bounds() {
+        let save = plan_saved_window_state(1200, 760, false, false, true, 1920, 1040);
+        assert!(!save.keeps_previous);
+        assert!(!save.maximized);
+        assert_eq!((save.width, save.height), (1200, 760));
+    }
+
+    #[test]
+    fn saving_a_maximized_window_keeps_the_last_normal_size() {
+        // A maximized window reports the whole monitor as its outer size. The
+        // live bounds must be ignored so unmaximizing after relaunch does not
+        // restore that oversized rectangle.
+        let save = plan_saved_window_state(1920, 1040, true, false, true, 1920, 1040);
+        assert!(save.keeps_previous);
+        assert!(save.maximized);
+    }
+
+    #[test]
+    fn saving_a_minimized_window_keeps_the_last_normal_size() {
+        // A minimized window reports the parked position and an empty size.
+        let save = plan_saved_window_state(160, 28, false, true, true, 1920, 1040);
+        assert!(save.keeps_previous);
+        assert!(!save.maximized);
+    }
+
+    #[test]
+    fn saving_a_maximized_window_without_a_previous_file_records_a_fitting_size() {
+        // First close while maximized: there is no normal size to keep, so a
+        // rectangle that fits the monitor is recorded instead.
+        let save = plan_saved_window_state(1920, 1040, true, false, false, 1920, 1040);
+        assert!(!save.keeps_previous);
+        assert!(save.maximized);
+        assert_eq!((save.width, save.height), (1440, 900));
+
+        // A small monitor still bounds it.
+        let small = plan_saved_window_state(1024, 600, true, false, false, 1024, 600);
+        assert_eq!((small.width, small.height), (1024, 600));
     }
 
     #[test]
