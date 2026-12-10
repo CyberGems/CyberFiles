@@ -18,7 +18,7 @@
     "version:check": "node scripts/check-versions.mjs",
     "window:state": "node scripts/window-state.mjs",
     "test": "npm run test:unit",
-    "test:unit": "tsx --test src/utils/fileSystem.test.ts src/utils/externalDrop.test.ts src/utils/searchIndex.test.ts src/utils/folderStylePreferences.test.ts src/utils/mouseGesture.test.ts src/utils/folderIconPreferences.test.ts src/utils/systemIntegration.test.ts src/utils/locations.test.ts src/utils/fileAttributes.test.ts src/utils/tabBarScroll.test.ts src/utils/recentFiles.test.ts src/utils/filterHistory.test.ts && node --test scripts/check-i18n.test.mjs scripts/windowState.test.mjs scripts/versionCheck.test.mjs scripts/lightTheme.test.mjs scripts/viteDev.test.mjs scripts/languageSync.test.mjs",
+    "test:unit": "tsx --test src/utils/fileSystem.test.ts src/utils/externalDrop.test.ts src/utils/searchIndex.test.ts src/utils/folderStylePreferences.test.ts src/utils/mouseGesture.test.ts src/utils/folderIconPreferences.test.ts src/utils/systemIntegration.test.ts src/utils/locations.test.ts src/utils/fileAttributes.test.ts src/utils/tabBarScroll.test.ts src/utils/recentFiles.test.ts src/utils/filterHistory.test.ts src/utils/nativeFsMapping.test.ts src/utils/workspaceProfiles.test.ts src/utils/recoverySnapshot.test.ts && node --test scripts/check-i18n.test.mjs scripts/windowState.test.mjs scripts/versionCheck.test.mjs scripts/lightTheme.test.mjs scripts/viteDev.test.mjs scripts/languageSync.test.mjs",
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
     "build:installer": "tauri build --bundles nsis",
     "build:portable": "tauri build --no-bundle && npm run package:portable",

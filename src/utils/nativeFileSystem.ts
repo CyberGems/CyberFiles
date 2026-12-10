@@ -1,8 +1,15 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
-import { NETWORK_PATH, RECYCLE_BIN_PATH, SYSTEM_HOME_PATH, type DriveInfo, type FileItem, type NetworkResource } from '../types';
-import { detectFileType, getFileExtension } from './fileSystem';
-import { formatLocalDateTime } from './dateTime';
+import { type DriveInfo, type FileItem, type NetworkResource } from '../types';
+import {
+  mapNativeEntries,
+  mapRecycleBinEntries,
+  normalizeAddressTargetKind,
+  shellMenuPoint,
+  shellPathsFor,
+  type NativeFolderEntry,
+  type NativeRecycleBinEntry,
+} from './nativeFsMapping';
 
 export const MAX_PDF_PREVIEW_BYTES = 100 * 1024 * 1024;
 
@@ -13,18 +20,6 @@ export function isTauriDesktop() {
 export async function readNativeClipboardText(): Promise<string> {
   if (!isTauriDesktop()) return '';
   return invoke<string>('read_clipboard_text');
-}
-
-interface NativeFolderEntry {
-  name: string;
-  path: string;
-  isFolder: boolean;
-  isHidden: boolean;
-  isReadOnly?: boolean;
-  isSystem?: boolean;
-  size: number;
-  modifiedMs: number | null;
-  createdMs: number | null;
 }
 
 export interface NativeFileIconRequest {
@@ -116,15 +111,6 @@ export interface RecycleBinDeleteResult {
   failures: Array<{ path: string; error: string }>;
 }
 
-interface NativeRecycleBinEntry {
-  id: string;
-  name: string;
-  originalPath: string | null;
-  isFolder: boolean;
-  size: number;
-  deletedAtMs: number | null;
-}
-
 interface LoadedRecycleBin {
   entries: NativeRecycleBinEntry[];
   hasMore: boolean;
@@ -186,23 +172,6 @@ export interface NativeCreatedImage {
   size: number;
   modifiedMs: number | null;
   createdMs: number | null;
-}
-
-function mapNativeEntries(entries: NativeFolderEntry[]): FileItem[] {
-  return entries.map(entry => ({
-    id: `native-${encodeURIComponent(entry.path.toLowerCase())}`,
-    name: entry.name,
-    path: entry.path,
-    isFolder: entry.isFolder,
-    attributes: `${entry.isReadOnly ? 'R' : ''}${entry.isHidden ? 'H' : ''}${entry.isSystem ? 'S' : ''}`,
-    type: detectFileType(entry.name, entry.isFolder),
-    size: entry.size,
-    modifiedDate: formatLocalDateTime(entry.modifiedMs),
-    createdDate: formatLocalDateTime(entry.createdMs),
-    modifiedAtMs: entry.modifiedMs ?? undefined,
-    createdAtMs: entry.createdMs ?? undefined,
-    extension: entry.isFolder ? '' : getFileExtension(entry.name),
-  }));
 }
 
 export async function loadNativeTextPreview(path: string): Promise<string> {
@@ -437,19 +406,7 @@ export async function getNativeRecycleBinStatus(): Promise<RecycleBinStatus> {
 export async function listNativeRecycleBin(offset = 0): Promise<{ entries: FileItem[]; hasMore: boolean; nextOffset: number }> {
   const result = await invoke<LoadedRecycleBin>('list_recycle_bin', { offset });
   return {
-    entries: result.entries.map(entry => ({
-      id: `recycle-bin-${encodeURIComponent(entry.id.toLowerCase())}`,
-      name: entry.name,
-      path: entry.originalPath ?? '',
-      originalPath: entry.originalPath ?? undefined,
-      recycleBinId: entry.id,
-      isFolder: entry.isFolder,
-      type: detectFileType(entry.name, entry.isFolder),
-      size: entry.size,
-      modifiedDate: formatLocalDateTime(entry.deletedAtMs),
-      modifiedAtMs: entry.deletedAtMs ?? undefined,
-      extension: entry.isFolder ? '' : getFileExtension(entry.name),
-    })),
+    entries: mapRecycleBinEntries(result.entries),
     hasMore: result.hasMore,
     nextOffset: result.nextOffset,
   };
@@ -478,18 +435,12 @@ export async function openNativeRecycleBinInExplorer(): Promise<void> {
 /* CyberFiles' virtual locations have Shell namespace equivalents, so their rows can
    hand Explorer's own context menu too. Recents stays out: CyberFiles tracks files it
    opened itself, not the Windows Recent shell folder. */
-const VIRTUAL_SHELL_PARSING_NAMES: Record<string, string> = {
-  [SYSTEM_HOME_PATH]: '::{20D04FE0-3AEA-1069-A2D8-08002B30309D}',
-  [NETWORK_PATH]: '::{F02C1A0D-BD21-4E75-9E85-5BCB4F52F3BE}',
-  [RECYCLE_BIN_PATH]: '::{645FF040-5081-101B-9F08-00AA002F954E}',
-};
 
 /** Shows the real Windows Shell context menu (Explorer's own, including third-party
     extensions) for the paths at the given physical screen coordinates. Virtual
     locations are translated to their Shell namespace parsing names first. */
 export async function showNativeShellContextMenu(paths: string[], x: number, y: number): Promise<void> {
-  const shellPaths = paths.map(path => VIRTUAL_SHELL_PARSING_NAMES[path] ?? path);
-  await invoke('show_shell_context_menu', { paths: shellPaths, x: Math.round(x), y: Math.round(y) });
+  await invoke('show_shell_context_menu', { paths: shellPathsFor(paths), ...shellMenuPoint(x, y) });
 }
 
 export interface NativeShellMenuEntry {
@@ -512,8 +463,7 @@ export interface BuiltNativeShellMenu {
     model; the Shell-side object stays alive on a dedicated STA host until dropped, so
     the frontend can render the entries in its own styled menus and invoke verbs. */
 export async function buildNativeShellMenu(paths: string[], x: number, y: number): Promise<BuiltNativeShellMenu> {
-  const shellPaths = paths.map(path => VIRTUAL_SHELL_PARSING_NAMES[path] ?? path);
-  return invoke<BuiltNativeShellMenu>('build_shell_context_menu', { paths: shellPaths, x: Math.round(x), y: Math.round(y) });
+  return invoke<BuiltNativeShellMenu>('build_shell_context_menu', { paths: shellPathsFor(paths), ...shellMenuPoint(x, y) });
 }
 
 export async function invokeNativeShellMenuVerb(token: number, verbId: number): Promise<void> {
@@ -550,7 +500,7 @@ export async function describeNativeAddressTarget(path: string): Promise<Address
     'describe_address_target',
     { path },
   );
-  const kind = result.kind === 'folder' || result.kind === 'file' ? result.kind : 'other';
+  const kind = normalizeAddressTargetKind(result.kind);
   return { kind, resolvedPath: result.resolvedPath, isOther: result.isOther };
 }
 
