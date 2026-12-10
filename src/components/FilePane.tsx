@@ -3006,10 +3006,18 @@ export const FilePane: React.FC<FilePaneProps> = ({
     };
     /* Dropping on the address bar means "take me where this lives", not
        "copy it here", so it is resolved before the folder destinations and
-       never reports a copy or move target. */
+       never reports a copy or move target. A breadcrumb segment inside the bar
+       is an explicit folder destination and keeps its copy or move behaviour:
+       only the empty part of the bar navigates. */
     const resolveAddressBarDrop = (hit: Element | null) => {
       const bar = hit instanceof Element ? hit.closest<HTMLElement>('[data-address-bar-drop]') : null;
       if (!bar) return null;
+      const explicit = hit instanceof Element
+        ? hit.closest<HTMLElement>('[data-file-drop-path], [data-file-drop-raw-path]')
+        : null;
+      /* The pane wrapper carries a drop path too and sits above the bar, so it
+         only counts when it is nested inside the bar (a breadcrumb segment). */
+      if (explicit && bar.contains(explicit)) return null;
       const plan = planAddressBarDrop(
         payload.items.map(item => ({ path: item.path, isFolder: item.isFolder })),
       );

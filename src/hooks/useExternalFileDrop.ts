@@ -329,9 +329,14 @@ export function useExternalFileDrop({
       /* The address bar is checked before the pane markers: it sits inside the
          pane, so the pane-level drop path would otherwise claim the drop and
          copy the items instead of showing their folder. Its own marker carries
-         no writable path; the destination comes from what was dropped. */
+         no writable path; the destination comes from what was dropped. A
+         breadcrumb segment inside the bar is an explicit folder destination
+         and keeps its copy or move behaviour. */
       const addressBar = hit.closest<HTMLElement>('[data-address-bar-drop]');
-      if (addressBar) {
+      const breadcrumbInsideBar = addressBar
+        ? hit.closest<HTMLElement>('[data-file-drop-path], [data-file-drop-raw-path]')
+        : null;
+      if (addressBar && !(breadcrumbInsideBar && addressBar.contains(breadcrumbInsideBar))) {
         const plan = planAddressBarDrop(typedEntries(paths));
         return {
           element: plan.kind === 'navigate' ? addressBar : null,

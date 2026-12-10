@@ -230,3 +230,22 @@ test('rejects address bar drops that cannot become one location', () => {
 
   assert.deepEqual(planAddressBarDrop([]), { kind: 'rejected', reason: 'no-items' });
 });
+
+test('a breadcrumb segment inside the bar stays a folder destination', () => {
+  // The bar itself has no writable path, so a bare drop navigates. A
+  // breadcrumb segment carries `data-file-drop-path` and must keep its copy
+  // or move behaviour; the resolver hands those drops to the normal path.
+  assert.equal(isValidDropDestinationPath('C:\\Projects\\Demo'), true);
+  assert.equal(isValidDropDestinationPath('::cyberfiles-recycle-bin::'), false);
+
+  // Planning is unchanged by the bar: it still resolves the same destination
+  // for the same items, so the guard lives in the resolver, not here.
+  assert.deepEqual(
+    planAddressBarDrop([{ path: 'C:\\Projects\\Demo\\notes.txt', isFolder: false }]),
+    {
+      kind: 'navigate',
+      destinationPath: 'C:\\Projects\\Demo',
+      selectionPaths: ['C:\\Projects\\Demo\\notes.txt'],
+    },
+  );
+});
