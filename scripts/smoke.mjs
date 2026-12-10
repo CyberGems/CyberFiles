@@ -251,3 +251,34 @@ if (browserSmoke.length) {
   process.exit(1);
 }
 console.log('SMOKE PASS the interface renders in a browser and the desktop build never shows the preview band');
+
+// Dropping on the address bar navigates, but a breadcrumb segment inside it is
+// an explicit folder destination and must keep copy/move. Both drag resolvers
+// carry that guard, and dropping either one silently makes breadcrumb drops
+// navigate instead of copying. The rule lives in DOM code no unit test can
+// reach, so the two guards are asserted here.
+const paneSource = fs.readFileSync('src/components/FilePane.tsx', 'utf8');
+const dropHookSource = fs.readFileSync('src/hooks/useExternalFileDrop.ts', 'utf8');
+const dropResolutionSmoke = [];
+// The pane resolver must bail out for an explicit destination nested in the bar.
+const paneGuard = /if \(explicit && bar\.contains\(explicit\)\) return null;/.test(paneSource);
+if (!paneGuard) {
+  dropResolutionSmoke.push(
+    'src/components/FilePane.tsx lost the guard that keeps breadcrumb segments inside the bar as copy/move targets',
+  );
+}
+// The native resolver must do the same, using its own variable names.
+const hookGuard =
+  /const breadcrumbInsideBar = addressBar[\s\S]{0,200}?hit\.closest<HTMLElement>\('\[data-file-drop-path\], \[data-file-drop-raw-path\]'\)/.test(dropHookSource)
+  && /addressBar\.contains\(breadcrumbInsideBar\)/.test(dropHookSource);
+if (!hookGuard) {
+  dropResolutionSmoke.push(
+    'src/hooks/useExternalFileDrop.ts lost the guard that keeps breadcrumb segments inside the bar as copy/move targets',
+  );
+}
+if (dropResolutionSmoke.length) {
+  console.error('SMOKE FAIL address bar drop precedence:');
+  for (const problem of dropResolutionSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS breadcrumb segments keep copy and move while the empty bar navigates');
