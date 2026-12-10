@@ -55,7 +55,7 @@ import { isDedicatedLayoutPath } from '../utils/locations';
 import { formatDateTimeForDisplay, type DateFormatMode } from '../utils/dateTime';
 import { listerTextScaleFactor, LISTER_TEXT_SCALE_CSS_VAR, type ListerTextScale } from '../utils/listerTextScale';
 import { formatFileSize, getFileExtension, getParentPath, getPortablePathSegments, isPathOnUnavailableDrive, isPathOnUnavailablePortableDevice, isPortableDeviceRoot, isPortablePath, isPortableStorageRoot, isSameOrDescendantPath, isUncPath, isUncServerRoot, normalizeDriveLetter, normalizeWindowsPath, PORTABLE_PATH_PREFIX } from '../utils/fileSystem';
-import { isValidDropDestinationPath, filterOutboundDraggablePaths } from '../utils/externalDrop';
+import { isValidDropDestinationPath, filterOutboundDraggablePaths, planAddressBarDrop, type AddressBarDropEntry } from '../utils/externalDrop';
 import { cancelNativeFolderSizeCalculation, getNativeFileIcons, getNativeFileThumbnails, isTauriDesktop, loadNativeImageThumbnail, loadNativeMediaPreviewUrl, startNativeFolderSizeCalculation, type NativeFileIconRequest, type WindowsSpecialFolder } from '../utils/nativeFileSystem';
 import { formatFolderContentLabel, loadFolderContentSummary, type FolderContentSummary } from '../utils/folderContent';
 import { advanceMouseGesturePath, MOUSE_GESTURE_MIN_DISTANCE, type MouseGesturePath } from '../utils/mouseGesture';
@@ -160,6 +160,10 @@ interface FilePaneProps {
   onBackgroundClick: (e: React.MouseEvent, pane: 'left' | 'right') => void;
   onBackgroundDoubleClick: (e: React.MouseEvent, pane: 'left' | 'right') => void;
   onDropFiles: (droppedItems: DraggedFileItem[], targetFolder: string, sourcePane: 'left' | 'right', operation: FileDropOperation) => void;
+  /* Dropping items on the address bar means "take me where these live"; the
+     pane routes them to the app, which owns navigation and selection. Items
+     dragged from a pane carry their type, so no native probe is needed. */
+  onDropOnAddressBar: (entries: AddressBarDropEntry[]) => void;
   onStartOutboundDrag?: (items: DraggedFileItem[], sourcePane: 'left' | 'right') => void;
   onInlineRename: (itemId: string, newName: string, paneId: 'left' | 'right') => void;
   renameRequest: { requestId: number; itemId: string; paneId: 'left' | 'right' } | null;
@@ -1033,6 +1037,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   onBackgroundClick,
   onBackgroundDoubleClick,
   onDropFiles,
+  onDropOnAddressBar,
   onStartOutboundDrag,
   onInlineRename,
   renameRequest,
@@ -2963,25 +2968,29 @@ export const FilePane: React.FC<FilePaneProps> = ({
       dragGhost = ghost;
       return ghost;
     };
-    const updateDragGhost = (clientX: number, clientY: number, target: { element: HTMLElement; destinationPath: string } | null, operation: FileDropOperation) => {
+    const updateDragGhost = (clientX: number, clientY: number, target: { element: HTMLElement | null; destinationPath: string | null; navigation?: unknown } | null, operation: FileDropOperation) => {
       const ghost = createDragGhost();
-      ghost.dataset.allowed = target ? 'true' : 'false';
+      const isNavigation = Boolean(target && target.navigation);
+      ghost.dataset.allowed = target && target.element ? 'true' : 'false';
       ghost.dataset.operation = operation;
       const action = ghost.querySelector<HTMLElement>('.cyberfiles-file-drag-ghost-action');
       if (action) {
-        action.textContent = target
-          ? target.destinationPath === RECYCLE_BIN_PATH
-            ? t.pane.dragSendToRecycleBin
-            : (operation === 'copy' ? t.pane.dragCopyTo : t.pane.dragMoveTo).replace('{target}', target.destinationPath)
+        action.textContent = target && target.destinationPath
+          ? isNavigation
+            ? t.pane.dragGoToFolder.replace('{target}', target.destinationPath)
+            : target.destinationPath === RECYCLE_BIN_PATH
+              ? t.pane.dragSendToRecycleBin
+              : (operation === 'copy' ? t.pane.dragCopyTo : t.pane.dragMoveTo).replace('{target}', target.destinationPath)
           : t.pane.dragNotAllowed;
       }
       const maxLeft = Math.max(8, window.innerWidth - ghost.offsetWidth - 8);
       const maxTop = Math.max(8, window.innerHeight - ghost.offsetHeight - 8);
       ghost.style.left = `${Math.min(clientX + 18, maxLeft)}px`;
       ghost.style.top = `${Math.min(clientY + 20, maxTop)}px`;
-      document.body.classList.toggle('cyberfiles-file-pointer-drag-invalid', !target);
-      document.body.classList.toggle('cyberfiles-file-pointer-drag-copy', Boolean(target) && operation === 'copy');
-      document.body.classList.toggle('cyberfiles-file-pointer-drag-move', Boolean(target) && operation === 'move');
+      const allowedTarget = Boolean(target && target.element);
+      document.body.classList.toggle('cyberfiles-file-pointer-drag-invalid', !allowedTarget);
+      document.body.classList.toggle('cyberfiles-file-pointer-drag-copy', allowedTarget && !isNavigation && operation === 'copy');
+      document.body.classList.toggle('cyberfiles-file-pointer-drag-move', allowedTarget && !isNavigation && operation === 'move');
     };
 
     const clearTabActivationTimer = () => {
@@ -2995,15 +3004,30 @@ export const FilePane: React.FC<FilePaneProps> = ({
       highlightedTarget = target;
       highlightedTarget?.classList.add('cyberfiles-file-drop-target');
     };
+    /* Dropping on the address bar means "take me where this lives", not
+       "copy it here", so it is resolved before the folder destinations and
+       never reports a copy or move target. */
+    const resolveAddressBarDrop = (hit: Element | null) => {
+      const bar = hit instanceof Element ? hit.closest<HTMLElement>('[data-address-bar-drop]') : null;
+      if (!bar) return null;
+      const plan = planAddressBarDrop(
+        payload.items.map(item => ({ path: item.path, isFolder: item.isFolder })),
+      );
+      return plan.kind === 'navigate'
+        ? { element: bar, destinationPath: plan.destinationPath, navigation: plan }
+        : { element: null, destinationPath: null, navigation: plan };
+    };
     const resolveDropTarget = (clientX: number, clientY: number, operation: FileDropOperation) => {
       const hit = document.elementFromPoint(clientX, clientY);
+      const addressTarget = resolveAddressBarDrop(hit);
+      if (addressTarget) return addressTarget;
       /* The Recycle Bin row is a virtual location without a real path, so it carries its own
          marker attribute and is resolved before the folder-based drop destinations. */
       const recycleTarget = hit instanceof Element ? hit.closest<HTMLElement>('[data-file-drop-recycle-bin]') : null;
       if (recycleTarget) {
         const canRecycle = payload.items.every(item =>
           !isPortableDeviceRoot(item.path) && !/^[a-zA-Z]:\\$/i.test(item.path));
-        return canRecycle ? { element: recycleTarget, destinationPath: RECYCLE_BIN_PATH } : null;
+        return canRecycle ? { element: recycleTarget, destinationPath: RECYCLE_BIN_PATH, navigation: null } : null;
       }
       const element = hit instanceof Element ? hit.closest<HTMLElement>('[data-file-drop-path], [data-file-drop-raw-path]') : null;
       const destinationPath = element?.dataset.fileDropPath;
@@ -3011,7 +3035,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
       const normalizedDestination = normalizeWindowsPath(destinationPath).toLowerCase();
       if (operation === 'move' && normalizedDestination === normalizeWindowsPath(payload.sourcePath).toLowerCase()) return null;
       if (payload.items.some(source => source.isFolder && isSameOrDescendantPath(destinationPath, source.path))) return null;
-      return { element, destinationPath };
+      return { element, destinationPath, navigation: null };
     };
     const updateTabActivation = (target: HTMLElement | null) => {
       const tabKey = target?.dataset.fileDropTabId || null;
@@ -3110,7 +3134,11 @@ export const FilePane: React.FC<FilePaneProps> = ({
       pointerEvent.preventDefault();
       pointerEvent.stopPropagation();
       window.setTimeout(() => { suppressFileClickRef.current = false; }, 0);
-      if (target) onDropFiles(payload.items, target.destinationPath, payload.sourcePane, requestedOperation);
+      if (target?.navigation) {
+        onDropOnAddressBar(payload.items.map(item => ({ path: item.path, isFolder: item.isFolder })));
+      } else if (target && target.destinationPath) {
+        onDropFiles(payload.items, target.destinationPath, payload.sourcePane, requestedOperation);
+      }
     };
     const cancelPointerDrag = (pointerEvent: PointerEvent) => {
       if (pointerEvent.pointerId !== pointerId || handedOffToNative) return;
@@ -4606,6 +4634,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
             }
           }}
           onContextMenu={handleAddressBarContextMenu}
+          data-address-bar-drop={!isRecycleBin && !isRecentLocation ? 'true' : undefined}
           className={`cyberfiles-address-bar flex-1 min-w-0 flex h-9 min-h-9 items-center bg-neutral-950 px-2 rounded-full border border-neutral-800 overflow-hidden ${!isRecycleBin && !isRecentLocation ? 'cursor-text hover:border-neutral-700' : 'cursor-default'}`}
         >
           {isEditingPath ? (

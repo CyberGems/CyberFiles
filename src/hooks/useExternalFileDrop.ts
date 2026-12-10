@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { FileDropOperation, RECYCLE_BIN_PATH, type TabSizePreferences } from '../types';
-import { isTauriDesktop } from '../utils/nativeFileSystem';
+import { isTauriDesktop, describeNativeAddressTarget } from '../utils/nativeFileSystem';
 import { isPortableDeviceRoot } from '../utils/fileSystem';
 import {
   canDropExternalPathsOnDestination,
   getExternalDragLeafName,
   normalizeExternalDroppedPaths,
+  planAddressBarDrop,
   resolveExternalDropOperation,
+  type AddressBarDropEntry,
+  type AddressBarDropPlan,
   type ExternalDropRejectionReason,
 } from '../utils/externalDrop';
 import { dismissAllTooltips } from '../components/Tooltip';
@@ -23,7 +26,7 @@ interface ExternalFileDragEventPayload {
   altKey: boolean;
 }
 
-export type ExternalInvalidDropReason = ExternalDropRejectionReason | 'invalid-pane';
+export type ExternalInvalidDropReason = ExternalDropRejectionReason | 'invalid-pane' | 'mixed-folders';
 
 interface UseExternalFileDropOptions {
   enabled?: boolean;
@@ -33,6 +36,7 @@ interface UseExternalFileDropOptions {
     dragMoveTo: string;
     dragSendToRecycleBin: string;
     dragNotAllowed: string;
+    dragGoToFolder: string;
     dragModifierHint: string;
   };
   onDropExternalFiles: (
@@ -41,6 +45,11 @@ interface UseExternalFileDropOptions {
     operation: FileDropOperation,
     targetPane?: 'left' | 'right',
   ) => void;
+  /* Dropping on the address bar navigates instead of copying: the bar names a
+     folder, so the drop is interpreted as "show me this location". A drag that
+     starts outside the app reports only paths, so the type is left unknown and
+     the app resolves it before planning. */
+  onDropOnAddressBar?: (entries: AddressBarDropEntry[], targetPane?: 'left' | 'right') => void;
   onInvalidDrop?: (reason: ExternalInvalidDropReason, operation: FileDropOperation) => void;
 }
 
@@ -82,10 +91,11 @@ export function useExternalFileDrop({
   tabSizePreferences,
   labels,
   onDropExternalFiles,
+  onDropOnAddressBar,
   onInvalidDrop,
 }: UseExternalFileDropOptions) {
-  const optionsRef = useRef({ tabSizePreferences, labels, onDropExternalFiles, onInvalidDrop });
-  optionsRef.current = { tabSizePreferences, labels, onDropExternalFiles, onInvalidDrop };
+  const optionsRef = useRef({ tabSizePreferences, labels, onDropExternalFiles, onDropOnAddressBar, onInvalidDrop });
+  optionsRef.current = { tabSizePreferences, labels, onDropExternalFiles, onDropOnAddressBar, onInvalidDrop };
 
   useEffect(() => {
     if (!enabled || !isTauriDesktop()) return;
@@ -99,6 +109,30 @@ export function useExternalFileDrop({
     let hoveredTabKey: string | null = null;
     let scrollRafId: number | null = null;
     let scrollState: { viewport: HTMLElement; dx: number; dy: number } | null = null;
+    /* A drag that starts outside the app reports only paths. The address bar
+       needs to know which of them are folders, so the type is resolved once
+       per path and reused for the rest of the drag. A path whose lookup has
+       not answered yet stays unknown instead of being guessed as a file. */
+    const folderTypeCache = new Map<string, boolean>();
+    const pendingTypeLookups = new Set<string>();
+    const cacheKey = (path: string) => path.trim().toLowerCase();
+
+    const resolveDraggedTypes = (paths: string[]) => {
+      for (const path of paths) {
+        const key = cacheKey(path);
+        if (folderTypeCache.has(key) || pendingTypeLookups.has(key)) continue;
+        pendingTypeLookups.add(key);
+        void describeNativeAddressTarget(path)
+          .then(target => { folderTypeCache.set(key, target.kind === 'folder'); })
+          .catch(() => { /* Unreadable paths stay unknown and are left out later. */ })
+          .finally(() => { pendingTypeLookups.delete(key); });
+      }
+    };
+
+    const typedEntries = (paths: string[]): AddressBarDropEntry[] => paths.map(path => {
+      const known = folderTypeCache.get(cacheKey(path));
+      return known === undefined ? { path } : { path, isFolder: known };
+    });
 
     const clearTabActivationTimer = () => {
       if (tabActivationTimer !== null) {
@@ -209,23 +243,26 @@ export function useExternalFileDrop({
       destinationPath: string | null,
       allowed: boolean,
       operation: FileDropOperation,
+      isNavigation = false,
     ) => {
       const { labels: currentLabels } = optionsRef.current;
       const ghost = ensureDragGhost(paths);
       ghost.dataset.allowed = allowed ? 'true' : 'false';
-      ghost.dataset.operation = operation;
+      ghost.dataset.operation = isNavigation ? 'navigate' : operation;
 
       const action = ghost.querySelector<HTMLElement>('.cyberfiles-file-drag-ghost-action');
       if (action) {
         action.textContent = allowed && destinationPath
-          ? destinationPath === RECYCLE_BIN_PATH
-            ? currentLabels.dragSendToRecycleBin
-            : (operation === 'copy' ? currentLabels.dragCopyTo : currentLabels.dragMoveTo).replace('{target}', destinationPath)
+          ? isNavigation
+            ? currentLabels.dragGoToFolder.replace('{target}', destinationPath)
+            : destinationPath === RECYCLE_BIN_PATH
+              ? currentLabels.dragSendToRecycleBin
+              : (operation === 'copy' ? currentLabels.dragCopyTo : currentLabels.dragMoveTo).replace('{target}', destinationPath)
           : currentLabels.dragNotAllowed;
       }
       const hint = ghost.querySelector<HTMLElement>('.cyberfiles-file-drag-ghost-hint');
       if (hint) {
-        const showModifierHint = allowed && destinationPath !== RECYCLE_BIN_PATH;
+        const showModifierHint = allowed && !isNavigation && destinationPath !== RECYCLE_BIN_PATH;
         hint.textContent = showModifierHint ? currentLabels.dragModifierHint : '';
         hint.style.display = showModifierHint ? '' : 'none';
       }
@@ -277,9 +314,32 @@ export function useExternalFileDrop({
         return {
           element: null as HTMLElement | null,
           destinationPath: null as string | null,
+          navigation: null as AddressBarDropPlan | null,
           targetPane: undefined as 'left' | 'right' | undefined,
           operation: 'copy' as FileDropOperation,
           allowed: false,
+          invalidReason: undefined as ExternalInvalidDropReason | undefined,
+        };
+      }
+
+      const paneAttr = hit.closest<HTMLElement>('[data-file-drop-pane]')?.dataset.fileDropPane;
+      const hitPane: 'left' | 'right' | undefined =
+        paneAttr === 'left' ? 'left' : paneAttr === 'right' ? 'right' : undefined;
+
+      /* The address bar is checked before the pane markers: it sits inside the
+         pane, so the pane-level drop path would otherwise claim the drop and
+         copy the items instead of showing their folder. Its own marker carries
+         no writable path; the destination comes from what was dropped. */
+      const addressBar = hit.closest<HTMLElement>('[data-address-bar-drop]');
+      if (addressBar) {
+        const plan = planAddressBarDrop(typedEntries(paths));
+        return {
+          element: plan.kind === 'navigate' ? addressBar : null,
+          destinationPath: plan.kind === 'navigate' ? plan.destinationPath : null,
+          navigation: plan,
+          targetPane: hitPane,
+          operation: 'copy' as FileDropOperation,
+          allowed: plan.kind === 'navigate',
           invalidReason: undefined as ExternalInvalidDropReason | undefined,
         };
       }
@@ -294,6 +354,7 @@ export function useExternalFileDrop({
         return {
           element: canRecycle ? recycleElement : null,
           destinationPath: RECYCLE_BIN_PATH,
+          navigation: null,
           targetPane: undefined as 'left' | 'right' | undefined,
           operation: 'move' as FileDropOperation,
           allowed: canRecycle,
@@ -302,9 +363,7 @@ export function useExternalFileDrop({
       }
 
       const element = hit.closest<HTMLElement>('[data-file-drop-path], [data-file-drop-raw-path]');
-      const paneAttr = (element ?? hit).closest<HTMLElement>('[data-file-drop-pane]')?.dataset.fileDropPane;
-      const targetPane: 'left' | 'right' | undefined =
-        paneAttr === 'left' ? 'left' : paneAttr === 'right' ? 'right' : undefined;
+      const targetPane = hitPane;
       const destinationPath = element?.dataset.fileDropPath || null;
       const rawPath = element?.dataset.fileDropRawPath || destinationPath;
 
@@ -315,6 +374,7 @@ export function useExternalFileDrop({
         return {
           element: null,
           destinationPath: null,
+          navigation: null,
           targetPane,
           operation: 'copy' as FileDropOperation,
           allowed: false,
@@ -330,6 +390,7 @@ export function useExternalFileDrop({
       return {
         element: validation.allowed ? element : null,
         destinationPath,
+        navigation: null,
         targetPane,
         operation,
         allowed: validation.allowed,
@@ -370,6 +431,7 @@ export function useExternalFileDrop({
       if (payload.kind === 'enter') {
         dismissAllTooltips();
         activePaths = normalizeExternalDroppedPaths(payload.paths);
+        resolveDraggedTypes(activePaths);
       }
 
       const pathsForOperation = payload.kind === 'drop' && payload.paths.length > 0
@@ -390,7 +452,14 @@ export function useExternalFileDrop({
 
       if (payload.kind === 'drop') {
         cleanup();
-        if (resolution.allowed && resolution.destinationPath) {
+        if (resolution.navigation?.kind === 'navigate') {
+          optionsRef.current.onDropOnAddressBar?.(typedEntries(pathsForOperation), resolution.targetPane);
+        } else if (resolution.navigation?.kind === 'rejected') {
+          optionsRef.current.onInvalidDrop?.(
+            resolution.navigation.reason === 'mixed-folders' ? 'mixed-folders' : 'invalid-pane',
+            resolution.operation,
+          );
+        } else if (resolution.allowed && resolution.destinationPath) {
           optionsRef.current.onDropExternalFiles(
             pathsForOperation,
             resolution.destinationPath,
@@ -411,6 +480,7 @@ export function useExternalFileDrop({
         resolution.destinationPath,
         resolution.allowed,
         resolution.operation,
+        Boolean(resolution.navigation),
       );
     }).then(stop => {
       if (cancelled) stop();

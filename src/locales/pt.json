@@ -317,7 +317,9 @@
     "viewing": "Exibindo «{name}»",
     "browserPreviewNotice": "App de desktop para Windows. Esta janela do navegador serve apenas para inspecionar a interface: as operações de arquivo, a bandeja e o atualizador exigem a versão desktop.",
     "addressNotFolderOrFile": "O endereço não é uma pasta nem um arquivo.",
-    "addressNotFound": "Esse endereço não existe."
+    "addressNotFound": "Esse endereço não existe.",
+    "addressDropMixedFolders": "Esses itens estão em pastas diferentes. Solte uma única pasta ou itens de uma mesma pasta.",
+    "addressDropNoItems": "Aqui não há nada que possa ser mostrado em um painel."
   },
   "batchRename": {
     "title": "Rebatizado Estúdio",
@@ -1029,6 +1031,7 @@
     "dragMoveTo": "Mover para {target}",
     "dragSendToRecycleBin": "Enviar para Lixeira",
     "dragNotAllowed": "Drop não permitido",
+    "dragGoToFolder": "Ir para {target}",
     "dragModifierHint": "Ctrl: copiar · Shift: mover",
     "itemTooltipModifiedDate": "Modificado: {date}",
     "itemTooltipRecentActivity": "Criado ou modificado nas últimas 24 horas",

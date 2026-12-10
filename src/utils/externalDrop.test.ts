@@ -7,6 +7,7 @@ import {
   getVolumeTransferKey,
   isValidDropDestinationPath,
   normalizeExternalDroppedPaths,
+  planAddressBarDrop,
   resolveExternalDropOperation,
 } from './externalDrop';
 
@@ -139,4 +140,93 @@ test('keeps portable staging cache drags as copy and filters outbound draggable 
       'C:\\Projects\\Demo',
     ],
   );
+});
+
+test('plans an address bar drop as a navigation to the folder that holds the items', () => {
+  // A folder is entered directly.
+  assert.deepEqual(
+    planAddressBarDrop([{ path: 'C:\\Projects\\Demo', isFolder: true }]),
+    { kind: 'navigate', destinationPath: 'C:\\Projects\\Demo', selectionPaths: [] },
+  );
+
+  // A file takes the pane to its parent folder and leaves the file selected.
+  assert.deepEqual(
+    planAddressBarDrop([{ path: 'C:\\Users\\Carlos\\Desktop\\report.txt', isFolder: false }]),
+    {
+      kind: 'navigate',
+      destinationPath: 'C:\\Users\\Carlos\\Desktop',
+      selectionPaths: ['C:\\Users\\Carlos\\Desktop\\report.txt'],
+    },
+  );
+
+  // Several files in one folder arrive together and all stay selected.
+  assert.deepEqual(
+    planAddressBarDrop([
+      { path: 'C:\\Users\\Carlos\\Pictures\\a.png', isFolder: false },
+      { path: 'C:\\Users\\Carlos\\Pictures\\b.png', isFolder: false },
+    ]),
+    {
+      kind: 'navigate',
+      destinationPath: 'C:\\Users\\Carlos\\Pictures',
+      selectionPaths: ['C:\\Users\\Carlos\\Pictures\\a.png', 'C:\\Users\\Carlos\\Pictures\\b.png'],
+    },
+  );
+
+  // A folder plus one of its own children resolves to the folder itself, and
+  // only the child is selected once the listing arrives.
+  assert.deepEqual(
+    planAddressBarDrop([
+      { path: 'C:\\Projects\\Demo', isFolder: true },
+      { path: 'C:\\Projects\\Demo\\notes.txt', isFolder: false },
+    ]),
+    {
+      kind: 'navigate',
+      destinationPath: 'C:\\Projects\\Demo',
+      selectionPaths: ['C:\\Projects\\Demo\\notes.txt'],
+    },
+  );
+
+  // Case and trailing separators do not split one destination into two.
+  assert.deepEqual(
+    planAddressBarDrop([
+      { path: 'c:\\projects\\demo\\', isFolder: true },
+      { path: 'C:\\Projects\\Demo\\notes.txt', isFolder: false },
+    ]),
+    {
+      kind: 'navigate',
+      destinationPath: 'c:\\projects\\demo',
+      selectionPaths: ['C:\\Projects\\Demo\\notes.txt'],
+    },
+  );
+});
+
+test('rejects address bar drops that cannot become one location', () => {
+  // Two folders cannot share one pane.
+  assert.deepEqual(
+    planAddressBarDrop([
+      { path: 'C:\\Projects\\One', isFolder: true },
+      { path: 'C:\\Projects\\Two', isFolder: true },
+    ]),
+    { kind: 'rejected', reason: 'mixed-folders' },
+  );
+
+  // Files from different folders are the same conflict.
+  assert.deepEqual(
+    planAddressBarDrop([
+      { path: 'C:\\Projects\\One\\a.txt', isFolder: false },
+      { path: 'C:\\Projects\\Two\\b.txt', isFolder: false },
+    ]),
+    { kind: 'rejected', reason: 'mixed-folders' },
+  );
+
+  // Virtual tokens and UNC server roots never reach the navigation stage.
+  assert.deepEqual(
+    planAddressBarDrop([
+      { path: '::cyberfiles-recycle-bin::', isFolder: true },
+      { path: '\\\\NAS01', isFolder: true },
+    ]),
+    { kind: 'rejected', reason: 'no-items' },
+  );
+
+  assert.deepEqual(planAddressBarDrop([]), { kind: 'rejected', reason: 'no-items' });
 });
