@@ -6028,6 +6028,73 @@ const MIN_WINDOW_WIDTH_LOGICAL: f64 = 500.0;
 const MIN_WINDOW_HEIGHT_LOGICAL: f64 = 480.0;
 const DEFAULT_WINDOW_WORK_AREA_RATIO: f64 = 0.85;
 
+/// Where a restored window lands on its monitor.
+#[derive(Debug, PartialEq)]
+struct WindowPlacement {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    /// The saved size did not fit the monitor, so it was replaced by the default.
+    oversized: bool,
+}
+
+/// Decides the rectangle a restored window uses.
+///
+/// The saved coordinates are deliberately ignored: a state file written on a
+/// monitor that has since been unplugged, resized or moved would otherwise
+/// place the window where the user cannot reach it. Only the saved size
+/// survives, and even that is discarded when it no longer fits the monitor.
+/// The result is always inside the monitor's work area, so restoring can never
+/// hide the window.
+fn plan_window_placement(
+    saved_width: u32,
+    saved_height: u32,
+    work_x: i32,
+    work_y: i32,
+    work_width: u32,
+    work_height: u32,
+    monitor_width: u32,
+    monitor_height: u32,
+    scale: f64,
+    frame_width: u32,
+    frame_height: u32,
+) -> WindowPlacement {
+    if work_width == 0 || work_height == 0 {
+        // A degenerate work area cannot be reasoned about; the caller leaves
+        // the window untouched in that case.
+        return WindowPlacement { x: work_x, y: work_y, width: 0, height: 0, oversized: false };
+    }
+
+    let default_width = ((DEFAULT_WINDOW_WIDTH_LOGICAL * scale).round() as u32)
+        .saturating_add(frame_width)
+        .min(((work_width as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO).round() as u32)
+        .min(work_width);
+    let default_height = ((DEFAULT_WINDOW_HEIGHT_LOGICAL * scale).round() as u32)
+        .saturating_add(frame_height)
+        .min(((work_height as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO).round() as u32)
+        .min(work_height);
+    let oversized = saved_width > monitor_width || saved_height > monitor_height;
+    let requested_width = if oversized { default_width } else { saved_width };
+    let requested_height = if oversized { default_height } else { saved_height };
+    let minimum_width = (((MIN_WINDOW_WIDTH_LOGICAL * scale).round() as u32)
+        .saturating_add(frame_width))
+    .min(work_width)
+    .max(1);
+    let minimum_height = (((MIN_WINDOW_HEIGHT_LOGICAL * scale).round() as u32)
+        .saturating_add(frame_height))
+    .min(work_height)
+    .max(1);
+    let width = requested_width.clamp(minimum_width, work_width);
+    let height = requested_height.clamp(minimum_height, work_height);
+
+    // Center within the work area. The saved coordinates are not used on
+    // purpose: they are the part that goes stale across monitor changes.
+    let x = work_x.saturating_add(work_width.saturating_sub(width) as i32 / 2);
+    let y = work_y.saturating_add(work_height.saturating_sub(height) as i32 / 2);
+    WindowPlacement { x, y, width, height, oversized }
+}
+
 fn window_state_path<R: tauri::Runtime, M: Manager<R>>(app: &M) -> Result<PathBuf, String> {
     app_config_directory(app)
         .map(|directory| directory.join("cyberfiles-window.json"))
@@ -6241,45 +6308,23 @@ fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result
         saved_state = Some(default_window_state(&monitor, frame_width, frame_height));
     }
     let mut state = saved_state.expect("window state was initialized above");
-    let default_width = ((DEFAULT_WINDOW_WIDTH_LOGICAL * monitor.scale_factor()).round() as u32)
-        .saturating_add(frame_width)
-        .min(((work_size.width as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO).round() as u32)
-        .min(work_size.width);
-    let default_height = ((DEFAULT_WINDOW_HEIGHT_LOGICAL * monitor.scale_factor()).round() as u32)
-        .saturating_add(frame_height)
-        .min(((work_size.height as f64) * DEFAULT_WINDOW_WORK_AREA_RATIO).round() as u32)
-        .min(work_size.height);
-    let oversized_for_monitor =
-        state.width > monitor_size.width || state.height > monitor_size.height;
-    let requested_width = if oversized_for_monitor {
-        default_width
-    } else {
-        state.width
-    };
-    let requested_height = if oversized_for_monitor {
-        default_height
-    } else {
-        state.height
-    };
-    let minimum_width = (((MIN_WINDOW_WIDTH_LOGICAL * monitor.scale_factor()).round() as u32)
-        .saturating_add(frame_width))
-    .min(work_size.width)
-    .max(1);
-    let minimum_height = (((MIN_WINDOW_HEIGHT_LOGICAL * monitor.scale_factor()).round() as u32)
-        .saturating_add(frame_height))
-    .min(work_size.height)
-    .max(1);
-    let width = requested_width.clamp(minimum_width, work_size.width);
-    let height = requested_height.clamp(minimum_height, work_size.height);
-    // Keep the selected monitor and restored dimensions, but center each
-    // launch within its work area. This prevents legacy coordinates, often
-    // saved across monitors with different DPI, from straddling displays.
-    let x = work_position
-        .x
-        .saturating_add(work_size.width.saturating_sub(width) as i32 / 2);
-    let y = work_position
-        .y
-        .saturating_add(work_size.height.saturating_sub(height) as i32 / 2);
+    let placement = plan_window_placement(
+        state.width,
+        state.height,
+        work_position.x,
+        work_position.y,
+        work_size.width,
+        work_size.height,
+        monitor_size.width,
+        monitor_size.height,
+        monitor.scale_factor(),
+        frame_width,
+        frame_height,
+    );
+    if placement.width == 0 || placement.height == 0 {
+        return Ok(());
+    }
+    let WindowPlacement { x, y, width, height, oversized: oversized_for_monitor } = placement;
 
     // Normalize saved bounds even when launching maximized. Older state files
     // could retain an oversized restore rectangle, which Windows would reuse
@@ -11563,10 +11608,66 @@ fn main() {
 mod tests {
     use super::{
         canonical_directory, classify_address_target, expand_windows_environment_path,
-        normalize_external_drop_paths, read_view_state_mode, runtime_info, tray_menu_bounds,
-        tray_menu_flyout_canvas_bounds, validate_recycle_source,
+        normalize_external_drop_paths, plan_window_placement, read_view_state_mode, runtime_info,
+        tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
     };
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_restored_window_lands_inside_its_monitor() {
+        // A monitor on the left of the primary one, like a secondary display:
+        // negative x is normal and must not be mistaken for off-screen.
+        let placement = plan_window_placement(
+            1400, 800, // saved size
+            -1920, 0, 1920, 1040, // work area (taskbar takes 40px)
+            1920, 1080, // full monitor
+            1.0, 16, 40, // scale and frame
+        );
+        assert!(!placement.oversized);
+        assert!(placement.x >= -1920, "x {} is left of the work area", placement.x);
+        assert!(placement.x + placement.width as i32 <= 0, "window crosses into the other monitor");
+        assert!(placement.y >= 0);
+        assert!(placement.y + placement.height as i32 <= 1040);
+    }
+
+    #[test]
+    fn a_size_saved_on_a_bigger_monitor_is_replaced() {
+        // The user unplugged a 2560x1440 display and the window state still
+        // asks for that size. It must be replaced, not clamped into a corner.
+        let placement = plan_window_placement(
+            2560, 1440, 0, 0, 1280, 680, 1280, 720, 1.0, 0, 0,
+        );
+        assert!(placement.oversized);
+        assert!(placement.width <= 1280);
+        assert!(placement.height <= 680);
+        assert!(placement.x >= 0 && placement.x + placement.width as i32 <= 1280);
+        assert!(placement.y >= 0 && placement.y + placement.height as i32 <= 680);
+    }
+
+    #[test]
+    fn a_window_never_shrinks_below_the_minimum() {
+        // A tiny saved size is raised to the app minimum, which is capped by
+        // the work area so a small screen still shows the whole window.
+        let placement = plan_window_placement(120, 80, 0, 0, 800, 600, 800, 640, 1.0, 16, 40);
+        assert!(placement.width >= 500 + 16);
+        assert!(placement.height >= 480 + 40);
+        assert!(placement.x + placement.width as i32 <= 800);
+        assert!(placement.y + placement.height as i32 <= 600);
+
+        // On a screen smaller than the minimum, the window fills the work area
+        // instead of overflowing it.
+        let tiny = plan_window_placement(120, 80, 0, 0, 400, 300, 400, 340, 1.0, 16, 40);
+        assert_eq!((tiny.width, tiny.height), (400, 300));
+        assert_eq!((tiny.x, tiny.y), (0, 0));
+    }
+
+    #[test]
+    fn a_degenerate_work_area_leaves_the_window_alone() {
+        // Some remote-session and display-change moments report a zero-sized
+        // work area. Placement must report that instead of dividing by it.
+        let placement = plan_window_placement(1200, 760, 0, 0, 0, 0, 1920, 1080, 1.0, 16, 40);
+        assert_eq!((placement.width, placement.height), (0, 0));
+    }
 
     #[test]
     fn reads_view_state_mode_from_desktop_ini() {
