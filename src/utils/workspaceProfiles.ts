@@ -112,7 +112,15 @@ function clampNumber(value: unknown, fallback: number, min: number, max: number)
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 }
 
-function normalizeColumnLayout(value: unknown): FileColumnLayoutSnapshot {
+/**
+ * Repairs a saved column layout: keeps the order the user dragged, drops
+ * column names the app no longer knows, appends the ones the saved array
+ * omitted, and floors an empty visible list at `name`.
+ *
+ * Both the per-pane preferences and the saved profile snapshots go through
+ * this, so the two copies cannot drift.
+ */
+export function normalizeColumnLayout(value: unknown): FileColumnLayoutSnapshot {
   const raw = value && typeof value === 'object' ? value as Partial<FileColumnLayoutSnapshot> : {};
   // Keep the order the user dragged: the saved array is authoritative for the
   // columns it names, and only the ones it omits are appended. Filtering a

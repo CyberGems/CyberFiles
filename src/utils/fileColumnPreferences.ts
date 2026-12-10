@@ -1,9 +1,10 @@
-import type {
-  FileColumnId,
-  FileColumnLayoutSnapshot,
-  FileColumnWidthsSnapshot,
-  PaneColumnsSnapshot,
-  WorkspacePaneId,
+import {
+  normalizeColumnLayout,
+  type FileColumnId,
+  type FileColumnLayoutSnapshot,
+  type FileColumnWidthsSnapshot,
+  type PaneColumnsSnapshot,
+  type WorkspacePaneId,
 } from './workspaceProfiles';
 
 export const FILE_COLUMN_WIDTHS_STORAGE_KEY = 'cyberfiles_file_column_widths_v1';
@@ -29,17 +30,9 @@ function readLayout(paneId: WorkspacePaneId): FileColumnLayoutSnapshot {
   try {
     const saved = JSON.parse(window.localStorage.getItem(`${FILE_COLUMN_LAYOUT_STORAGE_KEY}_${paneId}`) || 'null');
     if (!saved || typeof saved !== 'object') return DEFAULT_FILE_COLUMN_LAYOUT;
-    const savedHadTypeColumn = Array.isArray(saved.order) && saved.order.includes('type');
-    const order: FileColumnId[] = Array.isArray(saved.order)
-      ? COLUMNS.filter(column => saved.order.includes(column))
-      : [...DEFAULT_FILE_COLUMN_LAYOUT.order];
-    COLUMNS.forEach(column => {
-      if (!order.includes(column)) order.push(column);
-    });
-    const visible = Array.isArray(saved.visible)
-      ? order.filter(column => saved.visible.includes(column) || (column === 'type' && !savedHadTypeColumn))
-      : DEFAULT_FILE_COLUMN_LAYOUT.visible;
-    return { order, visible: visible.length > 0 ? visible : ['name'] };
+    // One normalizer for both the per-pane preferences and the saved profile
+    // snapshots, so a fix to one cannot leave the other behind.
+    return normalizeColumnLayout(saved);
   } catch {
     return DEFAULT_FILE_COLUMN_LAYOUT;
   }
