@@ -9,66 +9,17 @@
  *
  * It reads the OKLCH triplets, converts them the way the browser does, and
  * measures each token on the surfaces the light face paints behind text.
- * `scripts/smoke.mjs` calls it.
+ * `scripts/smoke.mjs` calls it. The color math lives in `lightTheme.mjs` so it
+ * can be tested; this file reads the stylesheet and reports.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { contrast, hexToRgb, hue, lightThemeBlock, toRgb } from './lightTheme.mjs';
 
 const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
-
-/** The `html[data-theme='light']` block, which closes at the first `}`. */
-const start = css.indexOf("html[data-theme='light'] {");
-assert.notEqual(start, -1, 'index.css has no light theme block');
-const block = css.slice(start, css.indexOf('}', start));
-
-/** OKLCH to sRGB, the conversion the browser applies to the token. */
-function toRgb(lightness, chroma, hueDegrees) {
-  const h = (hueDegrees * Math.PI) / 180;
-  const a = chroma * Math.cos(h);
-  const b = chroma * Math.sin(h);
-  const l_ = lightness + 0.3963377774 * a + 0.2158037573 * b;
-  const m_ = lightness - 0.1055613458 * a - 0.0638541728 * b;
-  const s_ = lightness - 0.0894841775 * a - 1.291485548 * b;
-  const l = l_ ** 3;
-  const m = m_ ** 3;
-  const s = s_ ** 3;
-  const channels = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
-  return channels.map((value) => {
-    const clamped = Math.max(0, Math.min(1, value));
-    return Math.round(
-      (clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055) * 255,
-    );
-  });
-}
-
-const luminance = (rgb) => {
-  const linear = rgb.map((channel) => {
-    const value = channel / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-};
-const contrast = (a, b) => {
-  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
-};
-const hue = (rgb) => {
-  const [r, g, b] = rgb.map((channel) => channel / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  let degrees;
-  if (max === r) degrees = 60 * (((g - b) / delta) % 6);
-  else if (max === g) degrees = 60 * ((b - r) / delta + 2);
-  else degrees = 60 * ((r - g) / delta + 4);
-  if (degrees < 0) degrees += 360;
-  return degrees;
-};
+const block = lightThemeBlock(css);
+assert.ok(block, 'index.css has no light theme block');
 
 // The tokens that carry the accent on the light face.
 const strokes = [
@@ -102,10 +53,7 @@ const lightSurfaces = [
   { name: 'app', hex: '#e9eef4' },
   { name: 'card', hex: '#ffffff' },
   { name: 'muted', hex: '#f1f5f9' },
-].map(({ name, hex }) => ({
-  name,
-  rgb: [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)),
-}));
+].map(({ name, hex }) => ({ name, rgb: hexToRgb(hex) }));
 
 for (const token of strokes) {
   if (token.name === 'cyan-950') continue; // a fill, not ink

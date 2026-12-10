@@ -15,10 +15,14 @@
  * `Cargo.lock`, so a bump that forgets one leaves the repository inconsistent
  * until something regenerates it.
  *
+ * The parsers live in `versionCheck.mjs` so they can be tested; this file
+ * reads the repository and reports.
+ *
  * Usage: node scripts/check-versions.mjs
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { cargoLockVersion, cargoTomlVersion, compareVersions } from './versionCheck.mjs';
 
 const root = join(import.meta.dirname, '..');
 
@@ -26,28 +30,8 @@ function readJson(relative) {
   return JSON.parse(readFileSync(join(root, relative), 'utf8'));
 }
 
-function cargoPackageVersion(relative, name) {
-  const source = readFileSync(join(root, relative), 'utf8');
-  if (!name) {
-    // Cargo.toml: the `[package]` block first, so a dependency named like the
-    // app is never read, and the version key there takes no indentation.
-    const block = source.match(/^\[package\][\s\S]*?(?=\n\[)/m)?.[0] ?? source;
-    const match = block.match(/^version\s*=\s*"([^"]+)"/m);
-    return match?.[1] ?? null;
-  }
-
-  /* Cargo.lock lists every crate, so the match has to stop at this one's
-     entry. Splitting on the separators and looking for the package whose
-     `name` is the argument is exact; a regex over the whole file also matched
-     an unrelated dependency entry (webview2-com) that happened to come first. */
-  for (const block of source.split(/\[\[package\]\]/).slice(1)) {
-    const lines = block.split(/\r?\n/);
-    const nameLine = lines.find(line => line.trimStart().startsWith('name = '));
-    if (nameLine?.split('"')[1] !== name) continue;
-    const versionLine = lines.find(line => line.trimStart().startsWith('version = '));
-    return versionLine?.split('"')[1] ?? null;
-  }
-  return null;
+function readText(relative) {
+  return readFileSync(join(root, relative), 'utf8');
 }
 
 const sources = [
@@ -58,18 +42,14 @@ const sources = [
     version: () => readJson('package-lock.json').packages?.['']?.version ?? null,
   },
   { file: 'src-tauri/tauri.conf.json', version: () => readJson('src-tauri/tauri.conf.json').version },
-  { file: 'src-tauri/Cargo.toml', version: () => cargoPackageVersion('src-tauri/Cargo.toml') },
-  { file: 'src-tauri/Cargo.lock', version: () => cargoPackageVersion('src-tauri/Cargo.lock', 'cyberfiles') },
+  { file: 'src-tauri/Cargo.toml', version: () => cargoTomlVersion(readText('src-tauri/Cargo.toml')) },
+  {
+    file: 'src-tauri/Cargo.lock',
+    version: () => cargoLockVersion(readText('src-tauri/Cargo.lock'), 'cyberfiles'),
+  },
 ];
 
-const reference = sources[0].version();
-const mismatched = [];
-const missing = [];
-for (const source of sources.slice(1)) {
-  const value = source.version();
-  if (!value) missing.push(source.file);
-  else if (value !== reference) mismatched.push(`${source.file} is ${value}`);
-}
+const { reference, missing, mismatched } = compareVersions(sources);
 
 if (missing.length > 0) {
   for (const file of missing) console.error(`::error::check-versions: could not read a version from ${file}`);
@@ -78,7 +58,7 @@ if (missing.length > 0) {
 
 if (mismatched.length > 0) {
   console.error(`::error::check-versions: package.json is ${reference} but:`);
-  for (const line of mismatched) console.error(`  - ${line}`);
+  for (const { file, version } of mismatched) console.error(`  - ${file} is ${version}`);
   console.error('  Bump every copy together: package.json, package-lock.json (both fields),');
   console.error('  src-tauri/tauri.conf.json, src-tauri/Cargo.toml and the Cargo.lock package entry.');
   process.exit(1);
