@@ -301,7 +301,6 @@
     "driveEjected": "Unidad expulsada de forma segura.",
     "driveEjectFailed": "No se pudo expulsar la unidad: {reason}",
     "moreItems": "y {count} más...",
-    "desktopOnlyMessage": "CyberFiles está diseñado para Windows y funciona como aplicación de escritorio. Inicia el desarrollo con npm run dev.",
     "waitTransfersBeforeQuitting": "Espera a que terminen las transferencias antes de salir.",
     "couldNotSaveProfiles": "No se pudieron guardar los perfiles en este dispositivo.",
     "systemLocationsCouldNotLoad": "No se pudieron consultar las ubicaciones del sistema.",
@@ -315,7 +314,8 @@
     "driveRemoved": "Unidad retirada: {letters}",
     "navigateTo": "Navegando a «{name}»",
     "previewing": "Previsualizando «{name}»",
-    "viewing": "Visualizando «{name}»"
+    "viewing": "Visualizando «{name}»",
+    "browserPreviewNotice": "App de escritorio para Windows. Esta ventana del navegador solo sirve para inspeccionar la interfaz: las operaciones de archivos, la bandeja y el actualizador necesitan la compilación de escritorio."
   },
   "batchRename": {
     "title": "Estudio de Renombrado Masivo",

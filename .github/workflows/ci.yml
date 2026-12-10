@@ -43,6 +43,9 @@ jobs:
       - name: Typecheck
         run: npm run lint
 
+      - name: Versions agree
+        run: npm run version:check
+
       - name: Unit tests
         run: npm test
 

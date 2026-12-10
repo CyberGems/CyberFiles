@@ -301,7 +301,6 @@
     "driveEjected": "Lecteur éjecté en toute sécurité.",
     "driveEjectFailed": "Impossible d’éjecter le lecteur : {reason}",
     "moreItems": "et {count} de plus...",
-    "desktopOnlyMessage": "CyberFiles est conçu pour Windows et s’exécute comme application de bureau. Lancez le développement avec npm run dev.",
     "waitTransfersBeforeQuitting": "Attendez la fin des transferts avant de quitter.",
     "couldNotSaveProfiles": "Impossible d’enregistrer les profils sur cet appareil.",
     "systemLocationsCouldNotLoad": "Les emplacements système n’ont pas pu être chargés.",
@@ -315,7 +314,8 @@
     "driveRemoved": "Lecteur supprimé : {letters}",
     "navigateTo": "Navigation vers « {name} »",
     "previewing": "Aperçu de « {name} »",
-    "viewing": "Affichage de « {name} »"
+    "viewing": "Affichage de « {name} »",
+    "browserPreviewNotice": "Application de bureau Windows. Cette fenêtre de navigateur sert uniquement à inspecter l'interface : les opérations sur les fichiers, la zone de notification et le programme de mise à jour nécessitent la version bureau."
   },
   "batchRename": {
     "title": "Studio de renommage par lot",

@@ -311,7 +311,11 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` starts the desktop app through Tauri and manages the Vite server internally. There is no supported browser mode; the internal Vite server exists only for UI troubleshooting.
+`npm run dev` starts the desktop app through Tauri and manages the Vite server internally.
+
+#### Interface inspection in a browser
+
+`npm run dev:vite-internal` serves the renderer on `http://127.0.0.1:1421/` without the Tauri shell. The interface renders there so layout, themes, the six languages and copy can be inspected without a native window. A band at the top states that CyberFiles is a Windows desktop application and that this window is for inspection only: file operations, the tray and the updater are Rust commands and report the desktop-only message. This is not a supported way to use the app.
 
 #### Checks and tests
 

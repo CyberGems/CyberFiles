@@ -301,7 +301,6 @@
     "driveEjected": "Drive safely ejected.",
     "driveEjectFailed": "Could not eject the drive: {reason}",
     "moreItems": "and {count} more...",
-    "desktopOnlyMessage": "CyberFiles is designed for Windows and runs as a desktop application. Start development with npm run dev.",
     "waitTransfersBeforeQuitting": "Wait for transfers to finish before quitting.",
     "couldNotSaveProfiles": "Could not save profiles on this device.",
     "systemLocationsCouldNotLoad": "System locations could not be loaded.",
@@ -315,7 +314,8 @@
     "driveRemoved": "Drive removed: {letters}",
     "navigateTo": "Navigating to \"{name}\"",
     "previewing": "Previewing \"{name}\"",
-    "viewing": "Viewing \"{name}\""
+    "viewing": "Viewing \"{name}\"",
+    "browserPreviewNotice": "Windows desktop app. This browser window is for interface inspection only: file operations, the tray and the updater need the desktop build."
   },
   "batchRename": {
     "title": "Batch Rename Studio",

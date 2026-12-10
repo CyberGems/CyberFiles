@@ -301,7 +301,6 @@
     "driveEjected": "Conduza com segurança ejetado.",
     "driveEjectFailed": "Não foi possível ejetar a unidade: {reason}",
     "moreItems": "e mais {count}...",
-    "desktopOnlyMessage": "CyberFiles foi projetado para Windows e é executado como um aplicativo de desktop. Comece o desenvolvimento com o desenvolvimento de execução npm.",
     "waitTransfersBeforeQuitting": "Aguarde que as transferências terminem antes de sair.",
     "couldNotSaveProfiles": "Não foi possível salvar perfis neste dispositivo.",
     "systemLocationsCouldNotLoad": "Os locais do sistema não puderam ser carregados.",
@@ -315,7 +314,8 @@
     "driveRemoved": "Unidade removida: {letters}",
     "navigateTo": "Navegando para «{name}»",
     "previewing": "Pré-visualizando «{name}»",
-    "viewing": "Exibindo «{name}»"
+    "viewing": "Exibindo «{name}»",
+    "browserPreviewNotice": "App de desktop para Windows. Esta janela do navegador serve apenas para inspecionar a interface: as operações de arquivo, a bandeja e o atualizador exigem a versão desktop."
   },
   "batchRename": {
     "title": "Rebatizado Estúdio",
