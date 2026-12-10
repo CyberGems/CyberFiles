@@ -315,7 +315,9 @@
     "navigateTo": "Navigiere zu „{name}“",
     "previewing": "Vorschau von „{name}“",
     "viewing": "Anzeigen von „{name}“",
-    "browserPreviewNotice": "Windows-Desktop-App. Dieses Browserfenster dient nur zur Prüfung der Oberfläche: Dateioperationen, Taskleiste und Updater brauchen die Desktop-Version."
+    "browserPreviewNotice": "Windows-Desktop-App. Dieses Browserfenster dient nur zur Prüfung der Oberfläche: Dateioperationen, Taskleiste und Updater brauchen die Desktop-Version.",
+    "addressNotFolderOrFile": "Die Adresse ist weder Ordner noch Datei.",
+    "addressNotFound": "Diese Adresse existiert nicht."
   },
   "batchRename": {
     "title": "Studio für Stapelumbenennung",

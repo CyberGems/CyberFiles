@@ -533,6 +533,27 @@ export async function openNativeFileWithDefaultApp(path: string): Promise<void> 
   await invoke('open_file_with_default_app', { path });
 }
 
+export interface AddressTargetInfo {
+  kind: 'folder' | 'file' | 'other';
+  resolvedPath: string;
+  isOther: boolean;
+}
+
+/**
+ * What a typed address points at. The address bar uses this to decide between
+ * navigating into a folder and opening a file with its default app; the
+ * extension alone cannot tell them apart, because a folder may contain dots
+ * and a file may have no extension at all.
+ */
+export async function describeNativeAddressTarget(path: string): Promise<AddressTargetInfo> {
+  const result = await invoke<{ kind: string; resolvedPath: string; isOther: boolean }>(
+    'describe_address_target',
+    { path },
+  );
+  const kind = result.kind === 'folder' || result.kind === 'file' ? result.kind : 'other';
+  return { kind, resolvedPath: result.resolvedPath, isOther: result.isOther };
+}
+
 export async function showNativeFileProperties(path: string): Promise<void> {
   await invoke('open_windows_file_properties', { path });
 }

@@ -315,7 +315,9 @@
     "navigateTo": "Navegando para «{name}»",
     "previewing": "Pré-visualizando «{name}»",
     "viewing": "Exibindo «{name}»",
-    "browserPreviewNotice": "App de desktop para Windows. Esta janela do navegador serve apenas para inspecionar a interface: as operações de arquivo, a bandeja e o atualizador exigem a versão desktop."
+    "browserPreviewNotice": "App de desktop para Windows. Esta janela do navegador serve apenas para inspecionar a interface: as operações de arquivo, a bandeja e o atualizador exigem a versão desktop.",
+    "addressNotFolderOrFile": "O endereço não é uma pasta nem um arquivo.",
+    "addressNotFound": "Esse endereço não existe."
   },
   "batchRename": {
     "title": "Rebatizado Estúdio",

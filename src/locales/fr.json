@@ -315,7 +315,9 @@
     "navigateTo": "Navigation vers « {name} »",
     "previewing": "Aperçu de « {name} »",
     "viewing": "Affichage de « {name} »",
-    "browserPreviewNotice": "Application de bureau Windows. Cette fenêtre de navigateur sert uniquement à inspecter l'interface : les opérations sur les fichiers, la zone de notification et le programme de mise à jour nécessitent la version bureau."
+    "browserPreviewNotice": "Application de bureau Windows. Cette fenêtre de navigateur sert uniquement à inspecter l'interface : les opérations sur les fichiers, la zone de notification et le programme de mise à jour nécessitent la version bureau.",
+    "addressNotFolderOrFile": "L'adresse n'est ni un dossier ni un fichier.",
+    "addressNotFound": "Cette adresse n'existe pas."
   },
   "batchRename": {
     "title": "Studio de renommage par lot",

@@ -10320,6 +10320,70 @@ async fn open_file_with_default_app(path: String) -> Result<(), String> {
         .map_err(|error| format!("Windows file-open worker failed: {error}"))?
 }
 
+/// What a typed address points at, so the renderer can decide between opening
+/// a file with its default app and navigating into a folder.
+///
+/// The address bar used to send everything through navigation, so pasting an
+/// absolute file path only produced "The selected location is not a folder".
+/// The suffix is not enough to tell them apart (`report.final` is a file,
+/// a folder may contain dots), so the decision is made from the filesystem
+/// metadata here and the renderer only receives the answer.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AddressTargetInfo {
+    kind: String,
+    /// Canonical path when the item exists; the raw path otherwise.
+    resolved_path: String,
+    /// True when the typed path exists but is not a folder or a regular file.
+    is_other: bool,
+}
+
+/// The classification itself, separated from the Tauri command so it can be
+/// tested without an application handle.
+fn classify_address_target(path: &str) -> Result<AddressTargetInfo, String> {
+    let expanded = expand_windows_environment_path(path);
+    if windows_portable_devices::is_portable_path(&expanded) {
+        /* A portable device has no filesystem path to stat, so the last
+           segment decides: a name with an extension is a file and is opened
+           with its default app, anything else is a storage folder and
+           navigates. */
+        let looks_like_file = Path::new(&expanded)
+            .extension()
+            .and_then(|value| value.to_str())
+            .is_some_and(|extension| !extension.is_empty());
+        return Ok(AddressTargetInfo {
+            kind: if looks_like_file { "file".to_string() } else { "folder".to_string() },
+            resolved_path: expanded,
+            is_other: false,
+        });
+    }
+    let requested = Path::new(&expanded);
+    if !requested.is_absolute() {
+        return Err("Only fully qualified paths can be opened from the address bar.".to_string());
+    }
+    let metadata =
+        fs::symlink_metadata(requested).map_err(|error| format!("Cannot inspect the address: {error}"))?;
+    if metadata.file_type().is_symlink() {
+        return Err("Symbolic links are not opened from the address bar.".to_string());
+    }
+    let resolved = fs::canonicalize(requested).unwrap_or_else(|_| requested.to_path_buf());
+    let resolved_path = resolved.to_string_lossy().into_owned();
+    if resolved.is_dir() {
+        return Ok(AddressTargetInfo { kind: "folder".to_string(), resolved_path, is_other: false });
+    }
+    if resolved.is_file() {
+        return Ok(AddressTargetInfo { kind: "file".to_string(), resolved_path, is_other: false });
+    }
+    Ok(AddressTargetInfo { kind: "other".to_string(), resolved_path, is_other: true })
+}
+
+#[tauri::command]
+async fn describe_address_target(path: String) -> Result<AddressTargetInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || classify_address_target(&path))
+        .await
+        .map_err(|error| format!("Address inspection worker failed: {error}"))?
+}
+
 #[cfg(target_os = "windows")]
 fn launch_recycle_bin_in_explorer() -> Result<(), String> {
     std::process::Command::new("explorer.exe")
@@ -11448,6 +11512,7 @@ fn main() {
             update_file_metadata_batch,
             restore_file_metadata_batch,
             open_file_with_default_app,
+            describe_address_target,
             open_recycle_bin_in_explorer,
             open_folder_in_windows_explorer,
             open_terminal_here,
@@ -11497,9 +11562,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        canonical_directory, expand_windows_environment_path, normalize_external_drop_paths,
-        read_view_state_mode, runtime_info, tray_menu_bounds, tray_menu_flyout_canvas_bounds,
-        validate_recycle_source,
+        canonical_directory, classify_address_target, expand_windows_environment_path,
+        normalize_external_drop_paths, read_view_state_mode, runtime_info, tray_menu_bounds,
+        tray_menu_flyout_canvas_bounds, validate_recycle_source,
     };
     use std::path::{Path, PathBuf};
 
@@ -11564,6 +11629,39 @@ mod tests {
         let expanded = canonical_directory(r"%APPDATA%").expect("APPDATA should canonicalize");
         let expected = std::fs::canonicalize(&roaming).expect("APPDATA folder should exist");
         assert_eq!(expanded, expected);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn classifies_an_address_bar_path_as_folder_file_or_missing() {
+        let root = std::env::temp_dir().join(format!("cyberfiles-address-{}", std::process::id()));
+        let folder = root.join("Reports.2026");
+        let file = folder.join("summary.txt");
+        std::fs::create_dir_all(&folder).expect("temp folder should create");
+        std::fs::write(&file, b"data").expect("temp file should write");
+
+        // A folder whose name contains dots is still a folder.
+        let folder_info = classify_address_target(&folder.to_string_lossy()).expect("folder classifies");
+        assert_eq!(folder_info.kind, "folder");
+        assert!(!folder_info.is_other);
+
+        // A file with an extension is a file, not a folder.
+        let file_info = classify_address_target(&file.to_string_lossy()).expect("file classifies");
+        assert_eq!(file_info.kind, "file");
+        assert!(file_info.resolved_path.ends_with("summary.txt"));
+
+        // A path that does not exist is reported, so the renderer can say so.
+        let missing = folder.join("nope.txt");
+        let error = classify_address_target(&missing.to_string_lossy()).expect_err("missing path errors");
+        assert!(error.contains("Cannot inspect the address"), "{error}");
+
+        // Relative input is refused before it reaches the filesystem.
+        let relative = classify_address_target("summary.txt").expect_err("relative path errors");
+        assert!(relative.contains("fully qualified"), "{relative}");
+
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir(&folder);
+        let _ = std::fs::remove_dir(&root);
     }
 
     #[test]
