@@ -66,6 +66,11 @@ jobs:
       - name: Shared normalizers
         run: node scripts/check-shared-normalizers.mjs
 
+      # Recovery swallows its errors by design, so a command renamed on one side
+      # of the Tauri boundary would look like "nothing to recover".
+      - name: Recovery commands
+        run: node scripts/check-recovery-commands.mjs
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader
