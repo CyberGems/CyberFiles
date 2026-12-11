@@ -8,7 +8,10 @@ import {
   countVariablePayloads,
   inlineInvokePayloads,
   rustCommandParameters,
+  shapeCoverage,
   splitTopLevel,
+  tsTypeShape,
+  variablePayloadKeys,
 } from './commandArguments.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -54,10 +57,13 @@ test('a single struct parameter is one key, not its fields', () => {
 });
 
 test('shorthand payloads contribute their key', () => {
-  assert.deepEqual(
-    inlineInvokePayloads([{ file: 'a.ts', source: "invoke('x_y', { paths })" }]),
-    [{ command: 'x_y', keys: ['paths'], file: 'a.ts' }],
-  );
+  const [call] = inlineInvokePayloads([{ file: 'a.ts', source: "invoke('x_y', { paths })" }]);
+  assert.equal(call.command, 'x_y');
+  assert.deepEqual(call.keys, ['paths']);
+  // The value of a shorthand entry is the identifier itself, so the shape check
+  // can see it is not a literal it understands.
+  assert.deepEqual(call.entries, [{ key: 'paths', value: 'paths' }]);
+  assert.equal(call.file, 'a.ts');
 });
 
 test('a payload on the next line is still read', () => {
@@ -109,8 +115,94 @@ test('a scan that finds nothing fails', () => {
   ]);
 });
 
+test('a value shape that contradicts the Rust type is reported', () => {
+  // `paths` is a list on both sides; sending a plain string deserializes to an
+  // error at runtime, and the name check cannot see it.
+  const rustWithList = `
+#[tauri::command]
+fn start_copy_operation(paths: Vec<String>, target_path: String) {}
+`;
+  const problems = checkCommandArguments(
+    [{ file: 'a.ts', source: "invoke('start_copy_operation', { paths: 'C:/one', targetPath: 'D:/x' })" }],
+    [rustWithList],
+  );
+  assert.deepEqual(problems, [
+    '`start_copy_operation` sends `paths` as string, but Rust declares `Vec<String>` (list)',
+  ]);
+});
+
+test('a matching list and a matching string are accepted', () => {
+  const rustWithList = `
+#[tauri::command]
+fn start_copy_operation(paths: Vec<String>, target_path: String) {}
+`;
+  assert.deepEqual(
+    checkCommandArguments(
+      [{ file: 'a.ts', source: "invoke('start_copy_operation', { paths: ['C:/one'], targetPath: 'D:/x' })" }],
+      [rustWithList],
+    ),
+    [],
+  );
+});
+
+test('a shorthand value borrows the type of the local variable', () => {
+  // This is the shape almost every call in the app uses: `{ paths }`. The value
+  // is a variable, so its shape comes from the enclosing signature.
+  const rustWithList = `
+#[tauri::command]
+fn start_copy_operation(paths: Vec<String>) {}
+`;
+  const conflicting = `
+export async function run(paths: string) {
+  return invoke('start_copy_operation', { paths });
+}
+`;
+  const problems = checkCommandArguments([{ file: 'a.ts', source: conflicting }], [rustWithList]);
+  assert.deepEqual(problems, [
+    '`start_copy_operation` sends `paths` as string, but Rust declares `Vec<String>` (list)',
+  ]);
+
+  const correct = `
+export async function run(paths: string[]) {
+  return invoke('start_copy_operation', { paths });
+}
+`;
+  assert.deepEqual(checkCommandArguments([{ file: 'a.ts', source: correct }], [rustWithList]), []);
+});
+
+test('an untyped or union-typed variable is skipped, not guessed', () => {
+  const rustWithList = `
+#[tauri::command]
+fn start_copy_operation(paths: Vec<String>) {}
+`;
+  const union = `
+export async function run(paths: string | string[]) {
+  return invoke('start_copy_operation', { paths });
+}
+`;
+  // A union cannot be decided by a regex, so it must not produce a verdict.
+  assert.deepEqual(checkCommandArguments([{ file: 'a.ts', source: union }], [rustWithList]), []);
+});
+
+test('the real value-shape coverage is reported and non-trivial', () => {
+  const files = ['src/utils/nativeFileSystem.ts'];
+  const sources = files.map(file => ({ file, source: readFileSync(path.join(root, file), 'utf8') }));
+  const rustSources = readdirSync(path.join(root, 'src-tauri/src'))
+    .filter(file => file.endsWith('.rs'))
+    .map(file => readFileSync(path.join(root, 'src-tauri/src', file), 'utf8'));
+  const coverage = shapeCoverage(sources, rustSources);
+  // The inference earns its keep only if it covers most values; a handful would
+  // not justify the code. This bound catches the regex quietly breaking.
+  assert.ok(coverage.compared > 30, `expected many compared values, got ${coverage.compared}`);
+  assert.ok(coverage.skipped < coverage.compared, 'more values are decidable than not');
+});
+
 test('the real frontend matches the real Rust signatures', () => {
-  const files = ['src/utils/nativeFileSystem.ts', 'src/utils/updates.ts', 'src/utils/workspaceProfiles.ts'];
+  const files = [
+    'src/utils/nativeFileSystem.ts',
+    'src/utils/updates.ts',
+    'src/utils/workspaceProfiles.ts',
+  ];
   const sources = files.map(file => ({ file, source: readFileSync(path.join(root, file), 'utf8') }));
   const rustSources = readdirSync(path.join(root, 'src-tauri/src'))
     .filter(file => file.endsWith('.rs'))
@@ -131,4 +223,55 @@ test('a renamed Rust parameter is caught against the real files', () => {
     [renamed],
   );
   assert.ok(problems.some(problem => problem.includes('updateRequest')), `expected updateRequest in ${problems.join('; ')}`);
+});
+
+test('the real frontend matches the real Rust signatures', () => {
+  const files = [
+    'src/utils/nativeFileSystem.ts',
+    'src/utils/updates.ts',
+    'src/utils/workspaceProfiles.ts',
+  ];
+  const sources = files.map(file => ({ file, source: readFileSync(path.join(root, file), 'utf8') }));
+  const rustSources = readdirSync(path.join(root, 'src-tauri/src'))
+    .filter(file => file.endsWith('.rs'))
+    .map(file => readFileSync(path.join(root, 'src-tauri/src', file), 'utf8'));
+  assert.deepEqual(checkCommandArguments(sources, rustSources), []);
+});
+
+test('a Pick-typed variable payload resolves to its keys', () => {
+  const source = `
+export async function change(settings: Pick<Settings, 'enabled' | 'shortcut'>) {
+  return invoke('set_global_shortcut_settings', settings);
+}
+`;
+  assert.deepEqual(variablePayloadKeys(source, 'set_global_shortcut_settings'), ['enabled', 'shortcut']);
+});
+
+test('a variable whose type is not a Pick is not resolved', () => {
+  // Guessing here would be worse than saying nothing.
+  const source = `
+export async function change(settings: Settings) {
+  return invoke('set_global_shortcut_settings', settings);
+}
+`;
+  assert.equal(variablePayloadKeys(source, 'set_global_shortcut_settings'), null);
+});
+
+test('a Pick key Rust does not declare is reported', () => {
+  const rust = `
+#[tauri::command]
+fn set_global_shortcut_settings(enabled: bool, shortcut: String) {}
+`;
+  const source = `
+export async function change(settings: Pick<Settings, 'enabled' | 'shortcut' | 'extra'>) {
+  return invoke('set_global_shortcut_settings', settings);
+}
+`;
+  // A literal call is included so the "scan found nothing" guard stays quiet;
+  // this test is about the variable payload, not about scan coverage.
+  const withLiteral = source + "invoke('set_global_shortcut_settings', { enabled: true, shortcut: 'x' });";
+  const problems = checkCommandArguments([{ file: 'a.ts', source: withLiteral }], [rust]);
+  assert.deepEqual(problems, [
+    '`set_global_shortcut_settings` receives `extra` through its variable payload, which Rust does not declare',
+  ]);
 });

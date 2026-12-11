@@ -18,6 +18,7 @@ import {
   checkCommandArguments,
   countVariablePayloads,
   inlineInvokePayloads,
+  shapeCoverage,
 } from './commandArguments.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -50,7 +51,11 @@ if (problems.length > 0) {
 
 const checked = inlineInvokePayloads(sources).length;
 const skipped = countVariablePayloads(sources);
+const { compared, skipped: unshaped } = shapeCoverage(sources, rustSources);
 console.log(
   `check-command-arguments: ${checked} inline payloads match their Rust parameters ` +
-  `(${skipped} calls pass a payload the scan cannot read and are not compared)`,
+  `(${skipped} calls pass a payload the scan cannot read)`,
+);
+console.log(
+  `  value shapes: ${compared} compared against the Rust type, ${unshaped} not decidable from the source`,
 );
