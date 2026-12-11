@@ -207,15 +207,10 @@ execFileSync(process.execPath, ['scripts/check-light-theme.mjs'], { stdio: 'inhe
 // The same saved-layout bug shipped twice because one normalizer was copied
 // instead of imported, and the copy drifted. This keeps it single-owner.
 execFileSync(process.execPath, ['scripts/check-shared-normalizers.mjs'], { stdio: 'inherit' });
-// Recovery swallows its errors, so a renamed command would look like "nothing
-// to recover" rather than an error. This checks the names line up.
-execFileSync(process.execPath, ['scripts/check-recovery-commands.mjs'], { stdio: 'inherit' });
-// No command name is checked at build time: `invoke` takes a string. This walks
-// every frontend file and compares it against the Rust handler.
-execFileSync(process.execPath, ['scripts/check-command-names.mjs'], { stdio: 'inherit' });
-// The name existing is not enough: the payload keys have to match the Rust
-// parameters too, or the call fails at runtime naming no field.
-execFileSync(process.execPath, ['scripts/check-command-arguments.mjs'], { stdio: 'inherit' });
+// The Tauri boundary in one pass: command names, payload keys, payload value
+// shapes and the recovery commands. A name or key renamed on one side fails at
+// runtime, not at build time, and every recovery function swallows that error.
+execFileSync(process.execPath, ['scripts/check-tauri-contract.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking

@@ -66,18 +66,10 @@ jobs:
       - name: Shared normalizers
         run: node scripts/check-shared-normalizers.mjs
 
-      # Recovery swallows its errors by design, so a command renamed on one side
-      # of the Tauri boundary would look like "nothing to recover".
-      - name: Recovery commands
-        run: node scripts/check-recovery-commands.mjs
-
-      # Every command name the frontend invokes must exist in the Rust handler.
-      - name: Tauri command names
-        run: node scripts/check-command-names.mjs
-
-      # And every payload key it sends must match the Rust parameter name.
-      - name: Tauri command arguments
-        run: node scripts/check-command-arguments.mjs
+      # The Tauri boundary: command names, payload keys, payload value shapes
+      # and the recovery commands. One pass over the sources, one summary.
+      - name: Tauri contract
+        run: node scripts/check-tauri-contract.mjs
 
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.

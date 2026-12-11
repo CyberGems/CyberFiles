@@ -3,35 +3,21 @@
  * Fails when a frontend `invoke` names a command Rust does not register.
  *
  * Nothing at build time checks a command name: `invoke` takes a string and
- * fails at runtime with "command not found". This walks the frontend sources,
- * compares them against the Rust handler, and reports the difference.
- *
- * The detection lives in `commandNames.mjs` so it can be tested; this file
- * reads the tree and prints the summary.
+ * fails at runtime with "command not found". Kept as its own entry point for a
+ * focused run; the source loading is shared with the other Tauri checks in
+ * `tauriContract.mjs`.
  *
  * Usage: node scripts/check-command-names.mjs
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { allInvokedCommands, checkCommandNames, registeredCommands, uninvokedCommands } from './commandNames.mjs';
+import { readFrontendSources, readRustSources } from './tauriContract.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
+const sources = readFrontendSources(root);
+// The name check only needs the handler block, which lives in main.rs.
+const rustSource = readRustSources(root).find(source => source.includes('generate_handler!')) ?? '';
 
-function walk(directory, collected = []) {
-  for (const entry of readdirSync(directory)) {
-    const full = path.join(directory, entry);
-    if (statSync(full).isDirectory()) walk(full, collected);
-    else if (/\.(ts|tsx)$/.test(full) && !/\.test\./.test(full)) collected.push(full);
-  }
-  return collected;
-}
-
-const sources = walk(path.join(root, 'src')).map(file => ({
-  file: path.relative(root, file).split(path.sep).join('/'),
-  source: readFileSync(file, 'utf8'),
-}));
-
-const rustSource = readFileSync(path.join(root, 'src-tauri/src/main.rs'), 'utf8');
 const problems = checkCommandNames(sources, rustSource);
 
 if (problems.length > 0) {
