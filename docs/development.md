@@ -22,34 +22,38 @@ own step and in `npm test` (`scripts/reactHooks.test.mjs`).
 ## Hook dependency arrays
 
 `scripts/check-hook-dependencies.mjs` covers a reduced version of
-`exhaustive-deps`: it reports a hook whose callback reads a component value the
-array does not list. It runs in report mode and never fails the build, because
-fixing a stale closure changes when an effect re-runs, which is behavior, and
-each site needs its own review.
+`exhaustive-deps`: it fails when a hook reads a component value its callback's
+array does not list.
 
-The known sites, 9 of 499 arrays, are pinned in
-`scripts/reactHookDependencies.test.mjs`:
+It is a ratchet. `DEPENDENCY_EXCEPTIONS` in the script is the current baseline,
+one entry with its reason; a new finding fails the build, and fixing one means
+deleting its entry. The list shrank from nine to one that way, and a test pins
+the set so neither direction drifts silently.
 
-| Site | Kind | Reads |
-| --- | --- | --- |
-| `App.tsx:2486` | state | `initialSessionSnapshot` |
-| `App.tsx:2501` | state | tabs, pane and session snapshot |
-| `App.tsx:3807` | derived | `childrenByParent` |
-| `App.tsx:4811`, `4826` | state | `t` |
-| `App.tsx:7628` | state | `activeTabIndex`, two pending modals |
-| `FilePane.tsx:2247` | derived | `focusedVirtualOffset`, `rowStride` |
-| `FilePane.tsx:2842` | derived | `isNetworkLocation`, `isRecentLocation` |
-| `FindFilesModal.tsx:233` | state | `isRealFolder`, `query` |
+The single remaining exception is the boot recovery check in `App.tsx`. It
+compares a recovered snapshot against the session the first render would have
+restored, on purpose: re-running it when the session changes would compare
+against a newer baseline and could clear a recovery.
 
-`state` means the callback reads something that changes and can act on a stale
-copy; the global keyboard handler at `App.tsx:7628` is the clearest case, since
-it can fire while a modal flag it read is out of date. `derived` means a local
-computed from other values, where the fix is to list its inputs.
+The eight that were fixed in the same round:
+
+- The two search callbacks in `App.tsx` read `t` without listing it.
+- The global keyboard handler read `activeTabIndex`, `pendingNetworkAuth` and
+  `pendingMapNetworkDrive` without listing them, so it could fire while a modal
+  was open.
+- The recovery snapshot writer read the live tabs for `filterQuery`, which the
+  serialized key does not carry.
+- The breadcrumb effect read two location booleans derived from the path.
+- The folder list scroll effect read `rowStride`.
+- Two `FindFilesModal` and `FilePane` reads now go through refs, because
+  listing the value would re-run the effect per keystroke or per render.
 
 The check is deliberately narrower than ESLint's rule:
 
 - A dependency on a narrower path (`t.closeWindow.closeFailed`) covers `t`.
 - `t` and `language` come from the same hook, so either covers the other.
+- A call that wraps the value covers it: `JSON.stringify(snapshot)` is how this
+  app keys an effect on content rather than on object identity.
 - State setters, `useRef` and `useCallback` results, and plain local functions
   are treated as stable.
 - Only values declared in the component count; module imports never do.

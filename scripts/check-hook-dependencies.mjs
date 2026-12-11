@@ -1,26 +1,40 @@
 #!/usr/bin/env node
 /**
- * Lists hooks whose dependency array omits a value the callback reads.
+ * Fails when a hook reads a value its dependency array omits.
  *
- * This runs in report mode: it prints the findings and exits 0. The known
- * findings are pinned in `scripts/reactHookDependencies.test.mjs`, so an
- * unrelated edit that leaves them alone keeps the build green, and a new
- * finding shows up in the diff of that test rather than blocking anyone.
+ * A reduced `exhaustive-deps`: it reports a callback that reads a component
+ * value absent from the array. The rules are in `reactHookDependencies.mjs`;
+ * this file is the CLI, and it is a ratchet.
  *
- * The reason for report mode is in `docs/development.md`: fixing a stale
- * closure changes when an effect re-runs, which is behavior, not a lint fix,
- * and the app's 12 known sites need to be reviewed one by one.
+ * `DEPENDENCY_EXCEPTIONS` is the current baseline, one boot-only effect that
+ * reads the snapshot the first render restored on purpose. A new finding fails
+ * the check; fixing one requires deleting its entry here. That is how the list
+ * shrank from nine to one without ever going quiet on a new one.
  *
  * Usage: node scripts/check-hook-dependencies.mjs
- *        node scripts/check-hook-dependencies.mjs --strict   (exit 1 on findings)
+ *        node scripts/check-hook-dependencies.mjs --list   (print everything)
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parseAst } from 'vite';
 import { dependencyFindings } from './reactHookDependencies.mjs';
 
+/**
+ * Known, deliberate sites. Each entry needs a reason, and a test pins the set.
+ *
+ * The other eight findings that existed when this check landed were fixed: the
+ * two `t` callbacks, the keyboard handler, the recovery snapshot writer and the
+ * breadcrumb effect were stale closures, and two more now read through a ref.
+ */
+const DEPENDENCY_EXCEPTIONS = [
+  // The boot recovery check compares against the session the first render would
+  // have restored. Re-running it when the session changes would compare a
+  // recovered snapshot with a newer baseline and could clear a recovery.
+  { file: 'src/App.tsx', missing: ['initialSessionSnapshot'] },
+];
+
 const root = path.resolve(import.meta.dirname, '..');
-const strict = process.argv.includes('--strict');
+const listAll = process.argv.includes('--list');
 
 function sourceFiles(directory, collected = []) {
   for (const entry of readdirSync(directory)) {
@@ -122,16 +136,40 @@ for (const file of sourceFiles(path.join(root, 'src'))) {
   analyzedHooks += countDependencyHooks(ast);
 }
 
-if (findings.length === 0) {
-  console.log(`check-hook-dependencies: ${analyzedHooks} dependency arrays read only values they list`);
+if (listAll) {
+  for (const finding of findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+    console.log(`${finding.file}:${finding.line} ${finding.hook} in ${finding.component}`);
+    console.log(`  reads ${finding.missing.join(', ')} but lists [${finding.dependencies.join(', ')}]`);
+  }
   process.exit(0);
 }
 
-console.log(`check-hook-dependencies: ${findings.length} of ${analyzedHooks} dependency arrays omit a value the callback reads`);
-for (const finding of findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-  console.log(`  ${finding.file}:${finding.line} ${finding.hook} in ${finding.component}`);
-  console.log(`    reads ${finding.missing.join(', ')} but lists [${finding.dependencies.join(', ')}]`);
-}
-console.log('  Known sites are pinned in scripts/reactHookDependencies.test.mjs. Run with --strict to fail instead.');
+const isException = finding => DEPENDENCY_EXCEPTIONS.some(
+  exception => exception.file === finding.file
+    && exception.missing.length === finding.missing.length
+    && exception.missing.every(name => finding.missing.includes(name)),
+);
 
-if (strict) process.exit(1);
+const unexpected = findings.filter(finding => !isException(finding));
+const stale = DEPENDENCY_EXCEPTIONS.filter(exception => !findings.some(
+  finding => finding.file === exception.file
+    && exception.missing.every(name => finding.missing.includes(name)),
+));
+
+if (unexpected.length === 0 && stale.length === 0) {
+  console.log(
+    `check-hook-dependencies: ${analyzedHooks} dependency arrays read only values they list ` +
+    `(${DEPENDENCY_EXCEPTIONS.length} documented exception)`,
+  );
+  process.exit(0);
+}
+
+console.error('::error::check-hook-dependencies: a hook reads a value its dependency array omits');
+for (const finding of unexpected) {
+  console.error(`  - ${finding.file}:${finding.line} ${finding.hook} in ${finding.component} reads \`${finding.missing.join('`, `')}\``);
+}
+for (const exception of stale) {
+  console.error(`  - ${exception.file} no longer reports \`${exception.missing.join('`, `')}\`; remove its entry from DEPENDENCY_EXCEPTIONS`);
+}
+console.error('  Add the missing values to the array, or read them through a ref and list the ref.');
+process.exit(1);
