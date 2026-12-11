@@ -266,6 +266,53 @@ if (browserSmoke.length) {
 }
 console.log('SMOKE PASS the interface renders in a browser and the desktop build never shows the preview band');
 
+// The global keyboard handler reads a set of modal and tab flags before it acts.
+// Each one it reads must also be in its dependency array: the effect captured a
+// copy at subscribe time, so a flag read but not listed is the copy from an
+// earlier render. That is how the handler could fire while a modal was open
+// (fixed in #53), and it is a one-line regression to reintroduce.
+const keyboardEffectStart = appSource.indexOf('// Keyboard Shortcuts listener');
+const keyboardEffect = keyboardEffectStart === -1
+  ? ''
+  : appSource.slice(keyboardEffectStart, appSource.indexOf('// Context Menu trigger', keyboardEffectStart));
+// The array opener is `}, [` and the body is everything before it. Both halves
+// are needed: the body is what reads the flags, the tail is what lists them.
+const keyboardArrayAt = keyboardEffect.lastIndexOf('}, [');
+const keyboardBody = keyboardArrayAt === -1 ? keyboardEffect : keyboardEffect.slice(0, keyboardArrayAt);
+const keyboardDeps = keyboardArrayAt === -1 ? '' : keyboardEffect.slice(keyboardArrayAt);
+const keyboardSmoke = [];
+if (!keyboardEffect || keyboardArrayAt === -1) {
+  keyboardSmoke.push('src/App.tsx no longer has the keyboard shortcuts effect with a dependency array');
+} else {
+  // The flags the handler reads before invoking an action. Every one of them
+  // gates a shortcut while a modal is open.
+  const guards = [
+    'activeTabIndex',
+    'pendingNetworkAuth',
+    'pendingMapNetworkDrive',
+    'isCommandPaletteOpen',
+    'isOperationsCenterOpen',
+    'pendingCreateItem',
+    'pendingZipCreation',
+    'renameRequest',
+    'contextMenuPos',
+  ];
+  for (const guard of guards) {
+    const read = new RegExp(`\\b${guard}\\b`).test(keyboardBody);
+    if (!read) continue; // a guard that was removed is not this check's problem
+    const listed = new RegExp(`(^|[^\\w$.])${guard}([^\\w$]|$)`).test(keyboardDeps);
+    if (!listed) {
+      keyboardSmoke.push(`the keyboard handler reads ${guard} but its dependency array does not list it`);
+    }
+  }
+}
+if (keyboardSmoke.length) {
+  console.error('SMOKE FAIL keyboard handler dependencies:');
+  for (const problem of keyboardSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS the keyboard handler lists every modal and tab flag it reads');
+
 // Dropping on the address bar navigates, but a breadcrumb segment inside it is
 // an explicit folder destination and must keep copy/move. Both drag resolvers
 // carry that guard, and dropping either one silently makes breadcrumb drops
