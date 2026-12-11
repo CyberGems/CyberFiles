@@ -1,6 +1,16 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { SavedTabState, TabSessionSnapshot } from './workspaceProfiles';
 
+/**
+ * The shape of the Tauri `invoke` this module needs.
+ *
+ * Injected with a default so production keeps calling the real one, while a
+ * test can pass a stub: the write/read/clear cycle is otherwise unreachable
+ * without a desktop shell, and those three are what decide whether a crashed
+ * session is offered back.
+ */
+export type RecoveryInvoker = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
+
 /* Crash recovery keeps a continuously updated snapshot of the open tabs in a file written
    atomically by the Rust side. A clean quit deletes it, so finding the file at boot means the
    previous run died without saving, and the recovery modal can offer exactly what was in
@@ -87,19 +97,19 @@ export function isRecoverySnapshot(value: unknown): value is RecoverySnapshot {
     && snapshot.rightTabs.every(isRecoveryTab);
 }
 
-export async function writeRecoverySnapshot(snapshot: RecoverySnapshot): Promise<void> {
+export async function writeRecoverySnapshot(snapshot: RecoverySnapshot, runner: RecoveryInvoker = invoke): Promise<void> {
   if (!isTauriDesktop()) return;
   try {
-    await invoke('write_recovery_snapshot', { data: JSON.stringify(snapshot) });
+    await runner('write_recovery_snapshot', { data: JSON.stringify(snapshot) });
   } catch {
     // Recovery is best-effort by design; a failed write must never disturb the session.
   }
 }
 
-export async function readRecoverySnapshot(): Promise<RecoverySnapshot | null> {
+export async function readRecoverySnapshot(runner: RecoveryInvoker = invoke): Promise<RecoverySnapshot | null> {
   if (!isTauriDesktop()) return null;
   try {
-    const raw = await invoke<string | null>('read_recovery_snapshot');
+    const raw = await runner<string | null>('read_recovery_snapshot');
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     return isRecoverySnapshot(parsed) ? parsed : null;
@@ -108,10 +118,10 @@ export async function readRecoverySnapshot(): Promise<RecoverySnapshot | null> {
   }
 }
 
-export async function clearRecoverySnapshot(): Promise<void> {
+export async function clearRecoverySnapshot(runner: RecoveryInvoker = invoke): Promise<void> {
   if (!isTauriDesktop()) return;
   try {
-    await invoke('clear_recovery_snapshot');
+    await runner('clear_recovery_snapshot');
   } catch {
     // If cleanup fails, the next boot still compares contents rather than trusting existence.
   }
