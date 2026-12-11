@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   hookEffectRegion,
@@ -7,6 +9,8 @@ import {
   messagePaths,
   useCallbackRegion,
 } from './hookRegion.mjs';
+
+const root = path.resolve(import.meta.dirname, '..');
 
 test('an expression-bodied callback reads its own array, not the next one', () => {
   // The defect this module exists for: `a` closes with `], [` and never
@@ -107,6 +111,74 @@ test('a block comment does not close the call', () => {
   const region = hookEffectRegion(source, '// The handler', '// Next block');
   assert.notEqual(region, null);
   assert.equal(region.deps, '[act]');
+});
+
+test('a regex literal does not open a comment', () => {
+  // `split(/\\|\//)` appears twice in App.tsx. Read as a comment, the `/` at the
+  // end of the line toppled the bracket balance of the `catch` that followed.
+  const source = [
+    '  const a = useCallback(() => {',
+    '    try {',
+    '      name = path.split(/\\\\|\\//).filter(Boolean).pop() || path;',
+    '    } catch (error) {',
+    '      log(error);',
+    '    }',
+    '  }, [path]);',
+  ].join('\n');
+  const parts = useCallbackRegion(source, 'a');
+  assert.notEqual(parts, null);
+  assert.equal(parts.deps, '[path]');
+});
+
+test('a comment on its own line is a comment, not a regex', () => {
+  // The previous line ends in `are`, and looking across the newline read it as
+  // a divisor: `// indexed by the canonical path` became a regex that swallowed
+  // the code after it.
+  const source = [
+    '  const a = useCallback(() => {',
+    '    // children are',
+    '    // indexed by the canonical path',
+    '    act(1);',
+    '  }, [act]);',
+  ].join('\n');
+  const parts = useCallbackRegion(source, 'a');
+  assert.notEqual(parts, null);
+  assert.equal(parts.deps, '[act]');
+});
+
+test('the same hook name is read for both useCallback and useMemo', () => {
+  const source = [
+    '  const labels = useMemo(() => {',
+    '    return [t.sidebar.thisPc];',
+    '  }, [t.sidebar.thisPc]);',
+  ].join('\n');
+  const parts = useCallbackRegion(source, 'labels');
+  assert.notEqual(parts, null);
+  assert.equal(parts.deps, '[t.sidebar.thisPc]');
+});
+
+test('every hook with an array in App.tsx is found by the reader', () => {
+  // Fixtures cover the shapes this reader broke on once. The real file is the
+  // only place that proves they are all covered together: a shape nobody wrote
+  // a fixture for shows up here as a null region.
+  const appSource = readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
+  const declarations = [];
+  for (const match of appSource.matchAll(/const ([A-Za-z_$][\w$]*) = use(?:Callback|Memo)\(/g)) {
+    declarations.push(match[1]);
+  }
+  assert.ok(declarations.length > 100, `expected many hooks, got ${declarations.length}`);
+
+  const unresolved = declarations.filter(name => {
+    const region = useCallbackRegion(appSource, name);
+    if (region !== null) return false;
+    // No array is legal: `useCallback(() => {}, )` is a compile error, but a
+    // hook with no second argument has no array to read and is fine.
+    const at = appSource.indexOf(`const ${name} = use`);
+    const callOpen = appSource.indexOf('(', at);
+    const callClose = matchingBracket(appSource, callOpen);
+    return callClose !== null && appSource.slice(callOpen, callClose).includes(', [');
+  });
+  assert.deepEqual(unresolved, [], 'the reader must find every hook that has an array');
 });
 
 test('matchingBracket balances nested pairs and returns the closer', () => {
