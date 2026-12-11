@@ -183,26 +183,33 @@ export function lastArrayArgumentStart(source, from, to) {
  * Both hook names are accepted because the file mixes them: a `useMemo` that
  * builds a label list reads `t.*` exactly like a `useCallback` that shows a
  * toast, and a reader that only knew one name returned null for half of them.
+ *
+ * The `React.` prefix is accepted for the same reason: `React.useCallback` is
+ * the same hook, and `FilePane.tsx` alone writes 23 calls that way, one of them
+ * reading `t.*`. A reader that only knew the bare name skipped them silently.
  */
 export function useCallbackRegion(source, name) {
   for (const hook of ['useCallback', 'useMemo']) {
-    const declaration = source.indexOf(`const ${name} = ${hook}(`);
-    if (declaration === -1) continue;
+    for (const prefix of ['', 'React.']) {
+      const head = `const ${name} = ${prefix}${hook}`;
+      const declaration = source.indexOf(`${head}(`);
+      if (declaration === -1) continue;
 
-    const callOpen = source.indexOf('(', declaration + `const ${name} = ${hook}`.length);
-    if (callOpen === -1) continue;
-    const callClose = matchingBracket(source, callOpen);
-    if (callClose === null) continue;
+      const callOpen = source.indexOf('(', declaration + head.length);
+      if (callOpen === -1) continue;
+      const callClose = matchingBracket(source, callOpen);
+      if (callClose === null) continue;
 
-    const arrayAt = lastArrayArgumentStart(source, callOpen + 1, callClose);
-    if (arrayAt === null) continue;
-    const arrayEnd = matchingBracket(source, arrayAt);
-    if (arrayEnd === null) continue;
+      const arrayAt = lastArrayArgumentStart(source, callOpen + 1, callClose);
+      if (arrayAt === null) continue;
+      const arrayEnd = matchingBracket(source, arrayAt);
+      if (arrayEnd === null) continue;
 
-    return {
-      body: source.slice(callOpen, arrayAt),
-      deps: source.slice(arrayAt, arrayEnd + 1),
-    };
+      return {
+        body: source.slice(callOpen, arrayAt),
+        deps: source.slice(arrayAt, arrayEnd + 1),
+      };
+    }
   }
   return null;
 }
@@ -238,12 +245,18 @@ export function hookEffectRegion(source, start, end) {
   };
 }
 
-/** `t.core.navigateTo.replace(...)` reads `t.core.navigateTo`. */
+/**
+ * `t.core.navigateTo.replace(...)` reads `t.core.navigateTo`.
+ *
+ * `actions.t.core.x`, read from a ref, is not this component's `t`: keeping it
+ * out matters because the ref pattern exists precisely so the effect does not
+ * need those paths in its array, and counting them reported 26 false misses.
+ */
 export function messagePaths(body) {
   const paths = new Set();
-  for (const match of body.matchAll(/\bt\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g)) {
-    const path = match[0];
-    const after = body.slice(match.index + path.length, match.index + path.length + 1);
+  for (const match of body.matchAll(/(^|[^\w$.])t\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g)) {
+    const path = match[0].replace(/^[^\w$]*/, '');
+    const after = body.slice(match.index + match[0].length, match.index + match[0].length + 1);
     paths.add(after === '(' ? path.slice(0, path.lastIndexOf('.')) : path);
   }
   return paths;
@@ -264,4 +277,18 @@ export function listsDependency(deps, name) {
   // An entry that is `name` or starts with `name.`, and is not itself the tail
   // of a longer identifier (`other.t` must not match `t`).
   return new RegExp(`(^|[^\\w$.])${escaped}(?:\\.\\w|[^\\w$]|$)`).test(deps);
+}
+
+/**
+ * Whether the array lists the object itself rather than a path into it.
+ *
+ * `[tab.groupBy, t]` lists the whole catalog, so it covers every message under
+ * `t`: the object is rebuilt when the language changes, exactly like
+ * `language`, and the callback is recreated with it. `[t.about.copyFailed]`
+ * lists one message and must not cover its sibling, so this is deliberately
+ * stricter than matching the root prefix.
+ */
+export function listsWholeObject(deps, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\w$.])${escaped}\\s*(?=[,\\]])`).test(deps);
 }

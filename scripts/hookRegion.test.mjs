@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   hookEffectRegion,
   listsDependency,
+  listsWholeObject,
   matchingBracket,
   messagePaths,
   useCallbackRegion,
@@ -157,6 +158,20 @@ test('the same hook name is read for both useCallback and useMemo', () => {
   assert.equal(parts.deps, '[t.sidebar.thisPc]');
 });
 
+test('a React-prefixed hook is the same hook', () => {
+  // FilePane.tsx writes 23 calls as `React.useMemo`/`React.useCallback`, one of
+  // them reading t.*. A reader that only knew the bare name skipped it silently.
+  const source = [
+    '  const grouped = React.useCallback((item: FileItem) => {',
+    '    return t.pane.groups.folders;',
+    '  }, [t]);',
+  ].join('\n');
+  const parts = useCallbackRegion(source, 'grouped');
+  assert.notEqual(parts, null);
+  assert.equal(parts.deps, '[t]');
+  assert.equal(messagePaths(parts.body).has('t.pane.groups.folders'), true);
+});
+
 test('every hook with an array in App.tsx is found by the reader', () => {
   // Fixtures cover the shapes this reader broke on once. The real file is the
   // only place that proves they are all covered together: a shape nobody wrote
@@ -208,4 +223,16 @@ test('listsDependency matches an entry, not a longer path', () => {
   assert.equal(listsDependency('[t.core.a]', 't.core'), true);
   // Regex metacharacters in a path are literal.
   assert.equal(listsDependency('[a.b]', 'a.b'), true);
+});
+
+test('listsWholeObject accepts the catalog itself, never one of its messages', () => {
+  // FilePane lists `t` next to `tab.groupBy`, and `t` is rebuilt per language.
+  assert.equal(listsWholeObject('[tab.groupBy, t]', 't'), true);
+  assert.equal(listsWholeObject('[t]', 't'), true);
+  // A single message is not the whole catalog.
+  assert.equal(listsWholeObject('[t.about.copyFailed]', 't'), false);
+  // The tail of a longer identifier is not the object.
+  assert.equal(listsWholeObject('[actions.t]', 't'), false);
+  // A call expression is not the object either: `memo(t)` is not `t`.
+  assert.equal(listsWholeObject('[memo(t)]', 't'), false);
 });
