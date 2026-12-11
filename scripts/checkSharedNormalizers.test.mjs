@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   COLUMN_NORMALIZER_OWNER,
   COLUMN_NORMALIZER_READERS,
+  DATE_PADDING_OWNER,
   DATE_PADDING_READERS,
   PADDING_NOT_A_DATE,
   checkDatePaddingIsShared,
@@ -137,4 +138,25 @@ test('a date reader that writes the padding inline is caught', () => {
   const problems = checkDatePaddingIsShared(file => files.get(file) ?? '');
   assert.equal(problems.length, DATE_PADDING_READERS.length);
   assert.match(problems[0], /pads dates itself/);
+});
+
+test('an empty reader list is a failure, not a silent pass', () => {
+  // A guard that inspects nothing looks exactly like a guard that passed. This
+  // asserts the list is non-empty, which is the only thing standing between
+  // the two.
+  assert.ok(COLUMN_NORMALIZER_READERS.length > 0, 'the column check must inspect at least one file');
+  assert.ok(DATE_PADDING_READERS.length > 0, 'the padding check must inspect at least one file');
+  // Every listed file must exist in the tree, or the check reports a read error.
+  for (const file of [...COLUMN_NORMALIZER_READERS, ...DATE_PADDING_READERS]) {
+    assert.doesNotThrow(() => readFileSync(path.join(root, file), 'utf8'), `${file} must exist`);
+  }
+});
+
+test('the owner and the readers are disjoint for both checks', () => {
+  assert.equal(COLUMN_NORMALIZER_READERS.includes(COLUMN_NORMALIZER_OWNER), false);
+  assert.equal(DATE_PADDING_READERS.includes(DATE_PADDING_OWNER), false);
+  // A file cannot be a reader of both: one is a layout concern, the other dates.
+  for (const file of COLUMN_NORMALIZER_READERS) {
+    assert.equal(DATE_PADDING_READERS.includes(file), false, `${file} must not be in both lists`);
+  }
 });

@@ -53,15 +53,38 @@ function isTauriDesktop(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
-function isRecoverySnapshot(value: unknown): value is RecoverySnapshot {
+/**
+ * Whether a tab entry can be handed to the comparison.
+ *
+ * `compareSnapshots` reads `tab.id` during the modal's render, so an entry
+ * that is not an object with a string id throws inside React instead of
+ * offering the dialog. Checking here keeps a corrupt file to "no recovery"
+ * rather than a white screen.
+ */
+function isRecoveryTab(value: unknown): value is RecoveryTab {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && typeof (value as Partial<RecoveryTab>).id === 'string';
+}
+
+/**
+ * Whether a parsed recovery file can be offered at all.
+ *
+ * Exported so the rule can be tested without a desktop window: it is the gate
+ * between a file on disk and a component that trusts every entry in it.
+ */
+export function isRecoverySnapshot(value: unknown): value is RecoverySnapshot {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const snapshot = value as Partial<RecoverySnapshot>;
   return typeof snapshot.savedAt === 'number'
+    && Number.isFinite(snapshot.savedAt)
     && (snapshot.activePane === 'left' || snapshot.activePane === 'right')
     && typeof snapshot.activeLeftTabIndex === 'number'
     && typeof snapshot.activeRightTabIndex === 'number'
     && Array.isArray(snapshot.leftTabs)
-    && Array.isArray(snapshot.rightTabs);
+    && Array.isArray(snapshot.rightTabs)
+    // Every entry has to survive the render the modal does with it.
+    && snapshot.leftTabs.every(isRecoveryTab)
+    && snapshot.rightTabs.every(isRecoveryTab);
 }
 
 export async function writeRecoverySnapshot(snapshot: RecoverySnapshot): Promise<void> {
