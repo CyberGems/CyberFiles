@@ -262,11 +262,20 @@ export function parameterType(parameters, name) {
  * Payloads passed as a variable, resolved through the declaration that types
  * them.
  *
- * Three calls in the app pass a variable instead of a literal. For one of them
- * the parameter is annotated with a `Pick<SomeType, 'a' | 'b'>`, which names
- * exactly the keys the payload has; that is checkable. The other two build the
- * payload in a helper, which is a call the guard cannot see through, and they
- * are reported as unreadable rather than assumed.
+ * Three calls in the app pass something other than a literal. The audit that
+ * closed this gap found the following, so there is nothing left to automate
+ * here without a TypeScript parser:
+ *
+ * - `set_global_shortcut_settings` passes `settings`, annotated
+ *   `Pick<GlobalShortcutSettingsState, 'enabled' | 'shortcut'>`. That names the
+ *   keys exactly, and `variablePayloadKeys` resolves it.
+ * - `show_shell_context_menu` and `build_shell_context_menu` pass
+ *   `shellMenuInvocation(...)`, a helper in `nativeFsMapping.ts`. Its output is
+ *   pinned by `nativeFsMapping.test.ts` (`{ paths, x, y }`), which is the same
+ *   guarantee a static scan would give, and the keys match the Rust signature.
+ *
+ * A future helper-built payload whose keys are not covered by a unit test would
+ * need either a `Pick` annotation or a test next to the helper.
  */
 export function variablePayloadKeys(source, command) {
   const callIndex = source.indexOf(`'${command}'`);
