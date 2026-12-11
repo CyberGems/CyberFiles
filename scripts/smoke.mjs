@@ -313,6 +313,60 @@ if (keyboardSmoke.length) {
 }
 console.log('SMOKE PASS the keyboard handler lists every modal and tab flag it reads');
 
+// A `t.*` message read inside a `useCallback` must be listed in its array, or
+// the callback keeps showing the string from the render that created it: a
+// toast in the previous language, or a stale message after a wording change.
+// The dependency guard checks this with the AST; this asserts the two search
+// callbacks by name, so a refactor that renames or inlines them is noticed here
+// as well as there.
+function useCallbackParts(source, name) {
+  const start = source.indexOf(`const ${name} = useCallback(`);
+  if (start === -1) return null;
+  // The callback body closes with `  }, [` at the start of a line, and the array
+  // runs to the following `]);`.
+  const bodyEnd = source.indexOf('\n  }, [', start);
+  if (bodyEnd === -1) return null;
+  const arrayEnd = source.indexOf(']);', bodyEnd);
+  if (arrayEnd === -1) return null;
+  return {
+    body: source.slice(start, bodyEnd),
+    deps: source.slice(bodyEnd, arrayEnd + 3),
+  };
+}
+
+const searchCallbackSmoke = [];
+for (const name of ['handleNavigateToFile', 'handlePreviewFileFromSearch']) {
+  const parts = useCallbackParts(appSource, name);
+  if (!parts) {
+    searchCallbackSmoke.push(`src/App.tsx no longer declares ${name} as a useCallback`);
+    continue;
+  }
+  const messages = new Set();
+  // `t.core.navigateTo.replace(...)` reads `t.core.navigateTo`; the method call
+  // is not part of the message path, so the match stops at the last property.
+  for (const match of parts.body.matchAll(/\bt\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g)) {
+    const path = match[0];
+    // Drop a trailing `.replace`/`.split`-style method when it is followed by `(`.
+    const after = parts.body.slice(match.index + path.length, match.index + path.length + 1);
+    messages.add(after === '(' ? path.slice(0, path.lastIndexOf('.')) : path);
+  }
+  if (messages.size === 0) {
+    searchCallbackSmoke.push(`${name} no longer reads a t.* message; update this guard`);
+    continue;
+  }
+  for (const message of messages) {
+    if (!parts.deps.includes(message)) {
+      searchCallbackSmoke.push(`${name} reads ${message} but its dependency array does not list it`);
+    }
+  }
+}
+if (searchCallbackSmoke.length) {
+  console.error('SMOKE FAIL search callback messages:');
+  for (const problem of searchCallbackSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS the search callbacks list every message they read');
+
 // Dropping on the address bar navigates, but a breadcrumb segment inside it is
 // an explicit folder destination and must keep copy/move. Both drag resolvers
 // carry that guard, and dropping either one silently makes breadcrumb drops
