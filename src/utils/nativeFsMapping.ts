@@ -129,3 +129,38 @@ export function shellMenuPoint(x: number, y: number): { x: number; y: number } {
 export function normalizeAddressTargetKind(kind: unknown): 'folder' | 'file' | 'other' {
   return kind === 'folder' || kind === 'file' ? kind : 'other';
 }
+
+/**
+ * The command and arguments a transfer sends.
+ *
+ * Copy and move are two Rust commands with the same argument names, and the
+ * frontend picks between them from a boolean. The argument keys are camelCase
+ * because Tauri renames the Rust parameters: a key here that does not match
+ * arrives as a missing argument on the Rust side, and the command fails with a
+ * deserialization error that names no field in particular.
+ *
+ * Pure and exported so the choice can be tested without a desktop window.
+ */
+export function transferInvocation(
+  paths: string[],
+  targetPath: string,
+  jobId: string,
+  moveItems: boolean,
+  preserveNames = false,
+): { command: 'start_move_operation' | 'start_copy_operation'; args: Record<string, unknown> } {
+  return {
+    command: moveItems ? 'start_move_operation' : 'start_copy_operation',
+    args: { paths, targetPath, jobId, preserveNames },
+  };
+}
+
+/**
+ * The arguments a Shell menu call sends to Rust.
+ *
+ * `x` and `y` are the rounded point; `paths` is already translated for virtual
+ * locations by `shellPathsFor`. Kept next to `shellMenuPoint` so the two halves
+ * that build this payload have one home.
+ */
+export function shellMenuInvocation(paths: string[], x: number, y: number): { paths: string[]; x: number; y: number } {
+  return { paths: shellPathsFor(paths), ...shellMenuPoint(x, y) };
+}

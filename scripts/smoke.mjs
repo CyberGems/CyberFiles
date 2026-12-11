@@ -210,6 +210,9 @@ execFileSync(process.execPath, ['scripts/check-shared-normalizers.mjs'], { stdio
 // Recovery swallows its errors, so a renamed command would look like "nothing
 // to recover" rather than an error. This checks the names line up.
 execFileSync(process.execPath, ['scripts/check-recovery-commands.mjs'], { stdio: 'inherit' });
+// No command name is checked at build time: `invoke` takes a string. This walks
+// every frontend file and compares it against the Rust handler.
+execFileSync(process.execPath, ['scripts/check-command-names.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking
