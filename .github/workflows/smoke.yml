@@ -15,4 +15,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+      # Every guard here is regex-based except the React hook order check, which
+      # parses the sources with the parser Vite exports. That needs node_modules.
+      - run: npm ci
       - run: node scripts/smoke.mjs
