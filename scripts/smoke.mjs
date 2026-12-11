@@ -333,6 +333,31 @@ for (const name of ['handleNavigateToFile', 'handlePreviewFileFromSearch']) {
   hookInventory.push(`${name}: ${[...messages].join(', ')}`);
 }
 
+// Every `useCallback`/`useMemo` in App.tsx that reads a `t.*` message must list
+// that path. The two search callbacks are covered by name above only because
+// they were the first; this follows the code, so a callback added tomorrow is
+// checked the same way. `language` is accepted as equivalent: `useLanguage()`
+// returns it next to `t`, so listing it keeps the callback just as fresh.
+let appTMessageChecked = 0;
+for (const match of appSource.matchAll(/const ([A-Za-z_$][\w$]*) = use(?:Callback|Memo)\(/g)) {
+  const name = match[1];
+  const call = useCallbackRegion(appSource, name);
+  if (!call) continue;
+  const messages = messagePaths(call.body);
+  if (messages.size === 0) continue;
+  if (listsDependency(call.deps, 'language')) continue;
+  appTMessageChecked += 1;
+  for (const message of messages) {
+    if (!listsDependency(call.deps, message)) {
+      const line = appSource.slice(0, match.index).split('\n').length;
+      hookSmoke.push(`${name} (line ${line}) reads ${message} but its dependency array does not list it`);
+    }
+  }
+}
+hookInventory.push(
+  `App.tsx t.* callbacks: ${appTMessageChecked} without language in their array`,
+);
+
 if (hookSmoke.length) {
   console.error('SMOKE FAIL hook dependency arrays:');
   for (const problem of hookSmoke) console.error(` - ${problem}`);
