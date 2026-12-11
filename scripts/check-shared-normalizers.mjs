@@ -17,7 +17,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   COLUMN_NORMALIZER_OWNER,
+  COLUMN_NORMALIZER_READERS,
   DATE_PADDING_OWNER,
+  DATE_PADDING_READERS,
   checkDatePaddingIsShared,
   checkNormalizersAreShared,
 } from './checkSharedNormalizers.mjs';
@@ -37,4 +39,10 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-console.log('check-shared-normalizers: every reader imports the shared column normalizer and date padding');
+// Say what was actually checked. A bare "ok" hides whether the guard looked at
+// one file or ten, and an empty reader list would pass while checking nothing.
+const plural = (count) => `${count} ${count === 1 ? 'reader' : 'readers'}`;
+console.log(
+  `check-shared-normalizers: column normalizer (${plural(COLUMN_NORMALIZER_READERS.length)}) ` +
+  `and date padding (${plural(DATE_PADDING_READERS.length)}) are imported, not copied`,
+);

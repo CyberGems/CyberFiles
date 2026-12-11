@@ -75,9 +75,15 @@ export function findDuplicatedNormalizer(source, file) {
 /**
  * Checks every reader at once. `readFile` is injected so the caller decides how
  * the source is obtained and a test can pass a string.
+ *
+ * An empty reader list is reported as a problem: the guard would otherwise pass
+ * while checking nothing, which is worse than failing, because it looks green.
  */
 export function checkNormalizersAreShared(readFile) {
   const problems = [];
+  if (COLUMN_NORMALIZER_READERS.length === 0) {
+    problems.push('COLUMN_NORMALIZER_READERS is empty: the check would pass without inspecting anything');
+  }
   for (const file of COLUMN_NORMALIZER_READERS) {
     let source;
     try {
@@ -136,6 +142,9 @@ export function findDuplicatedPadding(source, file) {
  */
 export function checkDatePaddingIsShared(readFile) {
   const problems = [];
+  if (DATE_PADDING_READERS.length === 0) {
+    problems.push('DATE_PADDING_READERS is empty: the check would pass without inspecting anything');
+  }
   for (const file of DATE_PADDING_READERS) {
     let source;
     try {
