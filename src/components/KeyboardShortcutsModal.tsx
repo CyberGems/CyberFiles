@@ -25,9 +25,9 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const { t } = useLanguage();
+
+  if (!isOpen) return null;
 
   const shortcuts = [
     { key: 'Tab', desc: t.keyboardShortcuts.desc01 },
