@@ -6,27 +6,100 @@ import { checkTauriContract, readFrontendSources, readRustSources } from './taur
 
 const root = path.resolve(import.meta.dirname, '..');
 
-/** A minimal frontend source with one literal payload call. */
+/**
+ * A minimal frontend that satisfies every part of the contract: one literal
+ * payload call, one listener, and the four response interfaces.
+ */
 const frontend = [
   {
     file: 'src/a.ts',
-    source: `export async function run(paths: string[]) {\n  return invoke('start_copy_operation', { paths });\n}`,
+    source: [
+      "export async function run(paths: string[]) { return invoke('start_copy_operation', { paths }); }",
+      "listen('drives-changed', cb);",
+    ].join('\n'),
+  },
+  {
+    file: 'src/responses.ts',
+    source: [
+      'interface LoadedNativeFolder {',
+      '  rootPath: string;',
+      '  rootName: string;',
+      '  entries: unknown[];',
+      '  counts: unknown;',
+      '  hasMore: boolean;',
+      '  nextOffset: number;',
+      '  viewStateMode?: string | null;',
+      '}',
+      'interface NativeDirectoryCounts {',
+      '  fileCount: number;',
+      '  folderCount: number;',
+      '  visibleFileCount: number;',
+      '  visibleFolderCount: number;',
+      '  hiddenCount: number;',
+      '}',
+      'interface LoadedRecycleBin {',
+      '  entries: unknown[];',
+      '  hasMore: boolean;',
+      '  nextOffset: number;',
+      '}',
+      'interface RecycleBinRestoreResult {',
+      '  restoredIds: string[];',
+      '  failures: unknown[];',
+      '}',
+    ].join('\n'),
   },
 ];
 
-const rust = [
-  `
-#[tauri::command]
-fn start_copy_operation(paths: Vec<String>) {}
+const RUST_FIXTURE = [
+  '#[tauri::command]',
+  'fn start_copy_operation(paths: Vec<String>) {}',
+  '',
+  'fn announce(app: &tauri::AppHandle) {',
+  '    let _ = app.emit("drives-changed", ());',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct DirectoryListing {',
+  '    root_path: String,',
+  '    root_name: String,',
+  '    entries: Vec<String>,',
+  '    counts: DirectoryCounts,',
+  '    has_more: bool,',
+  '    next_offset: usize,',
+  '    view_state_mode: Option<String>,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct DirectoryCounts {',
+  '    file_count: usize,',
+  '    folder_count: usize,',
+  '    visible_file_count: usize,',
+  '    visible_folder_count: usize,',
+  '    hidden_count: usize,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct LoadedRecycleBin {',
+  '    entries: Vec<String>,',
+  '    has_more: bool,',
+  '    next_offset: usize,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct RecycleBinRestoreResult {',
+  '    restored_ids: Vec<String>,',
+  '    failures: Vec<String>,',
+  '}',
+  '',
+  'pub fn build() {',
+  '    tauri::Builder::default()',
+  '        .invoke_handler(tauri::generate_handler![',
+  '            start_copy_operation,',
+  '        ])',
+  '}',
+].join('\n');
 
-pub fn build() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![
-            start_copy_operation,
-        ])
-}
-`,
-];
+const rust = [RUST_FIXTURE];
 
 test('a clean pair produces no problems and a full summary', () => {
   const { problems, summary } = checkTauriContract({ frontend, rust });
@@ -36,6 +109,7 @@ test('a clean pair produces no problems and a full summary', () => {
   assert.deepEqual(summary.uninvoked, []);
   assert.equal(summary.inlinePayloads, 1);
   assert.equal(summary.unreadablePayloads, 0);
+  assert.equal(summary.responseStructs, 4);
 });
 
 test('a missing registration is reported through the combined result', () => {
@@ -62,44 +136,59 @@ test('a value shape mismatch is reported through the combined result', () => {
   assert.ok(problems.some(problem => problem.includes('sends `paths` as string')));
 });
 
+test('an event nobody emits is reported through the combined result', () => {
+  const { problems } = checkTauriContract({
+    frontend: [{ file: 'src/a.ts', source: "listen('never-emitted', cb);" }],
+    rust,
+  });
+  assert.ok(problems.some(problem => problem.includes('`never-emitted`')));
+});
+
+test('a response field mismatch is reported through the combined result', () => {
+  const { problems } = checkTauriContract({
+    frontend: [
+      frontend[0],
+      // A short interface: Rust sends nextOffset and the frontend ignores it.
+      { file: 'src/responses2.ts', source: 'interface LoadedRecycleBin {\n  entries: unknown[];\n  hasMore: boolean;\n}\n' },
+    ],
+    rust,
+  });
+  assert.ok(problems.some(problem => problem.includes('sends `nextOffset`')));
+});
+
 test('the recovery check only runs when asked', () => {
-  // The recovery commands have to be in the handler too: registering is what
-  // makes a command callable, and the fixture must model that.
+  // One handler per source: `registeredCommands` reads the first block, which
+  // is what a real app has.
   const rustWithRecovery = [
-    `#[tauri::command]
-fn start_copy_operation(paths: Vec<String>) {}
-
-#[tauri::command]
-fn write_recovery_snapshot(data: String) {}
-
-#[tauri::command]
-fn read_recovery_snapshot() -> Option<String> { None }
-
-#[tauri::command]
-fn clear_recovery_snapshot() -> Result<(), String> { Ok(()) }
-
-#[tauri::command]
-fn claim_webview_boot() -> bool { true }
-
-pub fn build() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![
-            start_copy_operation,
-            write_recovery_snapshot,
-            read_recovery_snapshot,
-            clear_recovery_snapshot,
-            claim_webview_boot,
-        ])
-}`,
+    RUST_FIXTURE.replace(
+      '            start_copy_operation,',
+      [
+        '            start_copy_operation,',
+        '            write_recovery_snapshot,',
+        '            read_recovery_snapshot,',
+        '            clear_recovery_snapshot,',
+        '            claim_webview_boot,',
+      ].join('\n'),
+    ) + [
+      '',
+      '#[tauri::command]',
+      'fn write_recovery_snapshot(data: String) {}',
+      '#[tauri::command]',
+      'fn read_recovery_snapshot() -> Option<String> { None }',
+      '#[tauri::command]',
+      'fn clear_recovery_snapshot() -> Result<(), String> { Ok(()) }',
+      '#[tauri::command]',
+      'fn claim_webview_boot() -> bool { true }',
+    ].join('\n'),
   ];
-  const completeModule = `
-export async function a() { await runner('write_recovery_snapshot'); }
-export async function b() { await runner('read_recovery_snapshot'); }
-export async function c() { await runner('clear_recovery_snapshot'); }
-export async function d() { await runner('claim_webview_boot'); }
-`;
+  const completeModule = [
+    "export async function a() { await runner('write_recovery_snapshot'); }",
+    "export async function b() { await runner('read_recovery_snapshot'); }",
+    "export async function c() { await runner('clear_recovery_snapshot'); }",
+    "export async function d() { await runner('claim_webview_boot'); }",
+  ].join('\n');
 
-  // Not asked for: the recovery check is not part of the problem list.
+  // Not asked for: the recovery check adds nothing.
   const withoutRecovery = checkTauriContract({ frontend, rust: rustWithRecovery });
   assert.deepEqual(withoutRecovery.problems, []);
 
@@ -109,18 +198,17 @@ export async function d() { await runner('claim_webview_boot'); }
     [],
   );
 
-  // Asked for and missing a call: the check names it, which is the whole point
-  // of running it separately from the name check.
+  // Asked for and missing a call: the check names it.
   const incomplete = checkTauriContract({
     frontend,
     rust: rustWithRecovery,
-    recovery: completeModule.replace("runner('clear_recovery_snapshot')", 'nothing()'),
+    recovery: completeModule.replace("await runner('clear_recovery_snapshot')", 'nothing()'),
   });
   assert.ok(incomplete.problems.some(problem => problem.includes('no longer invokes `clear_recovery_snapshot`')));
 });
 
-test('the summary counts what the three old lines counted', () => {
-  // These numbers used to come from three separate scripts. If this drifts, the
+test('the summary counts what the narrower checks report', () => {
+  // These numbers come from three separate scripts. If this drifts, the
   // unified output stops being a faithful replacement.
   const sources = readFrontendSources(root);
   const rustSources = readRustSources(root);
@@ -135,6 +223,10 @@ test('the summary counts what the three old lines counted', () => {
   assert.equal(summary.shapesCompared, 76);
   assert.equal(summary.shapesSkipped, 20);
   assert.equal(summary.recoveryCommands, 4);
+  assert.equal(summary.eventsEmitted, 16);
+  assert.equal(summary.eventsListened, 17);
+  assert.deepEqual(summary.eventsUnheard, []);
+  assert.equal(summary.responseStructs, 4);
 });
 
 test('the source readers exclude tests and stop at the right tree', () => {
@@ -162,9 +254,9 @@ test('a frontend source with no invoke fails rather than passing empty', () => {
 });
 
 test('every payload the scan cannot read is covered elsewhere', () => {
-  // The audit that closed this gap: a variable payload is acceptable only when
-  // it is a `Pick` the guard resolves, or a helper whose output a unit test
-  // pins. This asserts that inventory instead of leaving it in a comment.
+  // A variable payload is acceptable only when it is a `Pick` the guard
+  // resolves, or a helper whose output a unit test pins. This asserts that
+  // inventory instead of leaving it in a comment.
   const sources = readFrontendSources(root);
   const unresolved = [];
   for (const { file, source } of sources) {

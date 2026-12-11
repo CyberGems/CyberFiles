@@ -45,3 +45,8 @@ console.log(
   `${summary.shapesSkipped} not decidable from the source`,
 );
 console.log(`  recovery: ${summary.recoveryCommands} commands invoked and registered`);
+console.log(
+  `  events: ${summary.eventsEmitted} emitted by Rust, ${summary.eventsListened} listened to ` +
+  `(${summary.eventsUnheard.length} emitted with no listener)`,
+);
+console.log(`  response fields: ${summary.responseStructs} struct pairs agree with their interfaces`);

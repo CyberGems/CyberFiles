@@ -25,6 +25,8 @@ import {
   shapeCoverage,
 } from './commandArguments.mjs';
 import { RECOVERY_COMMANDS, checkRecoveryCommands } from './recoveryCommands.mjs';
+import { checkEventNames, frontendListenedEvents, rustEmittedEvents, unheardEvents } from './eventNames.mjs';
+import { RESPONSE_STRUCTS, checkResponseFields } from './responseFields.mjs';
 
 /** Every frontend source the guards look at, tests excluded. */
 export function readFrontendSources(root, readFile = readFileSync, readDirectory = readdirSync, stat = statSync) {
@@ -65,6 +67,8 @@ export function checkTauriContract({ frontend, rust, recovery }) {
   const problems = [
     ...checkCommandNames(frontend, rustText),
     ...checkCommandArguments(frontend, rust),
+    ...checkEventNames(frontend, rust),
+    ...checkResponseFields(frontend, rust),
   ];
   // The recovery check takes the module that owns the calls, because it reads
   // the exact invoke sites rather than the whole tree.
@@ -90,6 +94,10 @@ export function checkTauriContract({ frontend, rust, recovery }) {
       shapesCompared: shapes.compared,
       shapesSkipped: shapes.skipped,
       recoveryCommands: RECOVERY_COMMANDS.length,
+      eventsEmitted: rustEmittedEvents(rust).length,
+      eventsListened: frontendListenedEvents(frontend).length,
+      eventsUnheard: unheardEvents(frontend, rust),
+      responseStructs: RESPONSE_STRUCTS.length,
     },
   };
 }
