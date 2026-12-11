@@ -6,8 +6,10 @@ import {
   mapNativeEntries,
   mapRecycleBinEntries,
   normalizeAddressTargetKind,
+  shellMenuInvocation,
   shellMenuPoint,
   shellPathsFor,
+  transferInvocation,
   type NativeFolderEntry,
   type NativeRecycleBinEntry,
 } from './nativeFsMapping';
@@ -139,4 +141,35 @@ test('an unknown address kind is refused instead of guessed', () => {
   assert.equal(normalizeAddressTargetKind(undefined), 'other');
   assert.equal(normalizeAddressTargetKind(null), 'other');
   assert.equal(normalizeAddressTargetKind(7), 'other');
+});
+
+test('a copy and a move pick different commands with the same keys', () => {
+  const copied = transferInvocation(['C:\\a.txt'], 'D:\\Dest', 'job-1', false, true);
+  assert.equal(copied.command, 'start_copy_operation');
+  assert.deepEqual(copied.args, { paths: ['C:\\a.txt'], targetPath: 'D:\\Dest', jobId: 'job-1', preserveNames: true });
+
+  const moved = transferInvocation(['C:\\a.txt'], 'D:\\Dest', 'job-1', true);
+  assert.equal(moved.command, 'start_move_operation');
+  // `preserveNames` defaults to false and must still be sent: Rust expects the key.
+  assert.deepEqual(moved.args, { paths: ['C:\\a.txt'], targetPath: 'D:\\Dest', jobId: 'job-1', preserveNames: false });
+});
+
+test('the transfer argument keys are the camelCase names Tauri expects', () => {
+  // Rust declares `target_path`, `job_id` and `preserve_names`; Tauri renames
+  // them for the wire. A snake_case key here would arrive as a missing argument.
+  const { args } = transferInvocation(['C:\\a.txt'], 'D:\\Dest', 'job-1', false);
+  assert.deepEqual(Object.keys(args).sort(), ['jobId', 'paths', 'preserveNames', 'targetPath']);
+  for (const key of ['target_path', 'job_id', 'preserve_names']) {
+    assert.equal(key in args, false, `${key} is the Rust name, not the wire name`);
+  }
+});
+
+test('the Shell menu payload translates paths and rounds the point', () => {
+  assert.deepEqual(shellMenuInvocation(['C:\\a.txt'], 10.6, 20.4), { paths: ['C:\\a.txt'], x: 11, y: 20 });
+  // A virtual location becomes its namespace name, and the key set matches Rust.
+  assert.deepEqual(shellMenuInvocation([SYSTEM_HOME_PATH], 0, 0), {
+    paths: ['::{20D04FE0-3AEA-1069-A2D8-08002B30309D}'],
+    x: 0,
+    y: 0,
+  });
 });

@@ -71,6 +71,10 @@ jobs:
       - name: Recovery commands
         run: node scripts/check-recovery-commands.mjs
 
+      # Every command name the frontend invokes must exist in the Rust handler.
+      - name: Tauri command names
+        run: node scripts/check-command-names.mjs
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader

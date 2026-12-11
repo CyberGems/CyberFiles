@@ -5,8 +5,8 @@ import {
   mapNativeEntries,
   mapRecycleBinEntries,
   normalizeAddressTargetKind,
-  shellMenuPoint,
-  shellPathsFor,
+  shellMenuInvocation,
+  transferInvocation,
   type NativeFolderEntry,
   type NativeRecycleBinEntry,
 } from './nativeFsMapping';
@@ -318,8 +318,8 @@ export async function renameNativeItem(path: string, newName: string): Promise<s
 }
 
 export async function startNativeTransferOperation(paths: string[], targetPath: string, jobId: string, moveItems: boolean, preserveNames = false): Promise<void> {
-  if (moveItems) return invoke<void>('start_move_operation', { paths, targetPath, jobId, preserveNames });
-  return invoke<void>('start_copy_operation', { paths, targetPath, jobId, preserveNames });
+  const { command, args } = transferInvocation(paths, targetPath, jobId, moveItems, preserveNames);
+  return invoke<void>(command, args);
 }
 
 export async function startNativeArchiveExtractionOperation(archivePath: string, targetPath: string, jobId: string, extractionMode: 'here' | 'folder', password?: string): Promise<void> {
@@ -440,7 +440,7 @@ export async function openNativeRecycleBinInExplorer(): Promise<void> {
     extensions) for the paths at the given physical screen coordinates. Virtual
     locations are translated to their Shell namespace parsing names first. */
 export async function showNativeShellContextMenu(paths: string[], x: number, y: number): Promise<void> {
-  await invoke('show_shell_context_menu', { paths: shellPathsFor(paths), ...shellMenuPoint(x, y) });
+  await invoke('show_shell_context_menu', shellMenuInvocation(paths, x, y));
 }
 
 export interface NativeShellMenuEntry {
@@ -463,7 +463,7 @@ export interface BuiltNativeShellMenu {
     model; the Shell-side object stays alive on a dedicated STA host until dropped, so
     the frontend can render the entries in its own styled menus and invoke verbs. */
 export async function buildNativeShellMenu(paths: string[], x: number, y: number): Promise<BuiltNativeShellMenu> {
-  return invoke<BuiltNativeShellMenu>('build_shell_context_menu', { paths: shellPathsFor(paths), ...shellMenuPoint(x, y) });
+  return invoke<BuiltNativeShellMenu>('build_shell_context_menu', shellMenuInvocation(paths, x, y));
 }
 
 export async function invokeNativeShellMenuVerb(token: number, verbId: number): Promise<void> {
