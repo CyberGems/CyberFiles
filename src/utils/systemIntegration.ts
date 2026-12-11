@@ -6,17 +6,17 @@ export const WIN_E_OPEN_BEHAVIOR_STORAGE_KEY = 'cyberfiles_win_e_open_behavior_v
 
 export type WinEOpenBehavior = 'focus' | 'new-tab-this-pc' | 'new-tab-default';
 
+/** The shape Rust serializes. Serde sends camelCase, so these are the names. */
 export interface LaunchContext {
   startup: boolean;
+  /** Serialized by Rust, which uses it for the one-instance handoff. */
   winE?: boolean;
-  win_e?: boolean;
   targetPath?: string | null;
-  target_path?: string | null;
 }
 
 export function getLaunchTargetPath(context: LaunchContext | null | undefined): string | null {
   if (!context) return null;
-  return context.targetPath || context.target_path || null;
+  return context.targetPath || null;
 }
 
 function isTauriDesktop() {
