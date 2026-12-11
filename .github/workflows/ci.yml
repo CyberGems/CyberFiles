@@ -77,6 +77,12 @@ jobs:
       - name: React hook order
         run: node scripts/check-react-hooks.mjs
 
+      # Dependency arrays, report mode: the known stale-closure sites are
+      # pinned by a unit test. This step prints them, and would only fail the
+      # build if the check itself broke.
+      - name: Hook dependencies
+        run: node scripts/check-hook-dependencies.mjs
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader
