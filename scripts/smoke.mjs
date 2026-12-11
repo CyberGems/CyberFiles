@@ -266,106 +266,138 @@ if (browserSmoke.length) {
 }
 console.log('SMOKE PASS the interface renders in a browser and the desktop build never shows the preview band');
 
-// The global keyboard handler reads a set of modal and tab flags before it acts.
-// Each one it reads must also be in its dependency array: the effect captured a
-// copy at subscribe time, so a flag read but not listed is the copy from an
-// earlier render. That is how the handler could fire while a modal was open
-// (fixed in #53), and it is a one-line regression to reintroduce.
-const keyboardEffectStart = appSource.indexOf('// Keyboard Shortcuts listener');
-const keyboardEffect = keyboardEffectStart === -1
-  ? ''
-  : appSource.slice(keyboardEffectStart, appSource.indexOf('// Context Menu trigger', keyboardEffectStart));
-// The array opener is `}, [` and the body is everything before it. Both halves
-// are needed: the body is what reads the flags, the tail is what lists them.
-const keyboardArrayAt = keyboardEffect.lastIndexOf('}, [');
-const keyboardBody = keyboardArrayAt === -1 ? keyboardEffect : keyboardEffect.slice(0, keyboardArrayAt);
-const keyboardDeps = keyboardArrayAt === -1 ? '' : keyboardEffect.slice(keyboardArrayAt);
-const keyboardSmoke = [];
-if (!keyboardEffect || keyboardArrayAt === -1) {
-  keyboardSmoke.push('src/App.tsx no longer has the keyboard shortcuts effect with a dependency array');
-} else {
-  // The flags the handler reads before invoking an action. Every one of them
-  // gates a shortcut while a modal is open.
-  const guards = [
-    'activeTabIndex',
-    'pendingNetworkAuth',
-    'pendingMapNetworkDrive',
-    'isCommandPaletteOpen',
-    'isOperationsCenterOpen',
-    'pendingCreateItem',
-    'pendingZipCreation',
-    'renameRequest',
-    'contextMenuPos',
-  ];
-  for (const guard of guards) {
-    const read = new RegExp(`\\b${guard}\\b`).test(keyboardBody);
-    if (!read) continue; // a guard that was removed is not this check's problem
-    const listed = new RegExp(`(^|[^\\w$.])${guard}([^\\w$]|$)`).test(keyboardDeps);
-    if (!listed) {
-      keyboardSmoke.push(`the keyboard handler reads ${guard} but its dependency array does not list it`);
-    }
-  }
-}
-if (keyboardSmoke.length) {
-  console.error('SMOKE FAIL keyboard handler dependencies:');
-  for (const problem of keyboardSmoke) console.error(` - ${problem}`);
-  process.exit(1);
-}
-console.log('SMOKE PASS the keyboard handler lists every modal and tab flag it reads');
+// A hook that reads a value must list it in its dependency array: the callback
+// captured a copy when it was created, so a value read but not listed is the
+// copy from an earlier render. Two surfaces have been wrong once each, the
+// global keyboard handler (a modal flag it did not list, #53) and the search
+// callbacks (a `t.*` message, #56). The AST guard in
+// `scripts/reactHookDependencies.mjs` covers the whole tree; this asserts these
+// two by name, so a rename or an inline that moves the region markers is
+// reported here as well.
+//
+// This section is the only one in the file with a `--list` mode: it prints the
+// values it looks for, so adding a third callback means knowing whether it is
+// already covered before writing a pattern for it.
+const hookList = process.argv.includes('--list');
+const hookInventory = [];
 
-// A `t.*` message read inside a `useCallback` must be listed in its array, or
-// the callback keeps showing the string from the render that created it: a
-// toast in the previous language, or a stale message after a wording change.
-// The dependency guard checks this with the AST; this asserts the two search
-// callbacks by name, so a refactor that renames or inlines them is noticed here
-// as well as there.
-function useCallbackParts(source, name) {
-  const start = source.indexOf(`const ${name} = useCallback(`);
-  if (start === -1) return null;
-  // The callback body closes with `  }, [` at the start of a line, and the array
-  // runs to the following `]);`.
-  const bodyEnd = source.indexOf('\n  }, [', start);
-  if (bodyEnd === -1) return null;
-  const arrayEnd = source.indexOf(']);', bodyEnd);
+/**
+ * The body and the dependency array of one hook call.
+ *
+ * `start` opens the call and `end` bounds the region, so a `}, [` from a nested
+ * callback cannot be mistaken for the outer array. Both are literal markers in
+ * the source, which is why a moved region is reported instead of matching
+ * something else.
+ */
+function hookRegion(source, start, end) {
+  const from = source.indexOf(start);
+  if (from === -1) return null;
+  const to = end ? source.indexOf(end, from) : source.length;
+  if (to === -1) return null;
+  const region = source.slice(from, to);
+  const arrayAt = region.lastIndexOf('}, [');
+  if (arrayAt === -1) return null;
+  const arrayEnd = region.indexOf(']);', arrayAt);
+  if (arrayEnd === -1) return null;
+  return { body: region.slice(0, arrayAt), deps: region.slice(arrayAt, arrayEnd + 3) };
+}
+
+/**
+ * A `const name = useCallback(...)` call: body up to its own array, then the
+ * array through `]);`. The array opens at two-space indent, which no nested
+ * callback in this file uses, so the first match after the declaration is the
+ * right one.
+ */
+function useCallbackRegion(source, name) {
+  const from = source.indexOf(`const ${name} = useCallback(`);
+  if (from === -1) return null;
+  const arrayAt = source.indexOf('\n  }, [', from);
+  if (arrayAt === -1) return null;
+  const arrayEnd = source.indexOf(']);', arrayAt);
   if (arrayEnd === -1) return null;
   return {
-    body: source.slice(start, bodyEnd),
-    deps: source.slice(bodyEnd, arrayEnd + 3),
+    body: source.slice(from, arrayAt),
+    deps: source.slice(arrayAt, arrayEnd + 3),
   };
 }
 
-const searchCallbackSmoke = [];
+/** Whether the array lists `name` as its own entry, not part of another path. */
+function listsDependency(deps, name) {
+  return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(deps);
+}
+
+/** `t.core.navigateTo.replace(...)` reads `t.core.navigateTo`. */
+function messagePaths(body) {
+  const paths = new Set();
+  for (const match of body.matchAll(/\bt\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g)) {
+    const path = match[0];
+    const after = body.slice(match.index + path.length, match.index + path.length + 1);
+    paths.add(after === '(' ? path.slice(0, path.lastIndexOf('.')) : path);
+  }
+  return paths;
+}
+
+const hookSmoke = [];
+
+// The flags the keyboard handler reads before it acts, in the order the handler
+// checks them. A flag that was removed from the handler is skipped, not
+// reported: this follows the code, it does not demand a fixed list.
+const keyboardGuards = [
+  'activeTabIndex',
+  'pendingNetworkAuth',
+  'pendingMapNetworkDrive',
+  'isCommandPaletteOpen',
+  'isOperationsCenterOpen',
+  'pendingCreateItem',
+  'pendingZipCreation',
+  'renameRequest',
+  'contextMenuPos',
+];
+const keyboardRegion = hookRegion(appSource, '// Keyboard Shortcuts listener', '// Context Menu trigger');
+if (!keyboardRegion) {
+  hookSmoke.push('src/App.tsx no longer has the keyboard shortcuts effect with a dependency array');
+} else {
+  const checked = [];
+  for (const guard of keyboardGuards) {
+    if (!new RegExp(`\\b${guard}\\b`).test(keyboardRegion.body)) continue;
+    checked.push(guard);
+    if (!listsDependency(keyboardRegion.deps, guard)) {
+      hookSmoke.push(`the keyboard handler reads ${guard} but its dependency array does not list it`);
+    }
+  }
+  hookInventory.push(`keyboard handler: ${checked.join(', ') || 'no guard flags found'}`);
+}
+
+// The two search callbacks read a message each to build their toast.
 for (const name of ['handleNavigateToFile', 'handlePreviewFileFromSearch']) {
-  const parts = useCallbackParts(appSource, name);
-  if (!parts) {
-    searchCallbackSmoke.push(`src/App.tsx no longer declares ${name} as a useCallback`);
+  const call = useCallbackRegion(appSource, name);
+  if (!call) {
+    hookSmoke.push(`src/App.tsx no longer declares ${name} as a useCallback with an array`);
     continue;
   }
-  const messages = new Set();
-  // `t.core.navigateTo.replace(...)` reads `t.core.navigateTo`; the method call
-  // is not part of the message path, so the match stops at the last property.
-  for (const match of parts.body.matchAll(/\bt\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g)) {
-    const path = match[0];
-    // Drop a trailing `.replace`/`.split`-style method when it is followed by `(`.
-    const after = parts.body.slice(match.index + path.length, match.index + path.length + 1);
-    messages.add(after === '(' ? path.slice(0, path.lastIndexOf('.')) : path);
-  }
+  const messages = messagePaths(call.body);
   if (messages.size === 0) {
-    searchCallbackSmoke.push(`${name} no longer reads a t.* message; update this guard`);
+    hookSmoke.push(`${name} no longer reads a t.* message; update this guard`);
     continue;
   }
   for (const message of messages) {
-    if (!parts.deps.includes(message)) {
-      searchCallbackSmoke.push(`${name} reads ${message} but its dependency array does not list it`);
+    if (!listsDependency(call.deps, message)) {
+      hookSmoke.push(`${name} reads ${message} but its dependency array does not list it`);
     }
   }
+  hookInventory.push(`${name}: ${[...messages].join(', ')}`);
 }
-if (searchCallbackSmoke.length) {
-  console.error('SMOKE FAIL search callback messages:');
-  for (const problem of searchCallbackSmoke) console.error(` - ${problem}`);
+
+if (hookSmoke.length) {
+  console.error('SMOKE FAIL hook dependency arrays:');
+  for (const problem of hookSmoke) console.error(` - ${problem}`);
   process.exit(1);
 }
-console.log('SMOKE PASS the search callbacks list every message they read');
+if (hookList) {
+  console.log('SMOKE LIST hook dependency arrays:');
+  for (const entry of hookInventory) console.log(`  ${entry}`);
+}
+console.log(`SMOKE PASS hook dependency arrays: ${hookInventory.length} surfaces list every value they read`);
 
 // Dropping on the address bar navigates, but a breadcrumb segment inside it is
 // an explicit folder destination and must keep copy/move. Both drag resolvers
