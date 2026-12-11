@@ -165,46 +165,41 @@ test('a bare component body reads its own props and is reported once per hook', 
   assert.deepEqual(found.map(item => item.hook), ['useMemo', 'useLayoutEffect']);
 });
 
-test('the report mode never fails the build', () => {
-  // The check exists to be read, not to gate: fixing a stale closure changes
-  // when an effect runs, which is behavior. `--strict` is there for a future
-  // round, once the known sites are fixed.
+test('the ratchet passes on the current tree and reports its exception', () => {
   const output = execFileSync(process.execPath, [path.join(root, 'scripts/check-hook-dependencies.mjs')], {
     cwd: root,
     encoding: 'utf8',
   });
-  assert.match(output, /^\s*check-hook-dependencies: \d+ of \d+ dependency arrays/m);
+  assert.match(output, /^check-hook-dependencies: \d+ dependency arrays read only values they list/);
+  assert.match(output, /\(1 documented exception\)/);
+});
+
+test('the list mode prints the exception without failing', () => {
+  const output = execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts/check-hook-dependencies.mjs'), '--list'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.match(output, /src\/App\.tsx:2486 useEffect in App/);
+  assert.match(output, /reads initialSessionSnapshot but lists \[\]/);
 });
 
 test('the real findings are exactly the known sites', () => {
   // Pinned so the list cannot grow silently: a new stale closure shows up as a
   // diff here, and a fixed one has to be removed from this list.
   //
-  // Two kinds live in it:
-  // - `state`/`props`: the callback reads a value that changes and is absent
-  //   from the array. These are the genuine stale closures.
-  // - `derived`: a local computed from other values, read inside the hook. The
-  //   fix is to list its inputs; reported here so the site stays visible.
+  // Nine sites were here when the check landed. Eight were fixed in the same
+  // round: the two `t` callbacks, the keyboard handler, the session snapshot
+  // writer and the breadcrumb effect were genuine stale closures, and the
+  // remaining two now read through a ref on purpose. What is left is a single
+  // deliberate exception.
   const KNOWN = [
-    { file: 'src/App.tsx', line: 2486, kind: 'state', missing: ['initialSessionSnapshot'] },
     {
       file: 'src/App.tsx',
-      line: 2501,
-      kind: 'state',
-      missing: ['activeLeftTabIndex', 'activePane', 'activeRightTabIndex', 'currentSessionSnapshot', 'leftTabs', 'rightTabs'],
+      line: 2486,
+      kind: 'boot-only',
+      missing: ['initialSessionSnapshot'],
     },
-    { file: 'src/App.tsx', line: 3807, kind: 'derived', missing: ['childrenByParent'] },
-    { file: 'src/App.tsx', line: 4811, kind: 'state', missing: ['t'] },
-    { file: 'src/App.tsx', line: 4826, kind: 'state', missing: ['t'] },
-    {
-      file: 'src/App.tsx',
-      line: 7628,
-      kind: 'state',
-      missing: ['activeTabIndex', 'pendingMapNetworkDrive', 'pendingNetworkAuth'],
-    },
-    { file: 'src/components/FilePane.tsx', line: 2247, kind: 'derived', missing: ['focusedVirtualOffset', 'rowStride'] },
-    { file: 'src/components/FilePane.tsx', line: 2842, kind: 'derived', missing: ['isNetworkLocation', 'isRecentLocation'] },
-    { file: 'src/components/FindFilesModal.tsx', line: 233, kind: 'state', missing: ['isRealFolder', 'query'] },
   ];
 
   const files = [];
@@ -235,8 +230,6 @@ test('the real findings are exactly the known sites', () => {
     KNOWN.map(({ file, line, missing: list }) => ({ file, line, missing: list })),
     'the known stale-closure sites changed; update the list and the docs',
   );
-  // State findings are the ones that can actually misbehave.
-  assert.equal(KNOWN.filter(site => site.kind === 'state').length, 6);
 });
 
 /** Components in a file: functions whose body produces JSX. */

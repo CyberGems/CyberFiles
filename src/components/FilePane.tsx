@@ -2280,7 +2280,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
       }
       lastScrolledFocusedIdRef.current = tab.focusedId;
     }
-  }, [effectiveViewMode, files, tab.focusedId, tab.selectedIds, virtualizeFiles, viewportWindow.top, viewportWindow.height, collapsedGroups]);
+  }, [effectiveViewMode, files, tab.focusedId, tab.selectedIds, virtualizeFiles, focusedVirtualOffset, rowStride, viewportWindow.top, viewportWindow.height, collapsedGroups]);
 
   useEffect(() => {
     if (horizontalScrollContainerRef.current) {
@@ -2875,7 +2875,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
       observer?.disconnect();
       window.removeEventListener('resize', update);
     };
-  }, [breadcrumbSegments, isEditingPath, isSystemHome, isRecycleBin]);
+  }, [breadcrumbSegments, isEditingPath, isSystemHome, isNetworkLocation, isRecycleBin, isRecentLocation]);
 
   useEffect(() => setBreadcrumbMenuPosition(null), [tab.currentPath, firstVisibleBreadcrumb]);
 

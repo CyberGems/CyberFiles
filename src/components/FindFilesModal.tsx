@@ -133,6 +133,11 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
   const scanGenerationRef = useRef(0);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  // The open-time setup below reads these without re-running per keystroke:
+  // listing `query` in its array would steal focus on every character typed.
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const isRealFolderRef = useRef(false);
   const preserveKeepBtnRef = useRef<HTMLButtonElement>(null);
 
   const isRealFolder = Boolean(
@@ -142,6 +147,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
     currentPath !== 'system://recycle-bin' &&
     currentPath !== 'system://recent'
   );
+  isRealFolderRef.current = isRealFolder;
 
   const currentFolderName = useMemo(() => {
     if (!currentPath) return '';
@@ -231,17 +237,19 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen) {
-      setShowPreservePrompt(false);
-      setRememberPreserveDecision(false);
-      if (!query.trim()) {
-        setScope(isRealFolder ? 'current' : 'all');
-      }
-      setTimeout(() => {
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
-      }, 50);
+    if (!isOpen) return;
+    setShowPreservePrompt(false);
+    setRememberPreserveDecision(false);
+    if (!queryRef.current.trim()) {
+      setScope(isRealFolderRef.current ? 'current' : 'all');
     }
+    const focusTimer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }, 50);
+    return () => window.clearTimeout(focusTimer);
+    // Open-time setup only. The two values it reads live in refs above, because
+    // listing them would re-run this per keystroke and move the caret.
   }, [isOpen]);
 
   useEffect(() => {

@@ -252,9 +252,18 @@ export function freeReferences(callback, source) {
  * (`t.sidebar.desktop`), which is deliberate here and does not count as
  * missing the value; comparing the full chains would report every one of those
  * as stale, which is the noise this check exists to avoid.
+ *
+ * A dependency that wraps the value in a call also covers it: this app keys an
+ * effect on `JSON.stringify(snapshot)` on purpose, so it re-runs when the
+ * contents change and not when a `useMemo` hands back a fresh identical object.
  */
 export function covers(dependency, reference) {
-  return dependency === reference.root || dependency.startsWith(reference.root + '.');
+  if (dependency === reference.root || dependency.startsWith(reference.root + '.')) return true;
+  const call = dependency.match(/^[\w$.]+\(([\s\S]*)\)$/);
+  if (call) {
+    return new RegExp(`(^|[^\\w$.])${reference.root}([^\\w$]|$)`).test(call[1]);
+  }
+  return false;
 }
 
 /** Whether the array lists something that travels with this value. */

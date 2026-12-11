@@ -77,9 +77,8 @@ jobs:
       - name: React hook order
         run: node scripts/check-react-hooks.mjs
 
-      # Dependency arrays, report mode: the known stale-closure sites are
-      # pinned by a unit test. This step prints them, and would only fail the
-      # build if the check itself broke.
+      # Dependency arrays: a hook that reads a value its array omits. One
+      # documented exception is the baseline; a new finding fails this step.
       - name: Hook dependencies
         run: node scripts/check-hook-dependencies.mjs
 

@@ -2495,7 +2495,10 @@ export default function App() {
       setPendingRecovery(recovered);
     })();
     return () => { cancelled = true; };
-    // Boot-only check: the baseline is the snapshot the first render would restore.
+    // Boot-only check, on purpose: `initialSessionSnapshot` is the state the
+    // first render would have restored, and re-running this when the session
+    // changes would re-compare a recovered snapshot against a newer baseline.
+    // scripts/reactHookDependencies.test.mjs records this as a known exception.
   }, []);
 
   useEffect(() => {
@@ -2517,8 +2520,11 @@ export default function App() {
       });
     }, 1500);
     return () => window.clearTimeout(timer);
-    // The key encodes every field the snapshot carries; the closure matches it.
-  }, [JSON.stringify(currentSessionSnapshot), pendingRecovery]);
+    // The key tracks the snapshot fields, but `createSessionSnapshot` does not
+    // carry `filterQuery`: it is read from the live tabs inside `withFilters`,
+    // so those tabs are listed too. Without them, a filter typed in the last
+    // idle window would never reach the snapshot on disk.
+  }, [JSON.stringify(currentSessionSnapshot), pendingRecovery, leftTabs, rightTabs, activePane, activeLeftTabIndex, activeRightTabIndex]);
 
   const handleRecoveryRecover = useCallback(() => {
     const recovered = pendingRecovery;
@@ -4158,7 +4164,7 @@ export default function App() {
     } finally {
       if (nativeInFlightDirectories.current.get(pathKey) === generation) nativeInFlightDirectories.current.delete(pathKey);
     }
-  }, [activePane, activeLeftTabIndex, activeRightTabIndex, allFiles, systemHomeItems, leftTabs, rightTabs, updatePaneTab, language, refreshDriveCapacities, refreshSystemHome, refreshRecycleBinContents, refreshNetworkResources, showToast, t.sidebar.thisPc, t.sidebar.recycleBinTitle, t.sidebar.recentsTitle, t.sidebar.network, folderStyleLocked, savedFolderStyles, newTabsNextToCurrent, rememberNetworkHost, rememberRecentFolder, showHiddenFiles, invalidateFlatDirectories, evictUnavailableDriveState]);
+  }, [activePane, activeLeftTabIndex, activeRightTabIndex, allFiles, childrenByParent, systemHomeItems, leftTabs, rightTabs, updatePaneTab, language, refreshDriveCapacities, refreshSystemHome, refreshRecycleBinContents, refreshNetworkResources, showToast, t.sidebar.thisPc, t.sidebar.recycleBinTitle, t.sidebar.recentsTitle, t.sidebar.network, folderStyleLocked, savedFolderStyles, newTabsNextToCurrent, rememberNetworkHost, rememberRecentFolder, showHiddenFiles, invalidateFlatDirectories, evictUnavailableDriveState]);
 
   const handleConnectNetworkHost = useCallback((rawInput: string, targetPane: 'left' | 'right' = activePane) => {
     const normalized = normalizeNetworkHostInput(rawInput);
@@ -4821,7 +4827,7 @@ export default function App() {
     touchFileAccessed(file.id);
     recordRecentFile(file);
     showToast(t.core.navigateTo.replace('{name}', file.name));
-  }, [activePane, handleNavigate, updateActiveTab, touchFileAccessed, recordRecentFile]);
+  }, [activePane, handleNavigate, updateActiveTab, touchFileAccessed, recordRecentFile, t.core.navigateTo]);
 
   const handlePreviewFileFromSearch = useCallback((file: FileItem) => {
     const parentPath = getParentPath(file.path);
@@ -4837,7 +4843,7 @@ export default function App() {
     touchFileAccessed(file.id);
     recordRecentFile(file);
     showToast(t.core.previewing.replace('{name}', file.name));
-  }, [activePane, handleNavigate, updateActiveTab, touchFileAccessed, recordRecentFile]);
+  }, [activePane, handleNavigate, updateActiveTab, touchFileAccessed, recordRecentFile, t.core.previewing]);
 
   // Tab management
   const handleAddTab = (pane: 'left' | 'right', sourceIndex?: number, trigger: NewTabTrigger = 'button') => {
@@ -7983,6 +7989,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [
     activePane,
+    activeTabIndex,
     currentTab,
     allFiles,
     language,
@@ -8030,6 +8037,8 @@ export default function App() {
     isEmptyRecycleBinConfirmOpen,
     pendingCreateItem,
     pendingZipCreation,
+    pendingNetworkAuth,
+    pendingMapNetworkDrive,
     renameRequest,
     contextMenuPos,
     pendingDeleteItems.length,

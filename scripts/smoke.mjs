@@ -215,8 +215,8 @@ execFileSync(process.execPath, ['scripts/check-tauri-contract.mjs'], { stdio: 'i
 // at runtime, not at build time. `npm run lint` is tsc and this project cannot
 // adopt ESLint's react-hooks rules yet, so the order is checked here.
 execFileSync(process.execPath, ['scripts/check-react-hooks.mjs'], { stdio: 'inherit' });
-// Stale closures are reported, not gated: fixing one changes when an effect
-// re-runs, which is behavior. The known sites are pinned by a unit test.
+// Stale closures: a hook that reads a value its array omits. One documented
+// exception is the baseline, so a new one fails instead of joining a list.
 execFileSync(process.execPath, ['scripts/check-hook-dependencies.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
