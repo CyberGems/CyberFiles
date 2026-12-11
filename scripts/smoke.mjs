@@ -211,6 +211,10 @@ execFileSync(process.execPath, ['scripts/check-shared-normalizers.mjs'], { stdio
 // shapes and the recovery commands. A name or key renamed on one side fails at
 // runtime, not at build time, and every recovery function swallows that error.
 execFileSync(process.execPath, ['scripts/check-tauri-contract.mjs'], { stdio: 'inherit' });
+// React identifies hooks by call order, so a hook after an early return throws
+// at runtime, not at build time. `npm run lint` is tsc and this project cannot
+// adopt ESLint's react-hooks rules yet, so the order is checked here.
+execFileSync(process.execPath, ['scripts/check-react-hooks.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking

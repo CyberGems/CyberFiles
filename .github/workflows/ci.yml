@@ -71,6 +71,12 @@ jobs:
       - name: Tauri contract
         run: node scripts/check-tauri-contract.mjs
 
+      # Hook order is a runtime rule React enforces by counting calls. `npm run
+      # lint` is tsc, and ESLint's react-hooks rules cannot run on TypeScript 7
+      # yet, so the AST walk in scripts/reactHooks.mjs is the guard.
+      - name: React hook order
+        run: node scripts/check-react-hooks.mjs
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader
