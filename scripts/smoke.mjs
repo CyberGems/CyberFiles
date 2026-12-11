@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 // Verifies that the repo still has its entry points and the core domain vocabulary.
 import fs from 'node:fs';
 import path from 'node:path';
+import { hookEffectRegion, listsDependency, messagePaths, useCallbackRegion } from './hookRegion.mjs';
 
 const APP = path.basename(process.cwd());
 const CHECKS = {
@@ -281,62 +282,6 @@ console.log('SMOKE PASS the interface renders in a browser and the desktop build
 const hookList = process.argv.includes('--list');
 const hookInventory = [];
 
-/**
- * The body and the dependency array of one hook call.
- *
- * `start` opens the call and `end` bounds the region, so a `}, [` from a nested
- * callback cannot be mistaken for the outer array. Both are literal markers in
- * the source, which is why a moved region is reported instead of matching
- * something else.
- */
-function hookRegion(source, start, end) {
-  const from = source.indexOf(start);
-  if (from === -1) return null;
-  const to = end ? source.indexOf(end, from) : source.length;
-  if (to === -1) return null;
-  const region = source.slice(from, to);
-  const arrayAt = region.lastIndexOf('}, [');
-  if (arrayAt === -1) return null;
-  const arrayEnd = region.indexOf(']);', arrayAt);
-  if (arrayEnd === -1) return null;
-  return { body: region.slice(0, arrayAt), deps: region.slice(arrayAt, arrayEnd + 3) };
-}
-
-/**
- * A `const name = useCallback(...)` call: body up to its own array, then the
- * array through `]);`. The array opens at two-space indent, which no nested
- * callback in this file uses, so the first match after the declaration is the
- * right one.
- */
-function useCallbackRegion(source, name) {
-  const from = source.indexOf(`const ${name} = useCallback(`);
-  if (from === -1) return null;
-  const arrayAt = source.indexOf('\n  }, [', from);
-  if (arrayAt === -1) return null;
-  const arrayEnd = source.indexOf(']);', arrayAt);
-  if (arrayEnd === -1) return null;
-  return {
-    body: source.slice(from, arrayAt),
-    deps: source.slice(arrayAt, arrayEnd + 3),
-  };
-}
-
-/** Whether the array lists `name` as its own entry, not part of another path. */
-function listsDependency(deps, name) {
-  return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(deps);
-}
-
-/** `t.core.navigateTo.replace(...)` reads `t.core.navigateTo`. */
-function messagePaths(body) {
-  const paths = new Set();
-  for (const match of body.matchAll(/\bt\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g)) {
-    const path = match[0];
-    const after = body.slice(match.index + path.length, match.index + path.length + 1);
-    paths.add(after === '(' ? path.slice(0, path.lastIndexOf('.')) : path);
-  }
-  return paths;
-}
-
 const hookSmoke = [];
 
 // The flags the keyboard handler reads before it acts, in the order the handler
@@ -353,7 +298,7 @@ const keyboardGuards = [
   'renameRequest',
   'contextMenuPos',
 ];
-const keyboardRegion = hookRegion(appSource, '// Keyboard Shortcuts listener', '// Context Menu trigger');
+const keyboardRegion = hookEffectRegion(appSource, '// Keyboard Shortcuts listener', '// Context Menu trigger');
 if (!keyboardRegion) {
   hookSmoke.push('src/App.tsx no longer has the keyboard shortcuts effect with a dependency array');
 } else {
