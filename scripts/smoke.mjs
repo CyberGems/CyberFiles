@@ -213,6 +213,9 @@ execFileSync(process.execPath, ['scripts/check-recovery-commands.mjs'], { stdio:
 // No command name is checked at build time: `invoke` takes a string. This walks
 // every frontend file and compares it against the Rust handler.
 execFileSync(process.execPath, ['scripts/check-command-names.mjs'], { stdio: 'inherit' });
+// The name existing is not enough: the payload keys have to match the Rust
+// parameters too, or the call fails at runtime naming no field.
+execFileSync(process.execPath, ['scripts/check-command-arguments.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking

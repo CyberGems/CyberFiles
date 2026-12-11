@@ -75,6 +75,10 @@ jobs:
       - name: Tauri command names
         run: node scripts/check-command-names.mjs
 
+      # And every payload key it sends must match the Rust parameter name.
+      - name: Tauri command arguments
+        run: node scripts/check-command-arguments.mjs
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader
