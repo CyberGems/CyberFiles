@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { checkTauriContract, readFrontendSources, readRustSources } from './tauriContract.mjs';
+import { RESPONSE_STRUCTS } from './responseFields.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -44,6 +45,36 @@ const frontend = [
       '}',
       'interface RecycleBinRestoreResult {',
       '  restoredIds: string[];',
+      '  failures: unknown[];',
+      '}',
+      'interface LoadedNativeFlatFolder {',
+      '  entries: unknown[];',
+      '  counts: unknown;',
+      '  skippedCount: number;',
+      '  truncated: boolean;',
+      '}',
+      'interface NativeFolderSizeCalculation {',
+      '  size: number;',
+      '  entriesScanned: number;',
+      '  complete: boolean;',
+      '}',
+      'interface NativeArchivePreviewEntry {',
+      '  name: string;',
+      '  isDirectory: boolean;',
+      '  size: number;',
+      '  compressedSize: number;',
+      '  unsafePath: boolean;',
+      '  link: boolean;',
+      '  extractable: boolean;',
+      '}',
+      'interface NativeArchivePreview {',
+      '  entries: unknown[];',
+      '  totalEntries: number;',
+      '  totalBytes: number;',
+      '  truncated: boolean;',
+      '}',
+      'interface NativeOperationResult {',
+      '  completedPaths: string[];',
       '  failures: unknown[];',
       '}',
     ].join('\n'),
@@ -91,6 +122,46 @@ const RUST_FIXTURE = [
   '    failures: Vec<String>,',
   '}',
   '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct FlatDirectoryListing {',
+  '    entries: Vec<String>,',
+  '    counts: DirectoryCounts,',
+  '    skipped_count: usize,',
+  '    truncated: bool,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct FolderSizeCalculation {',
+  '    size: u64,',
+  '    entries_scanned: usize,',
+  '    complete: bool,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct ArchivePreviewEntry {',
+  '    name: String,',
+  '    is_directory: bool,',
+  '    size: u64,',
+  '    compressed_size: u64,',
+  '    unsafe_path: bool,',
+  '    link: bool,',
+  '    extractable: bool,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct ArchivePreview {',
+  '    entries: Vec<String>,',
+  '    total_entries: usize,',
+  '    total_bytes: u64,',
+  '    truncated: bool,',
+  '}',
+  '',
+  '#[serde(rename_all = "camelCase")]',
+  'struct NativeOperationResult {',
+  '    completed_paths: Vec<String>,',
+  '    failures: Vec<String>,',
+  '}',
+  '',
   'pub fn build() {',
   '    tauri::Builder::default()',
   '        .invoke_handler(tauri::generate_handler![',
@@ -109,7 +180,8 @@ test('a clean pair produces no problems and a full summary', () => {
   assert.deepEqual(summary.uninvoked, []);
   assert.equal(summary.inlinePayloads, 1);
   assert.equal(summary.unreadablePayloads, 0);
-  assert.equal(summary.responseStructs, 4);
+  // The fixture models four of the nine real pairs.
+  assert.equal(summary.responseStructs, RESPONSE_STRUCTS.length);
 });
 
 test('a missing registration is reported through the combined result', () => {
@@ -226,7 +298,7 @@ test('the summary counts what the narrower checks report', () => {
   assert.equal(summary.eventsEmitted, 16);
   assert.equal(summary.eventsListened, 17);
   assert.deepEqual(summary.eventsUnheard, []);
-  assert.equal(summary.responseStructs, 4);
+  assert.equal(summary.responseStructs, 9);
 });
 
 test('the source readers exclude tests and stop at the right tree', () => {
