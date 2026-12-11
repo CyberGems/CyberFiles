@@ -87,8 +87,8 @@ struct DirectoryListing {
   ];
   const frontend = [{ file: 'a.ts', source: 'interface LoadedNativeFolder {\n  rootPath: string;\n  ghost: string;\n}\n' }];
   const problems = checkResponseFields(frontend, rust);
-  // The other three pairs are absent from this fixture and report as missing
-  // structs, which is correct; the assertion targets the ghost field.
+  // Every pair absent from this fixture reports as a missing struct, which is
+  // correct; the assertion targets the ghost field.
   assert.ok(problems.some(problem => problem.includes('reads `ghost` from DirectoryListing')));
 });
 
@@ -128,4 +128,21 @@ test('a renamed Rust field is caught against the real files', () => {
   const problems = checkResponseFields(frontendSources(), [rust]);
   // Renaming has_more affects both structs that carry it.
   assert.ok(problems.some(problem => problem.includes('reads `hasMore`')));
+});
+
+test('the table grows when a serialized struct gains an interface', () => {
+  // The gap this check closes is coverage, not correctness: a struct left off
+  // the table is simply unguarded. A floor keeps a trimmed table from passing.
+  assert.ok(
+    RESPONSE_STRUCTS.length >= 30,
+    `expected the full response surface, got ${RESPONSE_STRUCTS.length} pairs`,
+  );
+  // Every pair is compared, so a pair pointing at a wrong name fails above.
+  // This asserts the direction: a struct that stopped being serialized should
+  // not stay on the table pretending to be covered.
+  const rust = rustSources();
+  for (const pair of RESPONSE_STRUCTS) {
+    const fields = rustStructFields(rust, pair.rust);
+    assert.ok(fields !== null && fields.length > 0, `${pair.rust} must serialize at least one field`);
+  }
 });

@@ -3,14 +3,62 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { checkTauriContract, readFrontendSources, readRustSources } from './tauriContract.mjs';
-import { RESPONSE_STRUCTS } from './responseFields.mjs';
+import { RESPONSE_STRUCTS, camelCaseField } from './responseFields.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
 /**
- * A minimal frontend that satisfies every part of the contract: one literal
- * payload call, one listener, and the four response interfaces.
+ * The snake_case fields of every struct in `RESPONSE_STRUCTS`, as Rust declares
+ * them. Both fixtures are generated from this one table, so the pair list and
+ * the fixture cannot drift apart: adding a pair without its fields fails the
+ * coverage test below instead of silently comparing nothing.
+ *
+ * Only the names matter here. The value-shape check reads types, but it runs
+ * over the real sources, and the fixture only exercises one command.
  */
+const WIRE_FIELDS = {
+  DirectoryListing: ['root_path', 'root_name', 'entries', 'counts', 'has_more', 'next_offset', 'view_state_mode'],
+  FlatDirectoryListing: ['entries', 'counts', 'skipped_count', 'truncated'],
+  DirectoryCounts: ['file_count', 'folder_count', 'visible_file_count', 'visible_folder_count', 'hidden_count'],
+  FolderChildCounts: ['file_count', 'folder_count', 'extension_counts'],
+  NativeFolderEntry: ['name', 'path', 'is_folder', 'is_hidden', 'is_read_only', 'is_system', 'size', 'modified_ms', 'created_ms'],
+  NativeDrive: ['id', 'letter', 'label', 'total_bytes', 'used_bytes', 'kind', 'root_path', 'device_subtype', 'device_type_label'],
+  NativeDriveCapacity: ['letter', 'total_bytes', 'used_bytes'],
+  NativeLocation: ['id', 'path'],
+  NativeNetworkResource: ['id', 'name', 'path', 'kind', 'comment', 'drive_letter'],
+  NetworkHostStatus: ['path', 'online', 'latency_ms'],
+  WindowsSpecialFolder: ['id', 'path', 'is_file'],
+  NativeOperationResult: ['completed_paths', 'failures'],
+  TransferOperationProgress: [
+    'job_id', 'phase', 'current_item', 'bytes_copied', 'total_bytes',
+    'current_file_bytes', 'current_file_total', 'items_completed', 'total_items',
+  ],
+  TransferOperationFinished: ['job_id', 'result'],
+  NativeCreatedImage: ['path', 'name', 'size', 'modified_ms', 'created_ms'],
+  FolderSizeCalculation: ['size', 'entries_scanned', 'complete'],
+  NativeFileClipboard: ['paths', 'is_cut', 'sequence_number'],
+  RecycleBinEntry: ['id', 'name', 'original_path', 'is_folder', 'size', 'deleted_at_ms'],
+  LoadedRecycleBin: ['entries', 'has_more', 'next_offset'],
+  RecycleBinStatus: ['available', 'item_count', 'total_bytes'],
+  RecycleBinDeleteResult: ['recycled_paths', 'recycled', 'failures'],
+  RecycleBinRestoreResult: ['restored_ids', 'failures'],
+  ArchivePreview: ['entries', 'total_entries', 'total_bytes', 'truncated'],
+  ArchivePreviewEntry: ['name', 'is_directory', 'size', 'compressed_size', 'unsafe_path', 'link', 'extractable'],
+  NativeFileMetadataSnapshot: [
+    'path', 'is_folder', 'created_ms', 'modified_ms', 'accessed_ms',
+    'read_only', 'hidden', 'system', 'raw_attributes',
+  ],
+  NativeFileMetadataRestoreEntry: ['path', 'created_ms', 'modified_ms', 'accessed_ms', 'raw_attributes'],
+  FileMetadataUpdateResult: ['updated_paths', 'failures', 'previous_snapshots'],
+  AddressTargetInfo: ['kind', 'resolved_path', 'is_other'],
+  LaunchContext: ['startup', 'win_e', 'target_path'],
+  TrayMenuSnapshot: ['window_state', 'hotkey', 'language', 'version', 'flyout_side', 'vertical_align'],
+  ExternalFileDragPayload: ['kind', 'paths', 'x', 'y', 'scale_factor', 'ctrl_key', 'shift_key', 'alt_key'],
+  InstancePreferencesStatus: ['allow_multiple_instances', 'supported'],
+  GlobalShortcutStatus: ['enabled', 'shortcut', 'registered'],
+};
+
+/** A frontend that satisfies every part of the contract, response pairs included. */
 const frontend = [
   {
     file: 'src/a.ts',
@@ -21,63 +69,11 @@ const frontend = [
   },
   {
     file: 'src/responses.ts',
-    source: [
-      'interface LoadedNativeFolder {',
-      '  rootPath: string;',
-      '  rootName: string;',
-      '  entries: unknown[];',
-      '  counts: unknown;',
-      '  hasMore: boolean;',
-      '  nextOffset: number;',
-      '  viewStateMode?: string | null;',
+    source: RESPONSE_STRUCTS.flatMap(({ frontend: name, rust }) => [
+      `interface ${name} {`,
+      ...WIRE_FIELDS[rust].map(field => `  ${camelCaseField(field)}: unknown;`),
       '}',
-      'interface NativeDirectoryCounts {',
-      '  fileCount: number;',
-      '  folderCount: number;',
-      '  visibleFileCount: number;',
-      '  visibleFolderCount: number;',
-      '  hiddenCount: number;',
-      '}',
-      'interface LoadedRecycleBin {',
-      '  entries: unknown[];',
-      '  hasMore: boolean;',
-      '  nextOffset: number;',
-      '}',
-      'interface RecycleBinRestoreResult {',
-      '  restoredIds: string[];',
-      '  failures: unknown[];',
-      '}',
-      'interface LoadedNativeFlatFolder {',
-      '  entries: unknown[];',
-      '  counts: unknown;',
-      '  skippedCount: number;',
-      '  truncated: boolean;',
-      '}',
-      'interface NativeFolderSizeCalculation {',
-      '  size: number;',
-      '  entriesScanned: number;',
-      '  complete: boolean;',
-      '}',
-      'interface NativeArchivePreviewEntry {',
-      '  name: string;',
-      '  isDirectory: boolean;',
-      '  size: number;',
-      '  compressedSize: number;',
-      '  unsafePath: boolean;',
-      '  link: boolean;',
-      '  extractable: boolean;',
-      '}',
-      'interface NativeArchivePreview {',
-      '  entries: unknown[];',
-      '  totalEntries: number;',
-      '  totalBytes: number;',
-      '  truncated: boolean;',
-      '}',
-      'interface NativeOperationResult {',
-      '  completedPaths: string[];',
-      '  failures: unknown[];',
-      '}',
-    ].join('\n'),
+    ]).join('\n'),
   },
 ];
 
@@ -89,79 +85,15 @@ const RUST_FIXTURE = [
   '    let _ = app.emit("drives-changed", ());',
   '}',
   '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct DirectoryListing {',
-  '    root_path: String,',
-  '    root_name: String,',
-  '    entries: Vec<String>,',
-  '    counts: DirectoryCounts,',
-  '    has_more: bool,',
-  '    next_offset: usize,',
-  '    view_state_mode: Option<String>,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct DirectoryCounts {',
-  '    file_count: usize,',
-  '    folder_count: usize,',
-  '    visible_file_count: usize,',
-  '    visible_folder_count: usize,',
-  '    hidden_count: usize,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct LoadedRecycleBin {',
-  '    entries: Vec<String>,',
-  '    has_more: bool,',
-  '    next_offset: usize,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct RecycleBinRestoreResult {',
-  '    restored_ids: Vec<String>,',
-  '    failures: Vec<String>,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct FlatDirectoryListing {',
-  '    entries: Vec<String>,',
-  '    counts: DirectoryCounts,',
-  '    skipped_count: usize,',
-  '    truncated: bool,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct FolderSizeCalculation {',
-  '    size: u64,',
-  '    entries_scanned: usize,',
-  '    complete: bool,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct ArchivePreviewEntry {',
-  '    name: String,',
-  '    is_directory: bool,',
-  '    size: u64,',
-  '    compressed_size: u64,',
-  '    unsafe_path: bool,',
-  '    link: bool,',
-  '    extractable: bool,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct ArchivePreview {',
-  '    entries: Vec<String>,',
-  '    total_entries: usize,',
-  '    total_bytes: u64,',
-  '    truncated: bool,',
-  '}',
-  '',
-  '#[serde(rename_all = "camelCase")]',
-  'struct NativeOperationResult {',
-  '    completed_paths: Vec<String>,',
-  '    failures: Vec<String>,',
-  '}',
-  '',
+  // Every struct carries the serde attribute, because that is what the real
+  // ones do and the mapping depends on it.
+  ...RESPONSE_STRUCTS.flatMap(({ rust }) => [
+    '#[serde(rename_all = "camelCase")]',
+    `struct ${rust} {`,
+    ...WIRE_FIELDS[rust].map(field => `    ${field}: String,`),
+    '}',
+    '',
+  ]),
   'pub fn build() {',
   '    tauri::Builder::default()',
   '        .invoke_handler(tauri::generate_handler![',
@@ -172,6 +104,20 @@ const RUST_FIXTURE = [
 
 const rust = [RUST_FIXTURE];
 
+test('the fixture covers every pair in the response table', () => {
+  // If a pair is added to `RESPONSE_STRUCTS` without a field list here, the
+  // generated fixture would emit an empty struct, which compares equal to an
+  // empty interface and hides the pair. This catches that.
+  assert.deepEqual(
+    Object.keys(WIRE_FIELDS).sort(),
+    RESPONSE_STRUCTS.map(pair => pair.rust).sort(),
+    'WIRE_FIELDS and RESPONSE_STRUCTS must name the same structs',
+  );
+  for (const [name, fields] of Object.entries(WIRE_FIELDS)) {
+    assert.ok(fields.length > 0, `${name} must declare at least one field`);
+  }
+});
+
 test('a clean pair produces no problems and a full summary', () => {
   const { problems, summary } = checkTauriContract({ frontend, rust });
   assert.deepEqual(problems, []);
@@ -180,7 +126,6 @@ test('a clean pair produces no problems and a full summary', () => {
   assert.deepEqual(summary.uninvoked, []);
   assert.equal(summary.inlinePayloads, 1);
   assert.equal(summary.unreadablePayloads, 0);
-  // The fixture models four of the nine real pairs.
   assert.equal(summary.responseStructs, RESPONSE_STRUCTS.length);
 });
 
@@ -298,7 +243,7 @@ test('the summary counts what the narrower checks report', () => {
   assert.equal(summary.eventsEmitted, 16);
   assert.equal(summary.eventsListened, 17);
   assert.deepEqual(summary.eventsUnheard, []);
-  assert.equal(summary.responseStructs, 9);
+  assert.equal(summary.responseStructs, 33);
 });
 
 test('the source readers exclude tests and stop at the right tree', () => {
