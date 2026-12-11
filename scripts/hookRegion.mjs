@@ -19,6 +19,8 @@
  * the array it returns is the one that closes that call or none at all.
  */
 
+import { listsPath } from './dependencyCoverage.mjs';
+
 /**
  * Index of the bracket that closes `open`, or null.
  *
@@ -263,20 +265,55 @@ export function messagePaths(body) {
 }
 
 /**
+ * Every hook call with a dependency array in `source`, named or not.
+ *
+ * The smoke check used to read named declarations and anonymous effects with
+ * two separate loops, so an inline `useCallback` (written straight into a prop,
+ * or destructured into several names) was checked by neither. This scan finds
+ * them all from the call itself, which also makes the `React.` prefix and
+ * `useLayoutEffect` free: they are the same hooks written differently.
+ *
+ * A hook call inside another hook's region is not revisited by the caller, but
+ * there is none in this codebase (measured: 0), and nesting a hook inside a hook
+ * body is not how a component is written.
+ */
+export function hookCallSites(source) {
+  const sites = [];
+  const hooks = ['useCallback', 'useMemo', 'useEffect', 'useLayoutEffect', 'useImperativeHandle'];
+  for (const hook of hooks) {
+    let from = 0;
+    while ((from = source.indexOf(`${hook}(`, from)) !== -1) {
+      // `React.useCallback` is the same hook; a `\w` before the name means this
+      // is the tail of a longer identifier (`useMyCallback(`), not this hook.
+      const before = source[from - 1];
+      if (before && /[\w$]/.test(before)) {
+        from += hook.length;
+        continue;
+      }
+      const open = from + hook.length;
+      const close = matchingBracket(source, open);
+      if (close === null) {
+        from = open + 1;
+        continue;
+      }
+      sites.push({ hook, at: from, open, close, line: source.slice(0, from).split('\n').length });
+      from = close;
+    }
+  }
+  return sites;
+}
+
+/**
  * Whether the array lists `name`, either as its own entry or as a longer path
  * that starts with it.
  *
- * This mirrors the rule the AST guard uses: depending on a narrower path
- * (`t.core.navigateTo`) covers the whole value (`t`), because the narrower
- * path changes whenever the value does. The reverse is not true: listing `t`
- * does not cover reading `t.core.navigateTo`, but listing `t` is what the
- * check asks for there, so the caller passes the path it reads.
+ * Kept as a thin alias so callers in this module keep working. The matching
+ * rule lives in `dependencyCoverage.mjs`, shared with the AST guard: two copies
+ * drifted once already, and a rule that changes in one copy and not the other
+ * is invisible until a stale value slips through.
  */
 export function listsDependency(deps, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // An entry that is `name` or starts with `name.`, and is not itself the tail
-  // of a longer identifier (`other.t` must not match `t`).
-  return new RegExp(`(^|[^\\w$.])${escaped}(?:\\.\\w|[^\\w$]|$)`).test(deps);
+  return listsPath(deps, name);
 }
 
 /**
@@ -287,8 +324,7 @@ export function listsDependency(deps, name) {
  * `language`, and the callback is recreated with it. `[t.about.copyFailed]`
  * lists one message and must not cover its sibling, so this is deliberately
  * stricter than matching the root prefix.
+ *
+ * Re-exported from `dependencyCoverage.mjs` for the same reason as above.
  */
-export function listsWholeObject(deps, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^\\w$.])${escaped}\\s*(?=[,\\]])`).test(deps);
-}
+export { listsWholeObject, listsMessage } from './dependencyCoverage.mjs';

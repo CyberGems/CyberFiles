@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 // Verifies that the repo still has its entry points and the core domain vocabulary.
 import fs from 'node:fs';
 import path from 'node:path';
-import { hookEffectRegion, lastArrayArgumentStart, listsDependency, listsWholeObject, matchingBracket, messagePaths, useCallbackRegion } from './hookRegion.mjs';
+import { hookCallSites, hookEffectRegion, lastArrayArgumentStart, listsDependency, listsMessage, matchingBracket, messagePaths, useCallbackRegion } from './hookRegion.mjs';
 
 const APP = path.basename(process.cwd());
 const CHECKS = {
@@ -333,10 +333,10 @@ for (const name of ['handleNavigateToFile', 'handlePreviewFileFromSearch']) {
   hookInventory.push(`${name}: ${[...messages].join(', ')}`);
 }
 
-// Every `useCallback`/`useMemo`/`useEffect` in src that reads a `t.*` message
-// must list that path, or the callback keeps the string from the render that
-// created it: a toast in the previous language, or a stale message after a
-// wording change. Three ways to satisfy it, and no other:
+// Every hook in src that reads a `t.*` message must list that path, or the
+// callback keeps the string from the render that created it: a toast in the
+// previous language, or a stale message after a wording change. Three ways to
+// satisfy it, and no other:
 //  - list the message path itself (`t.core.navigateTo`),
 //  - list `language`: `useLanguage()` returns it next to `t`, and
 //  - list the whole catalog (`t`), which is rebuilt whenever the language is.
@@ -347,6 +347,11 @@ for (const name of ['handleNavigateToFile', 'handlePreviewFileFromSearch']) {
 // ones were only the first that broke. A ref that carries `t` (`actions.t.x`,
 // used by the transfer listener) is not this component's `t`, and
 // `messagePaths` keeps it out.
+//
+// `hookCallSites` finds the calls, so a named declaration, an inline callback
+// passed straight to a prop, a destructured result and `React.useMemo` are all
+// read the same way. The two loops this replaced each missed a shape: the named
+// loop skipped inline hooks, the effect loop only knew `useEffect`.
 function sourceFiles(directory, collected = []) {
   for (const entry of fs.readdirSync(directory)) {
     const full = path.join(directory, entry);
@@ -354,6 +359,13 @@ function sourceFiles(directory, collected = []) {
     else if (/\.(ts|tsx)$/.test(full) && !/\.test\./.test(full)) collected.push(full);
   }
   return collected;
+}
+
+/** The name a hook call is declared as, or the hook name for an inline call. */
+function hookSiteName(source, site) {
+  const before = source.slice(Math.max(0, site.at - 120), site.at);
+  const match = before.match(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:React\.)?$/);
+  return match ? match[1] : site.hook;
 }
 
 let messageHookCount = 0;
@@ -364,49 +376,23 @@ for (const file of sourceFiles('src')) {
   const relative = file.split(path.sep).join('/');
   messageFiles.push(relative);
 
-  // Named callbacks and memos: read by declaration, so a rename is followed.
-  // `React.useCallback` is the same hook and FilePane.tsx writes it that way.
-  for (const match of source.matchAll(/const ([A-Za-z_$][\w$]*) = (?:React\.)?use(?:Callback|Memo)\(/g)) {
-    const call = useCallbackRegion(source, match[1]);
-    if (!call) continue;
-    const messages = messagePaths(call.body);
+  for (const site of hookCallSites(source)) {
+    const arrayAt = lastArrayArgumentStart(source, site.open + 1, site.close);
+    if (arrayAt === null) continue;
+    const arrayEnd = matchingBracket(source, arrayAt);
+    if (arrayEnd === null) continue;
+    const messages = messagePaths(source.slice(site.open, arrayAt));
     if (messages.size === 0) continue;
     messageHookCount += 1;
-    if (listsDependency(call.deps, 'language') || listsWholeObject(call.deps, 't')) continue;
+    const deps = source.slice(arrayAt, arrayEnd + 1);
+    const name = hookSiteName(source, site);
     for (const message of messages) {
-      if (!listsDependency(call.deps, message)) {
-        const line = source.slice(0, match.index).split('\n').length;
-        hookSmoke.push(`${relative}:${line} ${match[1]} reads ${message} but its dependency array does not list it`);
+      // The three accepted forms live in `dependencyCoverage.mjs`; this loop
+      // only reports which message the hook reads and how it was declared.
+      if (!listsMessage(deps, message)) {
+        hookSmoke.push(`${relative}:${site.line} ${name} reads ${message} but its dependency array does not list it`);
       }
     }
-  }
-
-  // Anonymous effects: every `useEffect(` call in the file, balanced.
-  let from = 0;
-  while ((from = source.indexOf('useEffect(', from)) !== -1) {
-    const open = from + 'useEffect'.length;
-    const close = matchingBracket(source, open);
-    if (close === null) { from = open + 1; continue; }
-    const arrayAt = lastArrayArgumentStart(source, open + 1, close);
-    if (arrayAt !== null) {
-      const arrayEnd = matchingBracket(source, arrayAt);
-      if (arrayEnd !== null) {
-        const messages = messagePaths(source.slice(open, arrayAt));
-        if (messages.size > 0) {
-          messageHookCount += 1;
-          const deps = source.slice(arrayAt, arrayEnd + 1);
-          const line = source.slice(0, from).split('\n').length;
-          if (!listsDependency(deps, 'language') && !listsWholeObject(deps, 't')) {
-            for (const message of messages) {
-              if (!listsDependency(deps, message)) {
-                hookSmoke.push(`${relative}:${line} useEffect reads ${message} but its dependency array does not list it`);
-              }
-            }
-          }
-        }
-      }
-    }
-    from = close;
   }
 }
 hookInventory.push(

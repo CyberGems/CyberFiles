@@ -113,6 +113,34 @@ test('a setter or a ref is not reported', () => {
   assert.deepEqual(findings(source), []);
 });
 
+test('a React-prefixed hook is checked like the bare one', () => {
+  // FilePane.tsx writes 23 calls as React.useMemo/React.useCallback. A check
+  // that only knew the bare name read none of them, so a dependency dropped
+  // from one of those arrays went unreported.
+  const source = [
+    'function C() {',
+    '  const [drives, setDrives] = useState([]);',
+    '  const letters = React.useMemo(() => new Set(drives.map(d => d.letter)), []);',
+    '  return <div />;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(missing(source), ['drives']);
+});
+
+test('a local array literal is not a dependency', () => {
+  // HeaderBar declares its overflow order as a literal array inside the
+  // component. It is a fresh value every render, but its contents never change,
+  // so listing it would only re-run the callback on every render.
+  const source = [
+    'function C() {',
+    '  const ORDER = ["a", "b"];',
+    '  const fit = React.useCallback(() => ORDER.forEach(x => act(x)), []);',
+    '  return <div />;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(findings(source), []);
+});
+
 test('a narrow dependency path covers the value it comes from', () => {
   // This app lists `t.closeWindow.closeFailed` on purpose: it keeps the
   // callback stable until that one message changes. It must not report `t`.

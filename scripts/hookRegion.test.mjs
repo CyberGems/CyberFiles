@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  hookCallSites,
   hookEffectRegion,
   listsDependency,
   listsWholeObject,
@@ -235,4 +236,23 @@ test('listsWholeObject accepts the catalog itself, never one of its messages', (
   assert.equal(listsWholeObject('[actions.t]', 't'), false);
   // A call expression is not the object either: `memo(t)` is not `t`.
   assert.equal(listsWholeObject('[memo(t)]', 't'), false);
+});
+
+test('hookCallSites finds inline and qualified calls, not only declarations', () => {
+  const source = [
+    '  const named = useCallback(() => {}, [a]);',
+    '  const { first, second } = useMemo(() => [a, b], [a, b]);',
+    '  const inline = <Child render={useCallback(() => {}, [c])} />;',
+    '  const prefixed = React.useLayoutEffect(() => {}, [d]);',
+    '  useEffect(() => {}, []);',
+    '  useMyCallback(() => {});',
+  ].join('\n');
+  const calls = hookCallSites(source).map(site => site.hook).sort();
+  // `useMyCallback` is a different hook and is not read.
+  assert.deepEqual(calls, ['useCallback', 'useCallback', 'useEffect', 'useLayoutEffect', 'useMemo']);
+});
+
+test('hookCallSites skips a call with an unbalanced body', () => {
+  const calls = hookCallSites('useCallback(() => { if (x) {');
+  assert.deepEqual(calls, []);
 });
