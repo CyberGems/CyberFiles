@@ -24,13 +24,31 @@
  * callback and absent from the array.
  */
 
+import { SAME_SOURCE as SAME_SOURCE_VALUES, coversReference } from './dependencyCoverage.mjs';
+
 const DEPENDENCY_HOOKS = new Set(['useEffect', 'useLayoutEffect', 'useMemo', 'useCallback', 'useImperativeHandle']);
 
 /** Hook names that produce a stable value, from `useState`, `useRef` and friends. */
 const STABLE_HOOKS = new Set(['useState', 'useReducer', 'useRef', 'useCallback']);
 
+/**
+ * The hook a call names, or null when it is not one of the dependency hooks.
+ *
+ * `React.useMemo(...)` is the same hook as `useMemo(...)`. FilePane.tsx writes
+ * 23 calls that way, and a check that only knew the bare name returned null for
+ * all of them: a dependency dropped from one of those arrays went unreported.
+ * Returned by `finding.hook`, so a report names the hook the file wrote.
+ */
+function hookName(callee) {
+  if (callee.type === 'Identifier') return callee.name;
+  if (callee.type !== 'MemberExpression' || callee.computed) return null;
+  if (callee.object.type !== 'Identifier' || callee.object.name !== 'React') return null;
+  if (callee.property.type !== 'Identifier') return null;
+  return callee.property.name;
+}
+
 /** Values returned together by `useLanguage()`, so one covers the other. */
-const SAME_SOURCE = [['t', 'language']];
+const SAME_SOURCE = SAME_SOURCE_VALUES;
 
 function childrenOf(node) {
   const out = [];
@@ -137,6 +155,14 @@ function stableValues(fn) {
       // separate, performance-only finding; this check stays quiet on it.
       if (node.id.type === 'Identifier'
         && (node.init?.type === 'ArrowFunctionExpression' || node.init?.type === 'FunctionExpression')) {
+        stable.add(node.id.name);
+      }
+      // A literal array or object is a fresh value each render, but its contents
+      // are fixed: no dependency can make it older. HeaderBar declares the
+      // overflow order that way, and asking for it in the array would only
+      // re-run the callback on every render.
+      if (node.id.type === 'Identifier'
+        && (node.init?.type === 'ArrayExpression' || node.init?.type === 'ObjectExpression')) {
         stable.add(node.id.name);
       }
     }
@@ -248,22 +274,18 @@ export function freeReferences(callback, source) {
 /**
  * Whether a dependency array covers a reference.
  *
- * Only the root matters. A dependency may point at a narrower path
- * (`t.sidebar.desktop`), which is deliberate here and does not count as
- * missing the value; comparing the full chains would report every one of those
- * as stale, which is the noise this check exists to avoid.
+ * The matching rule is shared with the smoke check in `dependencyCoverage.mjs`.
+ * Only the root matters here: this guard asks whether the value is listed at
+ * all, and any entry under `t` (`t.sidebar.desktop`) keeps the callback as
+ * fresh as listing `t` would. The smoke check asks the narrower question, per
+ * message, and both now read the same matching function.
  *
  * A dependency that wraps the value in a call also covers it: this app keys an
  * effect on `JSON.stringify(snapshot)` on purpose, so it re-runs when the
  * contents change and not when a `useMemo` hands back a fresh identical object.
  */
 export function covers(dependency, reference) {
-  if (dependency === reference.root || dependency.startsWith(reference.root + '.')) return true;
-  const call = dependency.match(/^[\w$.]+\(([\s\S]*)\)$/);
-  if (call) {
-    return new RegExp(`(^|[^\\w$.])${reference.root}([^\\w$]|$)`).test(call[1]);
-  }
-  return false;
+  return coversReference(dependency, reference);
 }
 
 /** Whether the array lists something that travels with this value. */
@@ -291,7 +313,8 @@ export function dependencyFindings(fn, source) {
       node.forEach(visit);
       return;
     }
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && DEPENDENCY_HOOKS.has(node.callee.name)) {
+    const hook = node.type === 'CallExpression' ? hookName(node.callee) : null;
+    if (hook !== null && DEPENDENCY_HOOKS.has(hook)) {
       const callback = node.arguments[0];
       const deps = node.arguments[1];
       // No array means "run every render", which cannot go stale. A non-array
@@ -310,7 +333,7 @@ export function dependencyFindings(fn, source) {
         }
         if (missing.size > 0) {
           findings.push({
-            hook: node.callee.name,
+            hook,
             line: source.slice(0, node.start).split('\n').length,
             missing: [...missing].sort(),
             dependencies,
