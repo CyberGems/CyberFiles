@@ -47,6 +47,64 @@ test('a hook before the early return is not reported', () => {
   assert.deepEqual(check(source), []);
 });
 
+test('the real KeyboardShortcutsModal shape is reported with file, line and name', () => {
+  // The component this guard was built for, reproduced with its structure
+  // intact: a component whose body is mounted permanently (App keeps it after
+  // the first open), a useEffect guarded inside its own callback, the early
+  // return, and the language hook below it. `useEffect` inside the callback is
+  // fine; `useLanguage` below the guard is the bug that reached main in #46.
+  const source = [
+    'import React, { useEffect } from "react";',
+    '',
+    'export const KeyboardShortcutsModal: React.FC<Props> = ({ isOpen, onClose }) => {',
+    '  useEffect(() => {',
+    '    if (!isOpen) return;',
+    '    const handleKeyDown = (event: KeyboardEvent) => {',
+    '      if (event.key === "Escape") onClose();',
+    '    };',
+    '    window.addEventListener("keydown", handleKeyDown);',
+    '    return () => window.removeEventListener("keydown", handleKeyDown);',
+    '  }, [isOpen, onClose]);',
+    '',
+    '  if (!isOpen) return null;',
+    '',
+    '  const { t } = useLanguage();',
+    '',
+    '  return <div>{t.keyboardShortcuts.desc01}</div>;',
+    '};',
+  ].join('\n');
+
+  const problems = check(source, 'src/components/KeyboardShortcutsModal.tsx');
+  assert.equal(problems.length, 1);
+  assert.deepEqual(problems[0], {
+    file: 'src/components/KeyboardShortcutsModal.tsx',
+    line: 3,
+    component: 'KeyboardShortcutsModal',
+    kind: 'after-exit',
+    hooks: ['useLanguage'],
+  });
+
+  // The same component with the hook above the guard is clean, which is what
+  // #46 shipped.
+  const fixed = [
+    'import React, { useEffect } from "react";',
+    '',
+    'export const KeyboardShortcutsModal: React.FC<Props> = ({ isOpen, onClose }) => {',
+    '  useEffect(() => {',
+    '    if (!isOpen) return;',
+    '    window.addEventListener("keydown", () => {});',
+    '  }, [isOpen, onClose]);',
+    '',
+    '  const { t } = useLanguage();',
+    '',
+    '  if (!isOpen) return null;',
+    '',
+    '  return <div>{t.keyboardShortcuts.desc01}</div>;',
+    '};',
+  ].join('\n');
+  assert.deepEqual(check(fixed, 'src/components/KeyboardShortcutsModal.tsx'), []);
+});
+
 test('a hook inside a ternary is reported', () => {
   const source = `
     function Modal({ isOpen }: { isOpen: boolean }) {
