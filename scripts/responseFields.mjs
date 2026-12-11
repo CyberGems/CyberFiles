@@ -21,9 +21,14 @@
  */
 export const RESPONSE_STRUCTS = [
   { rust: 'DirectoryListing', frontend: 'LoadedNativeFolder' },
+  { rust: 'FlatDirectoryListing', frontend: 'LoadedNativeFlatFolder' },
   { rust: 'DirectoryCounts', frontend: 'NativeDirectoryCounts' },
   { rust: 'LoadedRecycleBin', frontend: 'LoadedRecycleBin' },
   { rust: 'RecycleBinRestoreResult', frontend: 'RecycleBinRestoreResult' },
+  { rust: 'FolderSizeCalculation', frontend: 'NativeFolderSizeCalculation' },
+  { rust: 'ArchivePreview', frontend: 'NativeArchivePreview' },
+  { rust: 'ArchivePreviewEntry', frontend: 'NativeArchivePreviewEntry' },
+  { rust: 'NativeOperationResult', frontend: 'NativeOperationResult' },
 ];
 
 /** `has_more` becomes `hasMore` when the struct asks for camelCase. */
