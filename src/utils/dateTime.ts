@@ -1,9 +1,19 @@
+/**
+ * Two-digit zero padding, shared by every date formatter in the app.
+ *
+ * It used to be copied inline in each function that built a date string, and
+ * once more in `fileAttributes.ts`. One copy is enough, and one is what keeps
+ * a formatter from disagreeing about whether a month is "1" or "01".
+ */
+export function padTwo(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
 export function formatLocalDateTime(timestamp: number | null | undefined): string {
   if (timestamp === null || timestamp === undefined || !Number.isFinite(timestamp)) return '';
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return '';
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())} ${padTwo(date.getHours())}:${padTwo(date.getMinutes())}`;
 }
 
 export type DateFormatMode = 'application' | 'system' | 'universal';
@@ -16,12 +26,11 @@ export function formatIsoWithOffset(timestamp: number | null | undefined): strin
   if (timestamp === null || timestamp === undefined || !Number.isFinite(timestamp)) return '';
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return '';
-  const pad = (value: number) => String(value).padStart(2, '0');
   const offsetMinutes = -date.getTimezoneOffset();
   const sign = offsetMinutes >= 0 ? '+' : '-';
   const absolute = Math.abs(offsetMinutes);
-  const offset = `${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${offset}`;
+  const offset = `${sign}${padTwo(Math.floor(absolute / 60))}:${padTwo(absolute % 60)}`;
+  return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}T${padTwo(date.getHours())}:${padTwo(date.getMinutes())}:${padTwo(date.getSeconds())}${offset}`;
 }
 
 export function formatDateTimeForDisplay(

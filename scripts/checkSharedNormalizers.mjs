@@ -90,3 +90,61 @@ export function checkNormalizersAreShared(readFile) {
   }
   return problems;
 }
+
+/* ---------------------------------------------------------------------------
+   Shared date padding.
+
+   `padTwo` was copied inline into each date formatter and once more into
+   `fileAttributes.ts`. Three identical lines that had to be kept in sync by
+   hand, which is the same failure mode as the column normalizer.
+   ------------------------------------------------------------------------- */
+
+/** The module that owns the two-digit padding helper. */
+export const DATE_PADDING_OWNER = 'src/utils/dateTime.ts';
+
+/** Modules that need the padding and must import it. */
+export const DATE_PADDING_READERS = [
+  'src/utils/fileAttributes.ts',
+];
+
+/** The literal that means someone wrote the helper inline again. */
+const PADDING_LITERAL = "padStart(2, '0')";
+
+/**
+ * Files that legitimately pad two digits for something that is not a date: a
+ * hex channel and a media timestamp. They are excluded by name so the check can
+ * stay "an inline pad inside a date formatter is a copy" without pretending
+ * every two-digit pad in the app is the same concern.
+ */
+export const PADDING_NOT_A_DATE = [
+  'src/components/ColorValueEditor.tsx',
+  'src/components/FileOperationModal.tsx',
+];
+
+/**
+ * Problems found in one reader. The owner is never checked: it is where the
+ * single definition lives.
+ */
+export function findDuplicatedPadding(source, file) {
+  if (!source.includes(PADDING_LITERAL)) return [];
+  return [`${file} pads dates itself instead of importing \`padTwo\``];
+}
+
+/**
+ * Runs the padding check over the readers. An inline pad anywhere in a reader
+ * counts: a reader should not need one, because `padTwo` is one import away.
+ */
+export function checkDatePaddingIsShared(readFile) {
+  const problems = [];
+  for (const file of DATE_PADDING_READERS) {
+    let source;
+    try {
+      source = readFile(file);
+    } catch (error) {
+      problems.push(`${file} could not be read: ${error.message}`);
+      continue;
+    }
+    problems.push(...findDuplicatedPadding(source, file));
+  }
+  return problems;
+}

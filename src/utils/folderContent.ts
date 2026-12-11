@@ -15,7 +15,14 @@ const MAX_CACHE_ENTRIES = 128;
 const ARCHIVE_FORMATS = new Set(['rar', 'zip', '7z', 'tar', 'gz']);
 const cache = new Map<string | FileSystemHandle, { promise: Promise<FolderContentSummary>; checkedAt: number }>();
 
-function summarize(counts: NativeFolderChildCounts): FolderContentSummary {
+/**
+ * Turns a child count into the summary the pane shows.
+ *
+ * Pure and exported so the classification rules can be tested without a
+ * desktop window: which mixture counts as "mixed", when a folder is reported
+ * as a single archive format, and what an empty folder looks like.
+ */
+export function summarize(counts: NativeFolderChildCounts): FolderContentSummary {
   const snapshot = { ...counts, scannedAt: Date.now() };
   if (counts.fileCount === 0) {
     return { ...snapshot, kind: counts.folderCount === 0 ? 'empty' : 'folders' };
@@ -103,5 +110,10 @@ export function loadFolderContentSummary(
 
 export function formatFolderContentLabel(summary: FolderContentSummary, labels: Record<FolderContentKind, string>): string {
   const label = labels[summary.kind];
-  return summary.kind === 'archiveFormat' ? label.replace('{format}', summary.format ?? '') : label;
+  if (summary.kind !== 'archiveFormat') return label;
+  // `archiveFormat` only exists alongside a format, but a summary built by hand
+  // (or a kind changed after the fact) can arrive without one. Collapse the
+  // placeholder instead of leaving a stray space (" files").
+  if (!summary.format) return label.replace(/\s*\{format\}/, '').trim();
+  return label.replace('{format}', summary.format);
 }

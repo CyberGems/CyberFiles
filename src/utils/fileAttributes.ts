@@ -1,13 +1,10 @@
 import type { NativeFileMetadataSnapshot } from './nativeFileSystem';
+import { padTwo } from './dateTime';
 
 export interface AttributeSummary {
   kind: 'unknown' | 'on' | 'off' | 'mixed';
   onCount: number;
   total: number;
-}
-
-function padTwo(value: number): string {
-  return String(value).padStart(2, '0');
 }
 
 export function toLocalDateInputValue(ms: number | null | undefined): string {

@@ -15,17 +15,26 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { COLUMN_NORMALIZER_OWNER, checkNormalizersAreShared } from './checkSharedNormalizers.mjs';
+import {
+  COLUMN_NORMALIZER_OWNER,
+  DATE_PADDING_OWNER,
+  checkDatePaddingIsShared,
+  checkNormalizersAreShared,
+} from './checkSharedNormalizers.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
+const readFile = file => readFileSync(path.join(root, file), 'utf8');
 
-const problems = checkNormalizersAreShared(file => readFileSync(path.join(root, file), 'utf8'));
+const problems = [
+  ...checkNormalizersAreShared(readFile),
+  ...checkDatePaddingIsShared(readFile),
+];
 
 if (problems.length > 0) {
-  console.error('::error::check-shared-normalizers: a module reimplements the column normalizer');
+  console.error('::error::check-shared-normalizers: a module reimplements shared logic');
   for (const problem of problems) console.error(`  - ${problem}`);
-  console.error(`  Import it from ${COLUMN_NORMALIZER_OWNER} instead of copying it.`);
+  console.error(`  Import it from ${COLUMN_NORMALIZER_OWNER} or ${DATE_PADDING_OWNER} instead of copying it.`);
   process.exit(1);
 }
 
-console.log('check-shared-normalizers: every reader imports the column normalizer');
+console.log('check-shared-normalizers: every reader imports the shared column normalizer and date padding');
