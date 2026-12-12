@@ -270,6 +270,27 @@ test('hookCallSites skips a call with an unbalanced body', () => {
   assert.deepEqual(calls, []);
 });
 
+test('a hook name in a comment or a string is not a call', () => {
+  const source = [
+    '// this used to be useEffect(() => {}, [])',
+    "const note = 'call useMemo(() => x, [y]) here';",
+    '/* a block comment mentioning useLayoutEffect(() => {}, [z]) */',
+    'const real = useCallback(() => t.core.x, [t.core.x]);',
+  ].join('\n');
+  assert.deepEqual(hookCallSites(source).map(site => site.hook), ['useCallback']);
+});
+
+test('text after a string is still scanned', () => {
+  // `skipString` returns the closing quote while `skipLineComment` returns the
+  // newline, so resuming at the wrong character dropped the last line of a file
+  // from the scan.
+  const source = [
+    'const note = "a useMemo(() => x, [y]) in a message";',
+    'const real = useEffect(() => {}, [a]);',
+  ].join('\n');
+  assert.deepEqual(hookCallSites(source).map(site => site.hook), ['useEffect']);
+});
+
 test('a slash that divides does not swallow the closing brackets', () => {
   // FilePane.tsx divides inside a layout effect. Read as a regex, the reader
   // swallowed ` 2))` and the hook's region never closed, so the whole effect

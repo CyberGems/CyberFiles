@@ -331,6 +331,58 @@ export function messagePaths(body) {
 }
 
 /**
+ * Index just past the construct that starts at `at`, whichever it is.
+ *
+ * The skip functions return the last character of the construct, or a boundary
+ * that varies by kind: `skipLineComment` returns the newline, `skipString`
+ * returns the closing quote, `skipRegex` the last flag. That is what the bracket
+ * readers need, since each continues scanning from that index. Resuming at the
+ * next code character needs one convention, and getting it wrong here cut the
+ * last line of a file out of the scan entirely.
+ */
+function skipConstruct(source, at) {
+  if (source[at] === '/') {
+    if (isCommentStart(source, at)) {
+      return source[at + 1] === '/' ? skipLineComment(source, at) + 1 : skipBlockComment(source, at) + 1;
+    }
+    if (isRegexStart(source, at)) return skipRegex(source, at) + 1;
+    return at + 1;
+  }
+  return skipString(source, at) + 1;
+}
+
+/**
+ * Ranges of `source` that are code, with strings, comments and regex bodies cut
+ * out.
+ *
+ * A hook name written in prose or in a message (`// this used to be useEffect(`,
+ * `"call useMemo(() => x, [y]) here"`) is not a call. The scanner used to read
+ * both as sites, and a stale array in a comment could be reported as a missing
+ * dependency in the wrong place. The tree has no such mention today, but the
+ * check has to stay correct when one is added.
+ */
+function codeSpans(source) {
+  const spans = [];
+  let start = 0;
+  let index = 0;
+  while (index < source.length) {
+    const char = source[index];
+    const isComment = char === '/' && isCommentStart(source, index);
+    const isRegex = !isComment && char === '/' && isRegexStart(source, index);
+    const isString = char === '"' || char === "'" || char === '`';
+    if (!isComment && !isRegex && !isString) {
+      index += 1;
+      continue;
+    }
+    if (index > start) spans.push({ start, end: index });
+    index = skipConstruct(source, index);
+    start = index;
+  }
+  if (start < source.length) spans.push({ start, end: source.length });
+  return spans;
+}
+
+/**
  * Every hook call with a dependency array in `source`, named or not.
  *
  * The smoke check used to read named declarations and anonymous effects with
@@ -343,16 +395,23 @@ export function messagePaths(body) {
  * (`useMemo<Record<string, string>>(...)`) hid five real sites from a plain
  * `useMemo(` search. It is skipped here, angle brackets balanced the same way.
  *
- * A hook call inside another hook's region is not revisited by the caller, but
- * there is none in this codebase (measured: 0), and nesting a hook inside a hook
- * body is not how a component is written.
+ * Only code is scanned: a hook name inside a string or a comment is text, not a
+ * call. A hook call inside another hook's region is not revisited by the
+ * caller, but there is none in this codebase (measured: 0), and nesting a hook
+ * inside a hook body is not how a component is written.
  */
 export function hookCallSites(source) {
   const sites = [];
+  const spans = codeSpans(source);
+  const inCode = at => spans.some(span => at >= span.start && at < span.end);
   const hooks = ['useCallback', 'useMemo', 'useEffect', 'useLayoutEffect', 'useImperativeHandle'];
   for (const hook of hooks) {
     let from = 0;
     while ((from = source.indexOf(hook, from)) !== -1) {
+      if (!inCode(from)) {
+        from += hook.length;
+        continue;
+      }
       // `React.useCallback` is the same hook; a `\w` before the name means this
       // is the tail of a longer identifier (`useMyCallback`), not this hook.
       const before = source[from - 1];
