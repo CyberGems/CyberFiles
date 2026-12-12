@@ -113,8 +113,26 @@ export function isRegexStart(source, at) {
   const previous = source[index];
   // `</div>` closes a tag; it is neither a regex nor a division.
   if (previous === '<') return false;
+  // After a keyword the expression has not started yet, so a `/` opens a regex:
+  // `return /\(/`, `typeof /x/`, `case /a/.test(s):`. Without this the escaped
+  // `\(` inside the regex opened a parenthesis that never closed, and the hook
+  // containing it disappeared from the scan.
+  if (/[\w$]/.test(previous)) return KEYWORD_BEFORE_REGEX.has(wordEndingAt(source, index));
   // After a value a `/` divides; after anything else it opens an expression.
   return !/[\w$)\]}"'`]/.test(previous);
+}
+
+/** Words after which a `/` opens a regex rather than dividing. */
+const KEYWORD_BEFORE_REGEX = new Set([
+  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void',
+  'case', 'do', 'else', 'yield', 'await', 'throw',
+]);
+
+/** The identifier that ends at `index`, or '' when there is none. */
+function wordEndingAt(source, index) {
+  let start = index;
+  while (start > 0 && /[\w$]/.test(source[start - 1])) start -= 1;
+  return source.slice(start, index + 1);
 }
 
 /** Index of the last non-whitespace character before `at`, within this line. */
@@ -438,26 +456,41 @@ export function hookCallSites(source) {
 }
 
 /**
- * Index of the `(` that opens the hook call, skipping a TypeScript generic.
+ * Index of the `(` that opens the hook call, skipping a TypeScript generic and
+ * any comment between the name and the parenthesis.
  *
- * Returns -1 when the name is not followed by a call at all, so a plain
- * mention of the hook name in text is not read as a call.
+ * `useMemo<T>(` hides the generic from a plain search, and
+ * `useMemo /* keep this *\/ (` is legal: a comment there returned -1, and the
+ * hook was dropped from the scan. Returns -1 when what follows is not a call at
+ * all, so a mention of the hook name in text is not read as one.
  */
 function callParenthesis(source, at) {
   let index = at;
-  while (index < source.length && /\s/.test(source[index])) index += 1;
-  if (source[index] === '<') {
-    // Balance the generic: nested generics, and object types with `>` inside.
-    let depth = 0;
-    for (; index < source.length; index += 1) {
-      if (source[index] === '<') depth += 1;
-      else if (source[index] === '>') {
-        depth -= 1;
-        if (depth === 0) { index += 1; break; }
-      }
+  for (;;) {
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+    if (source[index] === '/' && (source[index + 1] === '/' || source[index + 1] === '*')) {
+      // `//` and `/*` are never division: no operator starts with two slashes.
+      // `isCommentStart` asks the previous character, and after `useMemo` it
+      // answers "divides", which is right for a lone `/` and wrong here.
+      index = source[index + 1] === '/'
+        ? skipLineComment(source, index) + 1
+        : skipBlockComment(source, index) + 1;
+      continue;
     }
+    if (source[index] === '<') {
+      // Balance the generic: nested generics, and object types with `>` inside.
+      let depth = 0;
+      for (; index < source.length; index += 1) {
+        if (source[index] === '<') depth += 1;
+        else if (source[index] === '>') {
+          depth -= 1;
+          if (depth === 0) { index += 1; break; }
+        }
+      }
+      continue;
+    }
+    break;
   }
-  while (index < source.length && /\s/.test(source[index])) index += 1;
   return source[index] === '(' ? index : -1;
 }
 

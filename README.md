@@ -326,7 +326,9 @@ npm run check
 npm run i18n:check
 ```
 
-`npm test` runs the TypeScript unit tests, `npm run test:native` runs the Rust tests, `npm run check` runs the type check and the frontend build, and `npm run i18n:check` verifies that every catalog covers the referenced keys with matching placeholders and plural forms.
+`npm test` runs the TypeScript unit tests, `npm run test:native` runs the Rust tests, `npm run check` runs the type check, the hook guards and the frontend build, and `npm run i18n:check` verifies that every catalog covers the referenced keys with matching placeholders and plural forms.
+
+The hook guards also run on their own as `npm run check:hooks`. They report hooks that run conditionally and hooks whose dependency array omits a value the callback reads, the two halves of React's `react-hooks` rules that ESLint cannot supply here.
 
 #### Build
 
