@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { parseAst } from 'vite';
 import {
   hookCallSites,
   hookEffectRegion,
+  lastArrayArgumentStart,
   listsDependency,
   listsWholeObject,
   matchingBracket,
@@ -13,6 +15,17 @@ import {
 } from './hookRegion.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
+
+const HOOK_NAMES = new Set(['useEffect', 'useLayoutEffect', 'useMemo', 'useCallback', 'useImperativeHandle']);
+
+function sourceFiles(directory, collected = []) {
+  for (const entry of readdirSync(directory)) {
+    const full = path.join(directory, entry);
+    if (statSync(full).isDirectory()) sourceFiles(full, collected);
+    else if (/\.(ts|tsx)$/.test(full) && !/\.test\./.test(full)) collected.push(full);
+  }
+  return collected;
+}
 
 test('an expression-bodied callback reads its own array, not the next one', () => {
   // The defect this module exists for: `a` closes with `], [` and never
@@ -255,4 +268,99 @@ test('hookCallSites finds inline and qualified calls, not only declarations', ()
 test('hookCallSites skips a call with an unbalanced body', () => {
   const calls = hookCallSites('useCallback(() => { if (x) {');
   assert.deepEqual(calls, []);
+});
+
+test('a slash that divides does not swallow the closing brackets', () => {
+  // FilePane.tsx divides inside a layout effect. Read as a regex, the reader
+  // swallowed ` 2))` and the hook's region never closed, so the whole effect
+  // disappeared from both guards.
+  const source = [
+    '  useLayoutEffect(() => {',
+    '    const offset = Math.max(0, (viewport.clientHeight - rowStride) / 2);',
+    '    scroll(offset);',
+    '  }, [rowStride]);',
+  ].join('\n');
+  const sites = hookCallSites(source);
+  assert.equal(sites.length, 1);
+  assert.notEqual(sites[0].close, null);
+  // The region must stop at this hook's own `)`, before the statement's `;`.
+  assert.equal(source.slice(sites[0].close), ');');
+});
+
+test('a JSX closing tag is not a regex', () => {
+  // `</li>` after a `(` was read as a regex. On a line holding a second `/`,
+  // everything between the two was swallowed and UpdateModal.tsx lost a memo.
+  const source = [
+    'const rows = useMemo(() => {',
+    '  return items.map(item => (<li>{item.name}</li>));',
+    '}, [items]);',
+  ].join('\n');
+  const sites = hookCallSites(source);
+  assert.equal(sites.length, 1);
+  const arrayAt = lastArrayArgumentStart(source, sites[0].open + 1, sites[0].close);
+  assert.notEqual(arrayAt, null);
+  assert.equal(source.slice(arrayAt, arrayAt + 9), '[items]);');
+});
+
+test('a TypeScript generic does not hide the call', () => {
+  // `useMemo<Record<string, string>>(...)` was invisible to a `useMemo(` search;
+  // five real hooks in App.tsx and friends were skipped that way.
+  const source = [
+    '  const labels = useMemo<Record<string, string>>(() => ({ a: t.a }), [t]);',
+  ].join('\n');
+  const sites = hookCallSites(source);
+  assert.equal(sites.length, 1);
+  assert.equal(sites[0].hook, 'useMemo');
+  const arrayAt = lastArrayArgumentStart(source, sites[0].open + 1, sites[0].close);
+  assert.equal(source.slice(arrayAt, arrayAt + 3), '[t]');
+});
+
+test('a trailing comma after the array still reads the array', () => {
+  // The shape Sidebar.tsx uses. The last top-level comma sits after the array,
+  // so a naive reader pointed at the closing `)` and returned null.
+  const source = [
+    '  const letters = React.useMemo(',
+    '    () => new Set(drives.map(drive => normalizeDriveLetter(drive.letter))),',
+    '    [drives],',
+    '  );',
+  ].join('\n');
+  const sites = hookCallSites(source);
+  assert.equal(sites.length, 1);
+  const arrayAt = lastArrayArgumentStart(source, sites[0].open + 1, sites[0].close);
+  assert.notEqual(arrayAt, null);
+  assert.equal(source.slice(arrayAt, arrayAt + 8), '[drives]');
+});
+
+test('hookCallSites agrees with the AST on the whole tree', () => {
+  // Counts measured here: the AST guard and the text scanner now find the same
+  // hook calls. A regression in any shape above breaks this equality.
+  const files = sourceFiles(path.join(root, 'src'));
+  let astTotal = 0;
+  let scanTotal = 0;
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    if (!/use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)/.test(source)) continue;
+    const ast = parseAst(source, { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' });
+    let astLocal = 0;
+    const visit = node => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) { node.forEach(visit); return; }
+      if (node.type === 'CallExpression' && node.arguments[1]?.type === 'ArrayExpression') {
+        const name = node.callee.type === 'Identifier'
+          ? node.callee.name
+          : node.callee.type === 'MemberExpression' ? node.callee.property?.name : null;
+        if (HOOK_NAMES.has(name)) astLocal += 1;
+      }
+      for (const key of Object.keys(node)) {
+        if (key === 'type' || key === 'parent') continue;
+        visit(node[key]);
+      }
+    };
+    visit(ast);
+    astTotal += astLocal;
+    scanTotal += hookCallSites(source)
+      .filter(site => lastArrayArgumentStart(source, site.open + 1, site.close) !== null)
+      .length;
+  }
+  assert.equal(scanTotal, astTotal);
 });

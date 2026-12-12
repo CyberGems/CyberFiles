@@ -41,7 +41,7 @@ export function matchingBracket(source, open) {
         : skipBlockComment(source, index);
       continue;
     }
-    if (char === '/') {
+    if (char === '/' && isRegexStart(source, index)) {
       index = skipRegex(source, index);
       continue;
     }
@@ -80,17 +80,52 @@ export function skipLineComment(source, at) {
 export function isCommentStart(source, at) {
   const next = source[at + 1];
   if (next !== '/' && next !== '*') return false;
+  let index = previousSignificant(source, at);
+  if (index < 0 || source[index] === '\n') return true;
+  const previous = source[index];
+  // These end a value, so a following `/` divides.
+  if (/[\w$)\]}"'`]/.test(previous)) return false;
+  return true;
+}
+
+/**
+ * Whether the `/` at `at` starts a regex literal, as opposed to dividing.
+ *
+ * Two cases used to be read as regex and both are measured in this repo:
+ *
+ * - Division. In FilePane.tsx,
+ *
+ * ```js
+ * viewport.scrollTop = Math.max(0, offset - Math.max(0, (viewport.clientHeight - rowStride) / 2));
+ * ```
+ *
+ * divides by 2, and the regex reader swallowed the ` 2))` that follows: two
+ * closing parentheses never reached the stack and the hook's region never
+ * closed.
+ * - A JSX closing tag. `</li>`, `</p>` and friends start with `</`, and after
+ *   `<` this function saw an operator, which opens an expression, so the tag
+ *   was read as a regex. On a line that held a second `/`, everything between
+ *   the two was swallowed; UpdateModal.tsx lost a whole `useMemo` that way.
+ */
+export function isRegexStart(source, at) {
+  const index = previousSignificant(source, at);
+  if (index < 0) return true;
+  const previous = source[index];
+  // `</div>` closes a tag; it is neither a regex nor a division.
+  if (previous === '<') return false;
+  // After a value a `/` divides; after anything else it opens an expression.
+  return !/[\w$)\]}"'`]/.test(previous);
+}
+
+/** Index of the last non-whitespace character before `at`, within this line. */
+function previousSignificant(source, at) {
   let index = at - 1;
   // Look back only within this line. Crossing a newline reached the last
   // character of the previous statement (`...children are\r\n    // indexed by`)
   // and read it as a divisor, so an own-line comment looked like a regex and
   // swallowed the code that followed it.
   while (index >= 0 && source[index] !== '\n' && /\s/.test(source[index])) index -= 1;
-  if (index < 0 || source[index] === '\n') return true;
-  const previous = source[index];
-  // These end a value, so a following `/` divides.
-  if (/[\w$)\]}"'`]/.test(previous)) return false;
-  return true;
+  return index;
 }
 
 /** Index just past the regex literal that starts at `at`, flags included. */
@@ -139,9 +174,29 @@ export function skipString(source, at) {
  * argument is the dependency array. Commas nested in a callback, object or
  * array do not count.
  */
+/**
+ * Start of the last top-level argument between `from` and `to`, when that
+ * argument is the dependency array. Commas nested in a callback, object or
+ * array do not count.
+ *
+ * A trailing comma after the array is legal and common in this codebase:
+ *
+ * ```js
+ * useMemo(
+ *   () => new Set(drives.map(...)),
+ *   [drives],
+ * );
+ * ```
+ *
+ * Read naively, the last top-level comma sits after the array and points at the
+ * closing `)`, so the array looked absent and five real hooks in this tree were
+ * skipped. When the text after the last comma is empty, the argument before it
+ * is the one to return.
+ */
 export function lastArrayArgumentStart(source, from, to) {
   let depth = 0;
   let last = null;
+  let previous = null;
   for (let index = from; index < to; index += 1) {
     const char = source[index];
     if (char === '/' && isCommentStart(source, index)) {
@@ -150,7 +205,7 @@ export function lastArrayArgumentStart(source, from, to) {
         : skipBlockComment(source, index);
       continue;
     }
-    if (char === '/') {
+    if (char === '/' && isRegexStart(source, index)) {
       index = skipRegex(source, index);
       continue;
     }
@@ -166,12 +221,23 @@ export function lastArrayArgumentStart(source, from, to) {
       depth -= 1;
       continue;
     }
-    if (char === ',' && depth === 0) last = index + 1;
+    if (char === ',' && depth === 0) {
+      previous = last;
+      last = index + 1;
+    }
   }
   if (last === null) return null;
   let index = last;
   while (index < to && /\s/.test(source[index])) index += 1;
-  return source[index] === '[' ? index : null;
+  if (source[index] === '[') return index;
+  // A trailing comma: the array is the argument before it.
+  if (index >= to || source[index] === ')') {
+    if (previous === null) return null;
+    let start = previous;
+    while (start < to && /\s/.test(source[start])) start += 1;
+    return source[start] === '[' ? start : null;
+  }
+  return null;
 }
 
 /**
@@ -273,6 +339,10 @@ export function messagePaths(body) {
  * them all from the call itself, which also makes the `React.` prefix and
  * `useLayoutEffect` free: they are the same hooks written differently.
  *
+ * A TypeScript generic between the name and the parenthesis
+ * (`useMemo<Record<string, string>>(...)`) hid five real sites from a plain
+ * `useMemo(` search. It is skipped here, angle brackets balanced the same way.
+ *
  * A hook call inside another hook's region is not revisited by the caller, but
  * there is none in this codebase (measured: 0), and nesting a hook inside a hook
  * body is not how a component is written.
@@ -282,15 +352,20 @@ export function hookCallSites(source) {
   const hooks = ['useCallback', 'useMemo', 'useEffect', 'useLayoutEffect', 'useImperativeHandle'];
   for (const hook of hooks) {
     let from = 0;
-    while ((from = source.indexOf(`${hook}(`, from)) !== -1) {
+    while ((from = source.indexOf(hook, from)) !== -1) {
       // `React.useCallback` is the same hook; a `\w` before the name means this
-      // is the tail of a longer identifier (`useMyCallback(`), not this hook.
+      // is the tail of a longer identifier (`useMyCallback`), not this hook.
       const before = source[from - 1];
-      if (before && /[\w$]/.test(before)) {
+      const after = source[from + hook.length];
+      if ((before && /[\w$]/.test(before)) || (after && /[\w$]/.test(after))) {
         from += hook.length;
         continue;
       }
-      const open = from + hook.length;
+      const open = callParenthesis(source, from + hook.length);
+      if (open === -1) {
+        from += hook.length;
+        continue;
+      }
       const close = matchingBracket(source, open);
       if (close === null) {
         from = open + 1;
@@ -301,6 +376,30 @@ export function hookCallSites(source) {
     }
   }
   return sites;
+}
+
+/**
+ * Index of the `(` that opens the hook call, skipping a TypeScript generic.
+ *
+ * Returns -1 when the name is not followed by a call at all, so a plain
+ * mention of the hook name in text is not read as a call.
+ */
+function callParenthesis(source, at) {
+  let index = at;
+  while (index < source.length && /\s/.test(source[index])) index += 1;
+  if (source[index] === '<') {
+    // Balance the generic: nested generics, and object types with `>` inside.
+    let depth = 0;
+    for (; index < source.length; index += 1) {
+      if (source[index] === '<') depth += 1;
+      else if (source[index] === '>') {
+        depth -= 1;
+        if (depth === 0) { index += 1; break; }
+      }
+    }
+  }
+  while (index < source.length && /\s/.test(source[index])) index += 1;
+  return source[index] === '(' ? index : -1;
 }
 
 /**
