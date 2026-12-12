@@ -270,6 +270,47 @@ test('hookCallSites skips a call with an unbalanced body', () => {
   assert.deepEqual(calls, []);
 });
 
+test('a regex after a keyword does not open a bracket', () => {
+  // `return /\(/` and `typeof /\(/` were read as dividing, so the escaped `\(`
+  // inside the regex opened a parenthesis that never closed and the hook
+  // containing it disappeared from the scan.
+  const returned = [
+    'const a = useEffect(() => {',
+    '  if (ready) return /\\(/;',
+    '  act();',
+    '}, [ready]);',
+  ].join('\n');
+  assert.deepEqual(hookCallSites(returned).map(site => site.hook), ['useEffect']);
+
+  const typed = [
+    'const b = useEffect(() => {',
+    '  if (typeof /\\(/ === "object") act();',
+    '}, [ready]);',
+  ].join('\n');
+  assert.deepEqual(hookCallSites(typed).map(site => site.hook), ['useEffect']);
+});
+
+test('a regex with a slash in a character class stays one literal', () => {
+  const source = 'const a = useMemo(() => path.split(/[/\\\\]/), [path]);';
+  assert.deepEqual(hookCallSites(source).map(site => site.hook), ['useMemo']);
+});
+
+test('a comment between the hook name and its parenthesis is skipped', () => {
+  // `//` and `/*` are never division. Asking the previous character answered
+  // "divides" after `useMemo`, and the call was dropped.
+  const block = 'const a = useMemo /* keep this */ (() => 1, [x]);';
+  assert.deepEqual(hookCallSites(block).map(site => site.hook), ['useMemo']);
+  const line = 'const b = useCallback // why\n  (() => 1, [x]);';
+  assert.deepEqual(hookCallSites(line).map(site => site.hook), ['useCallback']);
+});
+
+test('nested template literals and their interpolations are one string', () => {
+  const nested = 'const a = useMemo(() => `outer ${`inner ${n}`} tail`, [n]);';
+  assert.deepEqual(hookCallSites(nested).map(site => site.hook), ['useMemo']);
+  const mapped = 'const b = useMemo(() => `${items.map(i => i)}`, [items]);';
+  assert.deepEqual(hookCallSites(mapped).map(site => site.hook), ['useMemo']);
+});
+
 test('a hook name in a comment or a string is not a call', () => {
   const source = [
     '// this used to be useEffect(() => {}, [])',

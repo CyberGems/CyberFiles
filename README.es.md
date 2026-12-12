@@ -326,7 +326,9 @@ npm run check
 npm run i18n:check
 ```
 
-`npm test` ejecuta las pruebas unitarias de TypeScript, `npm run test:native` las de Rust, `npm run check` la comprobación de tipos y la compilación del frontend, y `npm run i18n:check` verifica que cada catálogo cubra las claves referenciadas con los mismos marcadores y formas plurales.
+`npm test` ejecuta las pruebas unitarias de TypeScript, `npm run test:native` las de Rust, `npm run check` la comprobación de tipos, las guardias de hooks y la compilación del frontend, y `npm run i18n:check` verifica que cada catálogo cubra las claves referenciadas con los mismos marcadores y formas plurales.
+
+Las guardias de hooks también se ejecutan por separado con `npm run check:hooks`. Informan de hooks que se ejecutan condicionalmente y de hooks cuyo array de dependencias omite un valor que el callback lee, las dos mitades de las reglas `react-hooks` de React que ESLint no puede aportar aquí.
 
 #### Compilación
 
