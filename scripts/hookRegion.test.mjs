@@ -331,17 +331,21 @@ test('a trailing comma after the array still reads the array', () => {
   assert.equal(source.slice(arrayAt, arrayAt + 8), '[drives]');
 });
 
-test('hookCallSites agrees with the AST on the whole tree', () => {
-  // Counts measured here: the AST guard and the text scanner now find the same
-  // hook calls. A regression in any shape above breaks this equality.
+test('hookCallSites agrees with the AST site by site, not only in total', () => {
+  // The totals were equal once while the two sides still disagreed: a lost hook
+  // and a duplicated one cancel out. Comparing line numbers catches that. Both
+  // numbers were also wrong for a while (539 against 521), which is why this
+  // pins positions per file rather than one sum.
   const files = sourceFiles(path.join(root, 'src'));
-  let astTotal = 0;
-  let scanTotal = 0;
+  const mismatches = [];
+  let compared = 0;
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
     if (!/use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)/.test(source)) continue;
+    const relative = path.relative(root, file).split(path.sep).join('/');
     const ast = parseAst(source, { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' });
-    let astLocal = 0;
+
+    const astLines = [];
     const visit = node => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(visit); return; }
@@ -349,7 +353,7 @@ test('hookCallSites agrees with the AST on the whole tree', () => {
         const name = node.callee.type === 'Identifier'
           ? node.callee.name
           : node.callee.type === 'MemberExpression' ? node.callee.property?.name : null;
-        if (HOOK_NAMES.has(name)) astLocal += 1;
+        if (HOOK_NAMES.has(name)) astLines.push(source.slice(0, node.start).split('\n').length);
       }
       for (const key of Object.keys(node)) {
         if (key === 'type' || key === 'parent') continue;
@@ -357,10 +361,18 @@ test('hookCallSites agrees with the AST on the whole tree', () => {
       }
     };
     visit(ast);
-    astTotal += astLocal;
-    scanTotal += hookCallSites(source)
+
+    const scanLines = hookCallSites(source)
       .filter(site => lastArrayArgumentStart(source, site.open + 1, site.close) !== null)
-      .length;
+      .map(site => site.line);
+
+    compared += astLines.length;
+    const missing = astLines.filter(line => !scanLines.includes(line));
+    const extra = scanLines.filter(line => !astLines.includes(line));
+    if (missing.length || extra.length) {
+      mismatches.push(`${relative}: AST has ${missing.join(',') || '-'}, scanner has ${extra.join(',') || '-'}`);
+    }
   }
-  assert.equal(scanTotal, astTotal);
+  assert.ok(compared > 500, `expected the real tree, compared ${compared} sites`);
+  assert.deepEqual(mismatches, []);
 });
