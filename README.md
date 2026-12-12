@@ -64,7 +64,7 @@
 
 Windows Explorer gives you one pane, one tab and a dialog for everything. CyberFiles keeps two folders side by side, each with its own tabs and history, and lets the keyboard do most of the work: queued copy and move operations you can pause, cancel or undo, ZIP and RAR tools, a Recents list of what you just opened, and a properties panel that previews text, images, PDFs, media and archives. Drive discovery, native file icons, the Recycle Bin and the Windows properties dialog go through the real Windows Shell rather than an imitation. Built with **Tauri 2**, **Rust**, **React** and **TypeScript**.
 
-*Free and open source (GPLv3): no ads, no tracking, no telemetry, no account. Everything runs on your PC.*
+*Free and open source (GPL-3.0-only): no ads, no tracking, no telemetry, no account. Everything runs on your PC.*
 
 - **Privacy:** see [PRIVACY.md](PRIVACY.md). CyberFiles does not send your data anywhere by itself. The only automatic connections are listed there, and none of them carries personal data.
 
