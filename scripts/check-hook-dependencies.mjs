@@ -17,7 +17,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parseAst } from 'vite';
-import { dependencyFindings } from './reactHookDependencies.mjs';
+import { DEPENDENCY_HOOKS, dependencyFindings, hookName } from './reactHookDependencies.mjs';
 
 /**
  * Known, deliberate sites. Each entry needs a reason, and a test pins the set.
@@ -94,7 +94,14 @@ function componentName(fn, parent) {
   return '(anonymous)';
 }
 
-/** Hook calls with an array, which is what this check can reason about. */
+/**
+ * Hook calls with an array, which is what this check can reason about.
+ *
+ * Counted through the same `hookName` the analysis uses, so the number in the
+ * report matches what was actually read. A plain `callee.name` match counted 5
+ * of Sidebar.tsx's 10: it missed every `React.useMemo` and every
+ * `useMemo<Record<...>>`.
+ */
 function countDependencyHooks(ast) {
   let count = 0;
   const visit = node => {
@@ -103,10 +110,9 @@ function countDependencyHooks(ast) {
       node.forEach(visit);
       return;
     }
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier'
-      && /^use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)$/.test(node.callee.name)
-      && node.arguments[1]?.type === 'ArrayExpression') {
-      count += 1;
+    if (node.type === 'CallExpression' && node.arguments[1]?.type === 'ArrayExpression') {
+      const name = hookName(node.callee);
+      if (name !== null && DEPENDENCY_HOOKS.has(name)) count += 1;
     }
     for (const key of Object.keys(node)) {
       if (key === 'type' || key === 'parent') continue;

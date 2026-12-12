@@ -28,6 +28,8 @@ import { SAME_SOURCE as SAME_SOURCE_VALUES, coversReference } from './dependency
 
 const DEPENDENCY_HOOKS = new Set(['useEffect', 'useLayoutEffect', 'useMemo', 'useCallback', 'useImperativeHandle']);
 
+export { DEPENDENCY_HOOKS };
+
 /** Hook names that produce a stable value, from `useState`, `useRef` and friends. */
 const STABLE_HOOKS = new Set(['useState', 'useReducer', 'useRef', 'useCallback']);
 
@@ -39,7 +41,7 @@ const STABLE_HOOKS = new Set(['useState', 'useReducer', 'useRef', 'useCallback']
  * all of them: a dependency dropped from one of those arrays went unreported.
  * Returned by `finding.hook`, so a report names the hook the file wrote.
  */
-function hookName(callee) {
+export function hookName(callee) {
   if (callee.type === 'Identifier') return callee.name;
   if (callee.type !== 'MemberExpression' || callee.computed) return null;
   if (callee.object.type !== 'Identifier' || callee.object.name !== 'React') return null;
