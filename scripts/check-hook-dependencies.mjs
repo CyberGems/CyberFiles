@@ -45,7 +45,14 @@ function sourceFiles(directory, collected = []) {
   return collected;
 }
 
-/** Components in a file: functions that return JSX, so hooks belong to them. */
+/**
+ * Functions that own hooks: components, plus custom hooks.
+ *
+ * A component returns JSX. A custom hook is named `use*` and returns a value;
+ * `useTheme`, `useLanguage` and `useExternalFileDrop` are all of them. Both own
+ * their hooks, and a stale dependency inside `usePortalMenuPlacement` would be
+ * exactly as invisible as one inside a component, so both are analysed.
+ */
 function componentsIn(ast) {
   const found = [];
   const visit = (node, parent) => {
@@ -72,7 +79,9 @@ function componentsIn(ast) {
         }
       };
       scan(node.body);
-      if (jsx) found.push({ fn: node, name: componentName(node, parent) });
+      const name = componentName(node, parent);
+      // `use*` is a custom hook, by the convention React itself enforces.
+      if (jsx || /^use[A-Z]/.test(name)) found.push({ fn: node, name });
     }
     for (const key of Object.keys(node)) {
       if (key === 'type' || key === 'parent') continue;
