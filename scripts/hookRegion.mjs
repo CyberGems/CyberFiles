@@ -69,57 +69,61 @@ export function skipLineComment(source, at) {
 }
 
 /**
- * Whether the `/` at `at` starts a comment rather than a regex literal.
+ * What a `/` at `at` starts: `'comment'`, `'regex'`, `'divide'` or `'jsx'`.
  *
- * The distinction has to be made from the previous significant character: after
- * a value (`)`, `]`, an identifier, a number, a quote) a `/` divides, while
- * after an operator or an opening bracket it starts an expression, which can be
- * a regex. Treating `/\\|\//` as a comment skipped to the end of the line and
- * toppled the bracket balance of the whole `catch` that followed.
+ * One function because the answer is one answer. It used to be two,
+ * `isCommentStart` and `isRegexStart`, each looking at the previous character
+ * and each slightly wrong, and the pair produced four separate bugs in the
+ * bracket reader:
+ *
+ * - `/\\|\//` read as a comment toppled the `catch` that followed.
+ * - `(a - b) / 2` read as a regex swallowed ` 2))`, losing a whole effect.
+ * - `</li>` read as a regex swallowed a memo on any line holding a second `/`.
+ * - `useMemo /* ( *\/ (` read as division: the `(` inside the comment opened a
+ *   bracket that never closed and the hook disappeared.
+ *
+ * The first question has nothing to do with what came before: a `/` followed by
+ * `/` or `*` is always a comment, because no operator starts with two slashes.
+ * Only once that is settled does the previous character matter.
+ */
+export function slashKind(source, at) {
+  const next = source[at + 1];
+  if (next === '/' || next === '*') return 'comment';
+
+  const index = previousSignificant(source, at);
+  // Start of the line or of the file: an expression has not begun.
+  if (index < 0 || source[index] === '\n') return 'regex';
+  const previous = source[index];
+  // `</div>` closes a tag; it is neither a regex nor a division.
+  if (previous === '<') return 'jsx';
+  // After a keyword the expression has not started yet, so a `/` opens a regex:
+  // `return /\(/`, `typeof /x/`, `case /a/.test(s):`.
+  if (/[\w$]/.test(previous)) {
+    return KEYWORD_BEFORE_REGEX.has(wordEndingAt(source, index)) ? 'regex' : 'divide';
+  }
+  // After a value a `/` divides; after anything else it opens an expression.
+  return /[\s(=,:;[!&|?{}+\-*%^~<>]/.test(previous) ? 'regex' : 'divide';
+}
+
+/**
+ * Whether the `/` at `at` starts a comment.
+ *
+ * Kept as the narrow question the bracket readers ask. The kind is decided by
+ * `slashKind`, so this and `isRegexStart` can never disagree: they are the same
+ * answer asked about one case.
  */
 export function isCommentStart(source, at) {
-  const next = source[at + 1];
-  if (next !== '/' && next !== '*') return false;
-  let index = previousSignificant(source, at);
-  if (index < 0 || source[index] === '\n') return true;
-  const previous = source[index];
-  // These end a value, so a following `/` divides.
-  if (/[\w$)\]}"'`]/.test(previous)) return false;
-  return true;
+  return source[at] === '/' && slashKind(source, at) === 'comment';
 }
 
 /**
  * Whether the `/` at `at` starts a regex literal, as opposed to dividing.
  *
- * Two cases used to be read as regex and both are measured in this repo:
- *
- * - Division. In FilePane.tsx,
- *
- * ```js
- * viewport.scrollTop = Math.max(0, offset - Math.max(0, (viewport.clientHeight - rowStride) / 2));
- * ```
- *
- * divides by 2, and the regex reader swallowed the ` 2))` that follows: two
- * closing parentheses never reached the stack and the hook's region never
- * closed.
- * - A JSX closing tag. `</li>`, `</p>` and friends start with `</`, and after
- *   `<` this function saw an operator, which opens an expression, so the tag
- *   was read as a regex. On a line that held a second `/`, everything between
- *   the two was swallowed; UpdateModal.tsx lost a whole `useMemo` that way.
+ * `slashKind` decides; see its comment for the four bugs the split answer
+ * caused. A JSX closing tag is not a regex: `</div>` answers `'jsx'` here.
  */
 export function isRegexStart(source, at) {
-  const index = previousSignificant(source, at);
-  if (index < 0) return true;
-  const previous = source[index];
-  // `</div>` closes a tag; it is neither a regex nor a division.
-  if (previous === '<') return false;
-  // After a keyword the expression has not started yet, so a `/` opens a regex:
-  // `return /\(/`, `typeof /x/`, `case /a/.test(s):`. Without this the escaped
-  // `\(` inside the regex opened a parenthesis that never closed, and the hook
-  // containing it disappeared from the scan.
-  if (/[\w$]/.test(previous)) return KEYWORD_BEFORE_REGEX.has(wordEndingAt(source, index));
-  // After a value a `/` divides; after anything else it opens an expression.
-  return !/[\w$)\]}"'`]/.test(previous);
+  return source[at] === '/' && slashKind(source, at) === 'regex';
 }
 
 /** Words after which a `/` opens a regex rather than dividing. */

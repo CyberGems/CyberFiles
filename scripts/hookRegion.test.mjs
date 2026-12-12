@@ -6,11 +6,14 @@ import { parseAst } from 'vite';
 import {
   hookCallSites,
   hookEffectRegion,
+  isCommentStart,
+  isRegexStart,
   lastArrayArgumentStart,
   listsDependency,
   listsWholeObject,
   matchingBracket,
   messagePaths,
+  slashKind,
   useCallbackRegion,
 } from './hookRegion.mjs';
 
@@ -268,6 +271,41 @@ test('hookCallSites finds inline and qualified calls, not only declarations', ()
 test('hookCallSites skips a call with an unbalanced body', () => {
   const calls = hookCallSites('useCallback(() => { if (x) {');
   assert.deepEqual(calls, []);
+});
+
+test('slashKind answers one question for every slash', () => {
+  // The four bugs that came from splitting this answer between two functions,
+  // one case each. `isCommentStart` and `isRegexStart` now read this function,
+  // so they cannot disagree.
+  const cases = [
+    // [source, the slash itself, expected kind]
+    ['const a = total / 2;', '/', 'divide'],
+    ['const b = function () { return /x/; };', '/x/', 'regex'],
+    ['const c = 1 /* ( */;', '/*', 'comment'],
+    ['const d = 1 // )', '//', 'comment'],
+    // The slash of a closing tag is the character after `<`.
+    ['const e = <div></div>;', '/div>', 'jsx'],
+  ];
+  for (const [source, needle, kind] of cases) {
+    // `needle` must start at the slash itself, or the test asks about the wrong
+    // character and every case answers `comment`.
+    assert.equal(source[source.indexOf(needle)], '/', `needle must begin at a slash`);
+    assert.equal(slashKind(source, source.indexOf(needle)), kind, `${needle} in ${source}`);
+  }
+
+  // The narrow predicates are the same answer, so they never disagree.
+  const commented = 'const c = 1 /* ( */;';
+  assert.equal(isCommentStart(commented, commented.indexOf('/*')), true);
+  assert.equal(isCommentStart(cases[0][0], cases[0][0].indexOf('/')), false);
+  assert.equal(isRegexStart(commented, commented.indexOf('/*')), false);
+});
+
+test('a block comment after an identifier is still a comment', () => {
+  // The fourth bug from the split answer: after `1` the previous character ends
+  // a value, so `/*` was read as division. The `(` inside the comment opened a
+  // bracket that never closed and the hook disappeared.
+  const source = 'const a = useMemo(() => 1 /* ( */, [x]);';
+  assert.deepEqual(hookCallSites(source).map(site => site.hook), ['useMemo']);
 });
 
 test('a regex after a keyword does not open a bracket', () => {
