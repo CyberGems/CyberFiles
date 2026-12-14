@@ -144,6 +144,20 @@ function cyberFilesPids() {
   }
 }
 
+/** Full command lines of the processes with this executable name, for diagnostics. */
+function processCommandLines(imageName) {
+  try {
+    const output = execFileSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name='${imageName}'" | Select-Object -ExpandProperty CommandLine`,
+    ], { encoding: 'utf8' });
+    return output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 function killTree(pid) {
   if (!pid) return;
   try {
@@ -223,6 +237,21 @@ async function expandZip(zipPath, destination) {
   execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${destination}' -Force`], { stdio: 'ignore' });
 }
 
+/** The first file with this name anywhere under `directory`. */
+function findFileRecursive(directory, fileName) {
+  if (!fs.existsSync(directory)) return null;
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      const found = findFileRecursive(full, fileName);
+      if (found) return found;
+    } else if (entry.name.toLowerCase() === fileName.toLowerCase()) {
+      return full;
+    }
+  }
+  return null;
+}
+
 /** msedgedriver from the env, a version matched to WebView2, or the PATH. */
 async function ensureMsedgedriver() {
   if (process.env.MSEDGEDRIVER) {
@@ -264,6 +293,11 @@ async function ensureMsedgedriver() {
           await download(`https://msedgedriver.microsoft.com/${candidate}/edgedriver_win64.zip`, zipPath);
           await expandZip(zipPath, path.dirname(cached));
           fs.rmSync(zipPath, { force: true });
+          if (!fs.existsSync(cached)) {
+            // Expand-Archive can keep the archive's folder layout; accept it anywhere.
+            const extracted = findFileRecursive(path.dirname(cached), 'msedgedriver.exe');
+            if (extracted && extracted !== cached) fs.copyFileSync(extracted, cached);
+          }
           if (fs.existsSync(cached)) {
             log(`msedgedriver version: ${driverVersion(cached)}`);
             return cached;
@@ -323,15 +357,24 @@ function ensureTauriDriver() {
 function webviewDiagnostics() {
   const lines = [];
   try {
+    const candidates = [
+      // WebView2's default when no folder is given.
+      path.join(path.dirname(appExe), 'CyberFiles.exe.WebView2'),
+      // Tauri's usual app local data location.
+      path.join(process.env.LOCALAPPDATA ?? '', CONFIG_IDENTIFIER, 'EBWebView'),
+    ];
+    // EdgeDriver's per-session scoped profiles in %TEMP%.
     const temp = os.tmpdir();
     const scoped = fs.readdirSync(temp)
       .filter(name => name.startsWith('scoped_dir'))
       .map(name => path.join(temp, name))
       .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
-      .slice(0, 2);
-    for (const directory of scoped) {
-      const profile = path.join(directory, 'EBWebView');
-      if (!fs.existsSync(profile)) continue;
+      .slice(0, 3)
+      .map(directory => path.join(directory, 'EBWebView'));
+    candidates.push(...scoped);
+
+    for (const profile of candidates) {
+      if (!profile || !fs.existsSync(profile)) continue;
       lines.push(`webview profile: ${profile}`);
       const devtoolsPort = path.join(profile, 'DevToolsActivePort');
       if (fs.existsSync(devtoolsPort)) lines.push(`DevToolsActivePort: ${fs.readFileSync(devtoolsPort, 'utf8').trim()}`);
@@ -406,6 +449,16 @@ async function openSession({ profile, drivers, label }) {
 
   const before = new Set(cyberFilesPids());
   const webdriver = new WebDriver(`http://127.0.0.1:${proxyPort}`);
+  // While the session is being created, record the command lines of the
+  // processes EdgeDriver launches. If the app and the driver disagree about the
+  // WebView2 user data folder, this shows it.
+  const processSamples = new Set();
+  const sampler = setInterval(() => {
+    for (const line of processCommandLines('CyberFiles.exe')) processSamples.add(`CyberFiles: ${line}`);
+    for (const line of processCommandLines('msedgewebview2.exe')) {
+      if (/scoped_dir|user-data-dir|remote-debugging-port/.test(line)) processSamples.add(`webview2: ${line}`);
+    }
+  }, 1000);
   try {
     await waitFor(async () => {
       await webdriver.status();
@@ -430,12 +483,15 @@ async function openSession({ profile, drivers, label }) {
 
     return { webdriver, driver, appPid, profile, label };
   } catch (error) {
+    clearInterval(sampler);
     const leftover = cyberFilesPids().filter(pid => !before.has(pid));
     killTree(driver.pid);
     // The direct launch below must own the single-instance lock, so wait for
     // the failed session's process tree to disappear first.
     for (let attempt = 0; attempt < 20 && cyberFilesPids().length > 0; attempt += 1) await sleep(250);
-    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- direct launch ---\n${await directLaunchDiagnostic()}\n--- webview ---\n${webviewDiagnostics()}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
+    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- process samples ---\n${[...processSamples].join('\n')}\n--- direct launch ---\n${await directLaunchDiagnostic()}\n--- webview ---\n${webviewDiagnostics()}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
+  } finally {
+    clearInterval(sampler);
   }
 }
 
