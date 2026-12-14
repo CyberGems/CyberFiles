@@ -216,53 +216,80 @@ async function expandZip(zipPath, destination) {
   execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${destination}' -Force`], { stdio: 'ignore' });
 }
 
-/** msedgedriver from the env, the PATH, or a download matching WebView2. */
+/** msedgedriver from the env, a version matched to WebView2, or the PATH. */
 async function ensureMsedgedriver() {
   if (process.env.MSEDGEDRIVER) {
     if (!fs.existsSync(process.env.MSEDGEDRIVER)) fail(`MSEDGEDRIVER points to a missing file: ${process.env.MSEDGEDRIVER}`);
+    log(`msedgedriver version: ${driverVersion(process.env.MSEDGEDRIVER)}`);
     return process.env.MSEDGEDRIVER;
   }
+
+  // A driver on PATH (CI images ship one) may not match the installed WebView2
+  // runtime, and a mismatch fails at session creation with a generic
+  // "DevToolsActivePort file doesn't exist". The version matched to WebView2
+  // wins over whatever happens to be on PATH.
+  const version = detectWebView2Version();
+  log(`WebView2 runtime: ${version ?? 'not detected'}`);
+  if (version) {
+    const cached = path.join(toolsDir, `msedgedriver-${version}`, 'msedgedriver.exe');
+    try {
+      if (fs.existsSync(cached)) {
+        log(`msedgedriver version: ${driverVersion(cached)}`);
+        return cached;
+      }
+      log(`downloading msedgedriver for WebView2 ${version}`);
+      const candidates = [version];
+      try {
+        const response = await fetch(`https://msedgedriver.microsoft.com/LATEST_RELEASE_${version.split('.')[0]}`);
+        if (response.ok) {
+          const latest = (await response.text()).trim();
+          if (latest && !candidates.includes(latest)) candidates.push(latest);
+        }
+      } catch {
+        // Only the exact version is tried.
+      }
+
+      const zipPath = path.join(toolsDir, `edgedriver-${version}.zip`);
+      fs.mkdirSync(toolsDir, { recursive: true });
+      let lastError = null;
+      for (const candidate of candidates) {
+        try {
+          await download(`https://msedgedriver.microsoft.com/${candidate}/edgedriver_win64.zip`, zipPath);
+          await expandZip(zipPath, path.dirname(cached));
+          fs.rmSync(zipPath, { force: true });
+          if (fs.existsSync(cached)) {
+            log(`msedgedriver version: ${driverVersion(cached)}`);
+            return cached;
+          }
+          lastError = new Error('the archive did not contain msedgedriver.exe');
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      log(`could not download a matching msedgedriver (${lastError?.message ?? 'unknown error'}); falling back to PATH`);
+    } catch (error) {
+      log(`could not prepare a matching msedgedriver (${error.message}); falling back to PATH`);
+    }
+  }
+
   try {
     const found = execFileSync('where', ['msedgedriver.exe'], { encoding: 'utf8' }).split(/\r?\n/)[0]?.trim();
-    if (found && fs.existsSync(found)) return found;
+    if (found && fs.existsSync(found)) {
+      log(`msedgedriver version: ${driverVersion(found)}`);
+      return found;
+    }
   } catch {
-    // Not on PATH; download it below.
+    // Reported below.
   }
+  fail('msedgedriver was not found and could not be downloaded. Set MSEDGEDRIVER to a driver matching the installed WebView2 runtime.');
+}
 
-  const version = detectWebView2Version();
-  if (!version) {
-    fail('Could not detect the installed WebView2 runtime. Set MSEDGEDRIVER to a matching msedgedriver.exe.');
-  }
-  const cached = path.join(toolsDir, `msedgedriver-${version}`, 'msedgedriver.exe');
-  if (fs.existsSync(cached)) return cached;
-
-  const candidates = [version];
+function driverVersion(binary) {
   try {
-    const response = await fetch(`https://msedgedriver.microsoft.com/LATEST_RELEASE_${version.split('.')[0]}`);
-    if (response.ok) {
-      const latest = (await response.text()).trim();
-      if (latest && !candidates.includes(latest)) candidates.push(latest);
-    }
+    return execFileSync(binary, ['--version'], { encoding: 'utf8' }).trim();
   } catch {
-    // Only the exact version is tried.
+    return 'unknown';
   }
-
-  log(`downloading msedgedriver for WebView2 ${version}`);
-  const zipPath = path.join(toolsDir, `edgedriver-${version}.zip`);
-  fs.mkdirSync(toolsDir, { recursive: true });
-  let lastError = null;
-  for (const candidate of candidates) {
-    try {
-      await download(`https://msedgedriver.microsoft.com/${candidate}/edgedriver_win64.zip`, zipPath);
-      await expandZip(zipPath, path.dirname(cached));
-      fs.rmSync(zipPath, { force: true });
-      if (fs.existsSync(cached)) return cached;
-      lastError = new Error('the archive did not contain msedgedriver.exe');
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw new Error(`Could not download msedgedriver for WebView2 ${version}: ${lastError?.message ?? 'unknown error'}`);
 }
 
 function ensureTauriDriver() {
@@ -331,8 +358,9 @@ async function openSession({ profile, drivers, label }) {
 
     return { webdriver, driver, appPid, profile, label };
   } catch (error) {
+    const leftover = cyberFilesPids().filter(pid => !before.has(pid));
     killTree(driver.pid);
-    throw new Error(`${label}: ${error.message}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
+    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
   }
 }
 
