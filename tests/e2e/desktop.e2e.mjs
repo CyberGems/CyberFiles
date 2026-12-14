@@ -617,7 +617,7 @@ async function navigateAndExpectRow(session, directory, rowName) {
 
 async function navigateActivePane(session, directory) {
   const { webdriver } = session;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
     await retryStale(async () => {
       const bar = await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.addressBar}`);
       await clickElementLeftEdge(session, bar);
@@ -634,16 +634,23 @@ async function navigateActivePane(session, directory) {
       log(`address bar edit mode did not open on attempt ${attempt}; retrying`);
       continue;
     }
-    // Select-all first: `typeIntoCss` may retry the whole action on a stale
-    // element, and a retry must replace the text, not append to it. Ctrl+A is
-    // not used because the app handles it globally (select all files in the
-    // pane).
-    await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [selectAllKeySequence(), directory, KEYS.Enter], {
-      label: 'the address bar input',
-    });
-    return;
+    // Select-all first: a retry must replace the text, not append to it.
+    // Ctrl+A is not used because the app handles it globally (select all
+    // files in the pane). The keys go to the element found a moment ago: the
+    // editor closes on blur, so re-finding it first only widens the gap.
+    try {
+      // Two calls: WebDriver holds a modifier until the end of the text it is
+      // sent with, so Shift from the select-all sequence must be released
+      // before the path is typed.
+      await webdriver.sendKeys(input, selectAllKeySequence());
+      await webdriver.sendKeys(input, `${directory}${KEYS.Enter}`);
+      return;
+    } catch (error) {
+      if (!isStale(error)) throw error;
+      log(`address bar input went stale on attempt ${attempt}; retrying`);
+    }
   }
-  fail(`the address bar editor did not open: ${JSON.stringify(await paneState(session))}`);
+  fail(`the address bar editor did not accept the path: ${JSON.stringify(await paneState(session))}`);
 }
 
 /** End, then Shift+Home: selects the whole input without the app's Ctrl+A handler seeing it. */
@@ -706,7 +713,8 @@ function createProfile() {
   // to a short-name path, because the backend lists entries under the long
   // name while the tab keeps the short one. That is a real app bug, reported
   // in the PR; the test uses canonical paths so it stays about file flows.
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cyberfiles-e2e-')));
+  // `.native` is required: the JS implementation keeps the spelling it was given.
+  const root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'cyberfiles-e2e-'));
   const profile = {
     root,
     appdata: path.join(root, 'appdata'),
