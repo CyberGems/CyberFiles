@@ -575,6 +575,32 @@ async function paneState(session) {
 }
 
 /**
+ * Calls the app's own list_directory command through its IPC, to tell a
+ * backend listing problem from a frontend rendering one.
+ */
+async function nativeListing(session, directory) {
+  try {
+    return await session.webdriver.execute(`
+      const invoke = window.__TAURI_INTERNALS__?.invoke;
+      if (!invoke) return { error: 'no __TAURI_INTERNALS__.invoke' };
+      try {
+        const result = await invoke('list_directory', { path: arguments[0] });
+        return {
+          root: result.rootPath,
+          count: result.entries?.length ?? 0,
+          names: (result.entries ?? []).slice(0, 10).map(entry => entry.name),
+          counts: result.counts,
+        };
+      } catch (error) {
+        return { error: String(error) };
+      }
+    `, [directory]);
+  } catch (error) {
+    return { error: error.message };
+  }
+}
+
+/**
  * Navigates the active pane and waits for a known row. A single retry absorbs
  * a keystroke lost to a re-render; if both attempts fail, the pane state is
  * reported instead of a bare timeout.
@@ -586,7 +612,7 @@ async function navigateAndExpectRow(session, directory, rowName) {
     if (row) return row;
     log(`navigation attempt ${attempt} did not list "${rowName}"; retrying`);
   }
-  fail(`the active pane did not list "${rowName}" after navigating to ${directory}: ${JSON.stringify(await paneState(session))}`);
+  fail(`the active pane did not list "${rowName}" after navigating to ${directory}: pane=${JSON.stringify(await paneState(session))} native=${JSON.stringify(await nativeListing(session, directory))}`);
 }
 
 async function navigateActivePane(session, directory) {
