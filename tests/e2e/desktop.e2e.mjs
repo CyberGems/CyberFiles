@@ -534,6 +534,39 @@ async function waitForFileRowGone(session, name) {
   return waitFor(async () => (await findFileRow(session, name)) === null, { label: `${session.label}: the "${name}" row to disappear` });
 }
 
+/** What the active pane shows, for a failure that would otherwise be a bare timeout. */
+async function paneState(session) {
+  return session.webdriver.execute(`
+    const pane = document.querySelector('[data-active-pane="true"]');
+    const bar = pane?.querySelector('.cyberfiles-address-bar');
+    const segments = bar ? [...bar.querySelectorAll('button[data-file-drop-raw-path]')] : [];
+    const editing = pane?.querySelector('input[data-paste-and-go]');
+    return {
+      breadcrumb: segments.at(-1)?.getAttribute('data-file-drop-raw-path') ?? null,
+      editing: Boolean(editing),
+      input: editing?.value ?? null,
+      rows: [...(pane?.querySelectorAll('[data-file-item] [data-file-name]') ?? [])].map(row => row.textContent).slice(0, 20),
+      dialogs: [...document.querySelectorAll('[role="dialog"]')].map(dialog => dialog.innerText?.slice(0, 120)),
+      toasts: [...document.querySelectorAll('[role="status"], [role="alert"]')].map(toast => toast.innerText?.slice(0, 120)),
+    };
+  `);
+}
+
+/**
+ * Navigates the active pane and waits for a known row. A single retry absorbs
+ * a keystroke lost to a re-render; if both attempts fail, the pane state is
+ * reported instead of a bare timeout.
+ */
+async function navigateAndExpectRow(session, directory, rowName) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    await navigateActivePane(session, directory);
+    const row = await waitFor(() => findFileRow(session, rowName), { timeoutMs: 15_000, label: `${session.label}: the "${rowName}" row` }).catch(() => null);
+    if (row) return row;
+    log(`navigation attempt ${attempt} did not list "${rowName}"; retrying`);
+  }
+  fail(`the active pane did not list "${rowName}" after navigating to ${directory}: ${JSON.stringify(await paneState(session))}`);
+}
+
 async function navigateActivePane(session, directory) {
   const { webdriver } = session;
   await retryStale(async () => {
@@ -688,8 +721,7 @@ async function runScenario({ profile, drivers }) {
     log('onboarding dismissed and scenario settings seeded');
 
     // 1. Navigate the active pane to the seeded folder through the address bar.
-    await navigateActivePane(session, profile.left);
-    await waitForFileRow(session, 'left-seed.txt');
+    await navigateAndExpectRow(session, profile.left, 'left-seed.txt');
     log('navigated to the seeded folder');
 
     // 2. Right click a row: the app's own context menu must open, and close.
@@ -744,8 +776,7 @@ async function runScenario({ profile, drivers }) {
 
     // 5. Copy it to the other pane with F5.
     await pressKey(session, KEYS.Tab);
-    await navigateActivePane(session, profile.right);
-    await waitForFileRow(session, 'right-seed.txt');
+    await navigateAndExpectRow(session, profile.right, 'right-seed.txt');
     await pressKey(session, KEYS.Tab);
     await clickFileRow(session, 'e2e-renamed');
     await pressKey(session, KEYS.F5);
@@ -769,6 +800,7 @@ async function runScenario({ profile, drivers }) {
     log('clean quit saved the window state and removed the recovery snapshot');
   } catch (error) {
     try {
+      log(`pane state: ${JSON.stringify(await paneState(session))}`);
       log(`diagnostics: ${webviewDiagnostics(profile)}`);
       const shot = path.join(profile.root, 'failure.png');
       fs.writeFileSync(shot, Buffer.from(await session.webdriver.screenshot(), 'base64'));
