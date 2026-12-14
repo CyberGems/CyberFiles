@@ -11408,19 +11408,6 @@ async fn drop_shell_context_menu(token: u32) -> Result<(), String> {
 }
 
 fn main() {
-    // Test-only diagnostic: writes the environment the E2E harness handed to
-    // the app, so a CI-only launch difference can be told apart from a
-    // WebView2 option that was ignored. Inert unless the variable is set, and
-    // compiled out of release builds.
-    #[cfg(debug_assertions)]
-    if let Some(dump_path) = std::env::var_os("CYBERFILES_E2E_ENV_DUMP") {
-        let mut dump = String::new();
-        for name in ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "WEBVIEW2_USER_DATA_FOLDER", "APPDATA", "TAURI_WEBVIEW_AUTOMATION"] {
-            dump.push_str(&format!("{name}={:?}\n", std::env::var(name)));
-        }
-        let _ = std::fs::write(dump_path, dump);
-    }
-
     #[cfg(target_os = "windows")]
     if std::env::args_os().nth(1).is_some_and(|argument| argument == "--unregister-folder-handler") {
         if let Err(error) = windows_folder_handler::unregister_for_uninstall() {

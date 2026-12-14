@@ -7,11 +7,13 @@
 // from the DOM.
 //
 // How the app is driven: WebDriver's "launch" mode (tauri-driver) does not
-// enable the WebView2 DevTools endpoint on a CI service session, so this test
-// uses Microsoft's documented "attach" mode instead. It launches CyberFiles
-// itself with `--remote-debugging-port` passed through
-// WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, starts msedgedriver, and creates a
-// session with `ms:edgeOptions.debuggerAddress` pointing at that port.
+// enable the WebView2 DevTools endpoint on a CI service session, and neither
+// does WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS. So this test uses Microsoft's
+// documented "attach" mode: the app is built once with `npm run build:e2e`,
+// which sets `additionalBrowserArgs` to `--remote-debugging-port=0` (wry passes
+// those options explicitly), the test launches CyberFiles itself, reads the
+// port from DevToolsActivePort in the isolated profile, starts msedgedriver,
+// and creates a session with `ms:edgeOptions.debuggerAddress` pointing at it.
 //
 // Isolation: the app runs against a throwaway profile. `APPDATA` points inside
 // a temp directory (the Rust side resolves its config directory from
@@ -26,7 +28,7 @@
 // scenario needs before reloading. No network and no user data are involved.
 //
 // Requirements on the machine:
-//   - a debug build:  npm run build:desktop
+//   - an E2E debug build:  npm run build:e2e
 //   - msedgedriver matching the installed WebView2 runtime (downloaded into
 //     src-tauri/target/e2e-tools automatically when it is not on PATH; set
 //     MSEDGEDRIVER to use an existing one).
@@ -318,20 +320,6 @@ async function ensureMsedgedriver() {
   fail('msedgedriver was not found and could not be downloaded. Set MSEDGEDRIVER to a driver matching the installed WebView2 runtime.');
 }
 
-/** WebView2 policy registry values, which can override additional browser arguments. */
-function webviewPolicy() {
-  const lines = [];
-  for (const root of ['HKLM', 'HKCU']) {
-    try {
-      const output = execFileSync('reg', ['query', `${root}\\Software\\Policies\\Microsoft\\Edge\\WebView2`, '/s'], { encoding: 'utf8' });
-      if (output.trim()) lines.push(output.trim());
-    } catch {
-      // No policy key under this root.
-    }
-  }
-  return lines.join('\n') || '(no WebView2 policy keys)';
-}
-
 /** Full command lines of the processes with this executable name, for diagnostics. */
 function processCommandLines(imageName) {
   try {
@@ -352,20 +340,13 @@ function processCommandLines(imageName) {
  * hidden tray windows).
  */
 async function openSession({ profile, drivers, label }) {
-  const [debugPort, driverPort] = await freePorts(2);
+  const [driverPort] = await freePorts(1);
 
   const app = spawn(appExe, [], {
     env: {
       ...process.env,
       APPDATA: profile.appdata,
       WEBVIEW2_USER_DATA_FOLDER: profile.webview2,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [
-        process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
-        `--remote-debugging-port=${debugPort}`,
-      ].filter(Boolean).join(' '),
-      // Debug builds write back the environment they received; it is printed
-      // if the DevTools endpoint never appears.
-      CYBERFILES_E2E_ENV_DUMP: path.join(profile.root, 'app-env.txt'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -387,11 +368,26 @@ async function openSession({ profile, drivers, label }) {
   driver.stderr.on('data', collectDriver);
 
   const webdriver = new WebDriver(`http://127.0.0.1:${driverPort}`);
+  let debugPort = 0;
   try {
+    // `--remote-debugging-port=0` makes WebView2 choose a port and publish it
+    // next to the profile. A missing file means this is not the E2E build (or
+    // WebView2 refused the option), so the message names the build command.
+    const devtoolsPortFile = path.join(profile.webview2, 'EBWebView', 'DevToolsActivePort');
+    try {
+      debugPort = await waitFor(() => {
+        const port = Number(fs.readFileSync(devtoolsPortFile, 'utf8').split(/\r?\n/)[0]);
+        return port > 0 ? port : null;
+      }, { timeoutMs: 60_000, label: `${label}: the WebView2 DevTools port (is this the npm run build:e2e binary?)` });
+    } catch (error) {
+      if (app.exitCode !== null) throw new Error(`the app exited with code ${app.exitCode}`);
+      throw error;
+    }
+
     await waitFor(async () => {
       const response = await fetch(`http://127.0.0.1:${debugPort}/json/version`).catch(() => null);
       return response?.ok ? true : false;
-    }, { timeoutMs: 60_000, label: `${label}: the WebView2 DevTools endpoint` });
+    }, { timeoutMs: 30_000, label: `${label}: the WebView2 DevTools endpoint` });
 
     await waitFor(async () => {
       await webdriver.status();
@@ -432,13 +428,7 @@ async function openSession({ profile, drivers, label }) {
     }
     killTree(app.pid);
     killTree(driver.pid);
-    let envDump = '';
-    try {
-      envDump = fs.readFileSync(path.join(profile.root, 'app-env.txt'), 'utf8').trim();
-    } catch {
-      envDump = '(the app did not write its environment dump)';
-    }
-    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\nrequested browser args: ${process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS ?? '(none)'} + --remote-debugging-port=${debugPort}\napp environment:\n${envDump}\nWebView2 policy:\n${webviewPolicy()}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
+    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
   }
 }
 
@@ -551,10 +541,16 @@ async function navigateActivePane(session, directory) {
     await clickElement(session, bar);
   }, { label: 'clicking the address bar' });
   // Select-all first: `typeIntoCss` may retry the whole action on a stale
-  // element, and a retry must replace the text, not append to it.
-  await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [`${KEYS.Control}a`, directory, KEYS.Enter], {
+  // element, and a retry must replace the text, not append to it. Ctrl+A is not
+  // used because the app handles it globally (select all files in the pane).
+  await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [selectAllKeySequence(), directory, KEYS.Enter], {
     label: 'the address bar input',
   });
+}
+
+/** End, then Shift+Home: selects the whole input without the app's Ctrl+A handler seeing it. */
+function selectAllKeySequence() {
+  return `${KEYS.End}${KEYS.Shift}${KEYS.Home}`;
 }
 
 /** Types into the element matched by `css`, re-finding it when a render invalidates it. */
@@ -726,7 +722,7 @@ async function runScenario({ profile, drivers }) {
     // 3. Create a folder with F7 and the create dialog.
     await clickFileRow(session, 'left-seed.txt');
     await pressKey(session, KEYS.F7);
-    await typeIntoCss(session, `${SELECTORS.dialog} input`, [`${KEYS.Control}a`, 'e2e-folder'], { label: 'the new-folder name' });
+    await typeIntoCss(session, `${SELECTORS.dialog} input`, [selectAllKeySequence(), 'e2e-folder'], { label: 'the new-folder name' });
     const typedName = await webdriver.execute(`return document.querySelector('[role="dialog"] input')?.value ?? null;`);
     if (typedName !== 'e2e-folder') fail(`the new-folder dialog holds "${typedName}" instead of the typed name`);
     await clickCss(session, `${SELECTORS.dialog} button[type="submit"]`, { label: 'the create button' });
@@ -738,7 +734,7 @@ async function runScenario({ profile, drivers }) {
     // 4. Rename it with F2 and the inline editor.
     await clickFileRow(session, 'e2e-folder');
     await pressKey(session, KEYS.F2);
-    await typeIntoCss(session, `${SELECTORS.fileItem} form input[type="text"]`, [`${KEYS.Control}a`, 'e2e-renamed', KEYS.Enter], { label: 'the inline rename editor' });
+    await typeIntoCss(session, `${SELECTORS.fileItem} form input[type="text"]`, [selectAllKeySequence(), 'e2e-renamed', KEYS.Enter], { label: 'the inline rename editor' });
     const renamedFolder = path.join(profile.left, 'e2e-renamed');
     await waitForPathOnDisk(renamedFolder);
     await waitForPathGone(createdFolder);
