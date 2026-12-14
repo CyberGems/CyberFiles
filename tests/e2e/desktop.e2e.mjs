@@ -1,31 +1,32 @@
 // Desktop end-to-end test for CyberFiles.
 //
-// It drives the real Tauri application through `tauri-driver` + `msedgedriver`
-// (Windows/WebView2) and exercises the flows a file manager lives by: navigate,
-// open a context menu, create, rename and copy. Assertions read the final state
-// from the filesystem and from the app's own persistent store, not from the DOM.
+// It drives the real Tauri application through Microsoft Edge WebDriver
+// (Windows/WebView2) and exercises the flows a file manager lives by:
+// navigate, open a context menu, create, rename and copy. Assertions read the
+// final state from the filesystem and from the app's own persistent store, not
+// from the DOM.
+//
+// How the app is driven: WebDriver's "launch" mode (tauri-driver) does not
+// enable the WebView2 DevTools endpoint on a CI service session, so this test
+// uses Microsoft's documented "attach" mode instead. It launches CyberFiles
+// itself with `--remote-debugging-port` passed through
+// WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, starts msedgedriver, and creates a
+// session with `ms:edgeOptions.debuggerAddress` pointing at that port.
 //
 // Isolation: the app runs against a throwaway profile. `APPDATA` points inside
 // a temp directory (the Rust side resolves its config directory from
-// `APPDATA`), so every JSON file the app persists lands there. msedgedriver
-// additionally gives each WebDriver session its own scoped WebView2 profile in
-// %TEMP%, so the user's webview data (localStorage included) is never touched
-// either. The temp directory is removed in `finally`, also when the test fails.
+// `APPDATA`), and `WEBVIEW2_USER_DATA_FOLDER` puts the webview profile there
+// too, so neither the user's config nor the user's localStorage is touched.
+// The temp directory is removed in `finally`, also when the test fails.
 //
 // Determinism: CyberFiles has no SQLite database; its persistent store is JSON
-// config files plus WebView2 localStorage, and the driver's per-session webview
-// profile does not survive a relaunch. So instead of the "launch, seed,
-// relaunch" pattern used for database-backed apps, the test seeds inside one
-// session: it dismisses onboarding with a real Escape key, writes the settings
-// the scenario needs, reloads so the app reads them at mount, and then drives
-// the scenario. The files it works with are seeded on disk before the app
-// starts. No network and no user data are involved. Assertions read the final
-// filesystem state and the app's own persisted state (window state JSON, live
-// recovery snapshot), not the DOM.
+// config files plus WebView2 localStorage. The test therefore seeds real state
+// instead of rows: files on disk before launch, and inside the session it
+// dismisses onboarding with a real Escape key and writes the settings the
+// scenario needs before reloading. No network and no user data are involved.
 //
 // Requirements on the machine:
-//   - a debug build:        npm run build:desktop
-//   - tauri-driver:         cargo install tauri-driver --locked
+//   - a debug build:  npm run build:desktop
 //   - msedgedriver matching the installed WebView2 runtime (downloaded into
 //     src-tauri/target/e2e-tools automatically when it is not on PATH; set
 //     MSEDGEDRIVER to use an existing one).
@@ -40,10 +41,6 @@ import { WebDriver, WebDriverError, KEYS, ELEMENT_KEY } from './webdriver.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const appExe = process.env.CYBERFILES_E2E_APP ?? path.join(repoRoot, 'src-tauri', 'target', 'debug', 'CyberFiles.exe');
-// tauri-driver hands this path to msedgedriver as JSON. On Windows a path with
-// backslashes arrives there with its escapes collapsed (`\t` becomes a tab), so
-// the application path is always sent with forward slashes.
-const appExeForDriver = appExe.replaceAll('\\', '/');
 const toolsDir = process.env.CYBERFILES_E2E_TOOLS ?? path.join(repoRoot, 'src-tauri', 'target', 'e2e-tools');
 
 const SELECTORS = {
@@ -144,20 +141,6 @@ function cyberFilesPids() {
   }
 }
 
-/** Full command lines of the processes with this executable name, for diagnostics. */
-function processCommandLines(imageName) {
-  try {
-    const output = execFileSync('powershell', [
-      '-NoProfile',
-      '-Command',
-      `Get-CimInstance Win32_Process -Filter "Name='${imageName}'" | Select-Object -ExpandProperty CommandLine`,
-    ], { encoding: 'utf8' });
-    return output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 function killTree(pid) {
   if (!pid) return;
   try {
@@ -252,6 +235,14 @@ function findFileRecursive(directory, fileName) {
   return null;
 }
 
+function driverVersion(binary) {
+  try {
+    return execFileSync(binary, ['--version'], { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** msedgedriver from the env, a version matched to WebView2, or the PATH. */
 async function ensureMsedgedriver() {
   if (process.env.MSEDGEDRIVER) {
@@ -303,6 +294,7 @@ async function ensureMsedgedriver() {
             return cached;
           }
           lastError = new Error('the archive did not contain msedgedriver.exe');
+          log(`msedgedriver ${candidate}: the archive did not contain msedgedriver.exe`);
         } catch (error) {
           lastError = error;
           log(`msedgedriver ${candidate} download failed: ${error.message}`);
@@ -326,187 +318,78 @@ async function ensureMsedgedriver() {
   fail('msedgedriver was not found and could not be downloaded. Set MSEDGEDRIVER to a driver matching the installed WebView2 runtime.');
 }
 
-function driverVersion(binary) {
-  try {
-    return execFileSync(binary, ['--version'], { encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
-}
-
-function ensureTauriDriver() {
-  if (process.env.TAURI_DRIVER) {
-    if (!fs.existsSync(process.env.TAURI_DRIVER)) fail(`TAURI_DRIVER points to a missing file: ${process.env.TAURI_DRIVER}`);
-    return process.env.TAURI_DRIVER;
-  }
-  try {
-    const found = execFileSync('where', ['tauri-driver.exe'], { encoding: 'utf8' }).split(/\r?\n/)[0]?.trim();
-    if (found && fs.existsSync(found)) return found;
-  } catch {
-    // Reported below.
-  }
-  fail('tauri-driver was not found. Install it with: cargo install tauri-driver --locked (or set TAURI_DRIVER).');
-}
-
 /**
- * EdgeDriver keeps the WebView2 profile of a session in a scoped %TEMP%
- * directory. When the app dies before the DevTools endpoint exists, its
- * chrome_debug.log is the only place that says why, so it is printed on
- * failure.
- */
-function webviewDiagnostics() {
-  const lines = [];
-  try {
-    const candidates = [
-      // WebView2's default when no folder is given.
-      path.join(path.dirname(appExe), 'CyberFiles.exe.WebView2'),
-      // Tauri's usual app local data location.
-      path.join(process.env.LOCALAPPDATA ?? '', CONFIG_IDENTIFIER, 'EBWebView'),
-    ];
-    // EdgeDriver's per-session scoped profiles. A CI service session keeps its
-    // temp under C:\Windows\SystemTemp, not the user's %TEMP%.
-    const scoped = [];
-    for (const temp of new Set([os.tmpdir(), path.join(process.env.SystemRoot ?? 'C:\\Windows', 'SystemTemp')])) {
-      let names = [];
-      try {
-        names = fs.readdirSync(temp);
-      } catch {
-        continue;
-      }
-      scoped.push(...names
-        .filter(name => name.startsWith('scoped_dir'))
-        .map(name => path.join(temp, name))
-        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
-        .slice(0, 3)
-        .map(directory => path.join(directory, 'EBWebView')));
-    }
-    candidates.push(...scoped);
-
-    for (const profile of candidates) {
-      if (!profile || !fs.existsSync(profile)) continue;
-      lines.push(`webview profile: ${profile}`);
-      const devtoolsPort = path.join(profile, 'DevToolsActivePort');
-      if (fs.existsSync(devtoolsPort)) lines.push(`DevToolsActivePort: ${fs.readFileSync(devtoolsPort, 'utf8').trim()}`);
-      const debugLog = path.join(profile, 'chrome_debug.log');
-      if (fs.existsSync(debugLog)) {
-        lines.push('chrome_debug.log (tail):');
-        lines.push(fs.readFileSync(debugLog, 'utf8').split(/\r?\n/).slice(-40).join('\n'));
-      }
-    }
-  } catch (error) {
-    lines.push(`webview diagnostics failed: ${error.message}`);
-  }
-  return lines.join('\n');
-}
-
-/** Launches the app outside WebDriver, to tell an environment failure from a driver one. */
-let directLaunchReport = null;
-async function directLaunchDiagnostic() {
-  if (directLaunchReport) return directLaunchReport;
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberfiles-diag-'));
-  const appdata = path.join(directory, 'appdata');
-  fs.mkdirSync(appdata, { recursive: true });
-  const stdoutPath = path.join(directory, 'stdout.log');
-  const stderrPath = path.join(directory, 'stderr.log');
-  const stdoutFd = fs.openSync(stdoutPath, 'w');
-  const stderrFd = fs.openSync(stderrPath, 'w');
-  const child = spawn(appExe, [], {
-    env: { ...process.env, APPDATA: appdata },
-    stdio: ['ignore', stdoutFd, stderrFd],
-  });
-  await sleep(8000);
-  const alive = child.exitCode === null;
-  if (alive) killTree(child.pid);
-  fs.closeSync(stdoutFd);
-  fs.closeSync(stderrFd);
-  const stdout = fs.readFileSync(stdoutPath, 'utf8').trim();
-  const stderr = fs.readFileSync(stderrPath, 'utf8').trim();
-  fs.rmSync(directory, { recursive: true, force: true });
-  directLaunchReport = [
-    `direct launch: ${alive ? 'stayed alive for 8s' : `exited with code ${child.exitCode}`}`,
-    stdout ? `stdout:\n${stdout.slice(-2000)}` : '',
-    stderr ? `stderr:\n${stderr.slice(-2000)}` : '',
-  ].filter(Boolean).join('\n');
-  return directLaunchReport;
-}
-
-/**
- * Starts one WebDriver session against the app and returns everything needed to
- * close it. Each call is a fresh driver process, so the two launches of this
- * test never share WebDriver state.
+ * Starts the app with an isolated profile and a DevTools endpoint, attaches a
+ * WebDriver session to it, and selects the main window (the app also has two
+ * hidden tray windows).
  */
 async function openSession({ profile, drivers, label }) {
-  const [proxyPort, nativePort] = await freePorts(2);
-  const driver = spawn(
-    drivers.tauriDriver,
-    ['--port', String(proxyPort), '--native-port', String(nativePort), '--native-driver', drivers.msedgedriver],
-    {
-      env: {
-        ...process.env,
-        APPDATA: profile.appdata,
-        // EdgeDriver normally enables the DevTools endpoint itself, but on a CI
-        // service session it did not, and the session then fails with
-        // "DevToolsActivePort file doesn't exist". Passing the argument here is
-        // harmless when the driver sets its own value (its value wins) and
-        // enables the endpoint when it does not.
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, '--remote-debugging-port=0'].filter(Boolean).join(' '),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
+  const [debugPort, driverPort] = await freePorts(2);
+
+  const app = spawn(appExe, [], {
+    env: {
+      ...process.env,
+      APPDATA: profile.appdata,
+      WEBVIEW2_USER_DATA_FOLDER: profile.webview2,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [
+        process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
+        `--remote-debugging-port=${debugPort}`,
+      ].filter(Boolean).join(' '),
     },
-  );
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const appLog = [];
+  const collectApp = chunk => {
+    appLog.push(String(chunk));
+    if (appLog.length > 200) appLog.shift();
+  };
+  app.stdout.on('data', collectApp);
+  app.stderr.on('data', collectApp);
+
+  const driver = spawn(drivers.msedgedriver, [`--port=${driverPort}`], { stdio: ['ignore', 'pipe', 'pipe'] });
   const driverLog = [];
-  const collect = chunk => {
+  const collectDriver = chunk => {
     driverLog.push(String(chunk));
     if (driverLog.length > 200) driverLog.shift();
   };
-  driver.stdout.on('data', collect);
-  driver.stderr.on('data', collect);
+  driver.stdout.on('data', collectDriver);
+  driver.stderr.on('data', collectDriver);
 
-  const before = new Set(cyberFilesPids());
-  const webdriver = new WebDriver(`http://127.0.0.1:${proxyPort}`);
-  // While the session is being created, record the command lines of the
-  // processes EdgeDriver launches. If the app and the driver disagree about the
-  // WebView2 user data folder, this shows it.
-  const processSamples = new Set();
-  const sampler = setInterval(() => {
-    for (const line of processCommandLines('CyberFiles.exe')) processSamples.add(`CyberFiles: ${line}`);
-    for (const line of processCommandLines('msedgewebview2.exe')) {
-      if (/scoped_dir|user-data-dir|remote-debugging-port/.test(line)) processSamples.add(`webview2: ${line}`);
-    }
-  }, 1000);
+  const webdriver = new WebDriver(`http://127.0.0.1:${driverPort}`);
   try {
+    await waitFor(async () => {
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/version`).catch(() => null);
+      return response?.ok ? true : false;
+    }, { timeoutMs: 60_000, label: `${label}: the WebView2 DevTools endpoint` });
+
     await waitFor(async () => {
       await webdriver.status();
       return true;
     }, { timeoutMs: 30_000, label: `${label}: msedgedriver to accept connections` });
 
-    await webdriver.newSession({ 'tauri:options': { application: appExeForDriver } });
+    await webdriver.newSession({
+      'ms:edgeChromium': true,
+      browserName: 'webview2',
+      'ms:edgeOptions': { debuggerAddress: `127.0.0.1:${debugPort}` },
+    });
 
-    const appPid = await waitFor(() => {
-      const launched = cyberFilesPids().filter(pid => !before.has(pid));
-      return launched[0] ?? null;
-    }, { timeoutMs: 30_000, label: `${label}: the CyberFiles process to start` });
-
+    // The session attaches to the first webview; the tray windows are also
+    // webviews, so switch to the one that renders the main interface.
     await waitFor(async () => {
-      try {
-        return await webdriver.findElement(SELECTORS.activePane);
-      } catch (error) {
-        if (isNoSuchElement(error)) return null;
-        throw error;
+      const handles = await webdriver.raw('GET', webdriver.path('/window/handles'));
+      for (const handle of handles) {
+        await webdriver.raw('POST', webdriver.path('/window'), { handle });
+        const isMain = await webdriver.execute(`return Boolean(document.querySelector('${SELECTORS.activePane}'));`);
+        if (isMain) return true;
       }
-    }, { timeoutMs: 60_000, label: `${label}: the interface to render` });
+      return false;
+    }, { timeoutMs: 60_000, label: `${label}: the main window to render` });
 
-    return { webdriver, driver, appPid, profile, label };
+    return { webdriver, driver, app, profile, label };
   } catch (error) {
-    clearInterval(sampler);
-    const leftover = cyberFilesPids().filter(pid => !before.has(pid));
+    killTree(app.pid);
     killTree(driver.pid);
-    // The direct launch below must own the single-instance lock, so wait for
-    // the failed session's process tree to disappear first.
-    for (let attempt = 0; attempt < 20 && cyberFilesPids().length > 0; attempt += 1) await sleep(250);
-    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- process samples ---\n${[...processSamples].join('\n')}\n--- direct launch ---\n${await directLaunchDiagnostic()}\n--- webview ---\n${webviewDiagnostics()}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
-  } finally {
-    clearInterval(sampler);
+    throw new Error(`${label}: ${error.message}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
   }
 }
 
@@ -518,11 +401,13 @@ async function closeSession(session) {
     // Best effort; the app may already be gone.
   }
   killTree(session.driver.pid);
-  await waitFor(() => !cyberFilesPids().includes(session.appPid), { timeoutMs: 15_000, label: `${session.label}: the app to stop` }).catch(() => {});
+  killTree(session.app.pid);
+  await waitFor(() => !cyberFilesPids().includes(session.app.pid), { timeoutMs: 15_000, label: `${session.label}: the app to stop` }).catch(() => {});
 }
 
 async function quitApp(session) {
-  const { webdriver, appPid } = session;
+  const { webdriver, app } = session;
+  const hasExited = () => app.exitCode !== null || !cyberFilesPids().includes(app.pid);
   // Alt+F4 is the Windows quit gesture the app handles explicitly. The quit
   // command refuses while a transfer is running, so the chord is retried a few
   // times instead of assuming the first one landed.
@@ -539,7 +424,7 @@ async function quitApp(session) {
       ],
     }]);
     await webdriver.releaseActions();
-    const exited = await waitFor(() => !cyberFilesPids().includes(appPid), { timeoutMs: 8_000, label: 'the app to quit' }).then(() => true).catch(() => false);
+    const exited = await waitFor(() => hasExited(), { timeoutMs: 8_000, label: 'the app to quit' }).then(() => true).catch(() => false);
     if (exited) return;
     log(`quit attempt ${attempt} did not close the app; retrying`);
   }
@@ -589,9 +474,8 @@ async function findFileRow(session, name) {
   const rows = await webdriver.findElementsFrom(pane, SELECTORS.fileItem);
   const stem = name.replace(/\.[^.]+$/, '');
   for (const row of rows) {
-    let labels;
     try {
-      labels = await webdriver.findElementsFrom(row, SELECTORS.fileName);
+      const labels = await webdriver.findElementsFrom(row, SELECTORS.fileName);
       if (labels.length === 0) continue;
       const label = (await webdriver.text(labels[0])).trim();
       if (label === name || label === stem) return row;
@@ -678,17 +562,33 @@ function createProfile() {
   const profile = {
     root,
     appdata: path.join(root, 'appdata'),
+    webview2: path.join(root, 'webview2'),
     workspace: path.join(root, 'workspace'),
     left: path.join(root, 'workspace', 'left'),
     right: path.join(root, 'workspace', 'right'),
   };
-  for (const directory of [profile.appdata, profile.left, profile.right]) {
+  for (const directory of [profile.appdata, profile.webview2, profile.left, profile.right]) {
     fs.mkdirSync(directory, { recursive: true });
   }
   // Real files the app will list, create next to, rename and copy.
   fs.writeFileSync(path.join(profile.left, 'left-seed.txt'), 'cyberfiles desktop e2e\n');
   fs.writeFileSync(path.join(profile.right, 'right-seed.txt'), 'cyberfiles desktop e2e\n');
   return profile;
+}
+
+/** What the webview wrote to its own log, for a failure that left no other trace. */
+function webviewDiagnostics(profile) {
+  const lines = [];
+  try {
+    const debugLog = path.join(profile.webview2, 'EBWebView', 'chrome_debug.log');
+    if (fs.existsSync(debugLog)) {
+      lines.push('chrome_debug.log (tail):');
+      lines.push(fs.readFileSync(debugLog, 'utf8').split(/\r?\n/).slice(-30).join('\n'));
+    }
+  } catch (error) {
+    lines.push(`webview diagnostics failed: ${error.message}`);
+  }
+  return lines.join('\n');
 }
 
 async function runScenario({ profile, drivers }) {
@@ -749,7 +649,7 @@ async function runScenario({ profile, drivers }) {
 
     // 2. Right click a row: the app's own context menu must open, and close.
     await rightClickFileRow(session, 'left-seed.txt');
-    const menu = await waitFor(async () => {
+    await waitFor(async () => {
       try {
         return await webdriver.findElement(SELECTORS.menu);
       } catch (error) {
@@ -824,19 +724,7 @@ async function runScenario({ profile, drivers }) {
     log('clean quit saved the window state and removed the recovery snapshot');
   } catch (error) {
     try {
-      const diagnostics = await session.webdriver.execute(`
-        const bars = [...document.querySelectorAll('.cyberfiles-address-bar')];
-        return {
-          activeElement: document.activeElement?.tagName ?? null,
-          pathInputs: document.querySelectorAll('input[data-paste-and-go]').length,
-          activePanes: document.querySelectorAll('[data-active-pane="true"]').length,
-          bars: bars.map(bar => {
-            const rect = bar.getBoundingClientRect();
-            return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-          }),
-        };
-      `);
-      log(`diagnostics: ${JSON.stringify(diagnostics)}`);
+      log(`diagnostics: ${webviewDiagnostics(profile)}`);
       const shot = path.join(profile.root, 'failure.png');
       fs.writeFileSync(shot, Buffer.from(await session.webdriver.screenshot(), 'base64'));
       log(`failure screenshot: ${shot}`);
@@ -857,16 +745,9 @@ async function main() {
     fail(`The app binary is missing: ${appExe}\nBuild it first with: npm run build:desktop (or set CYBERFILES_E2E_APP).`);
   }
 
-  const drivers = {
-    tauriDriver: ensureTauriDriver(),
-    msedgedriver: await ensureMsedgedriver(),
-  };
+  const drivers = { msedgedriver: await ensureMsedgedriver() };
   log(`app:      ${appExe}`);
-  log(`driver:   ${drivers.tauriDriver}`);
   log(`native:   ${drivers.msedgedriver}`);
-  for (const name of ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS', 'WEBVIEW2_USER_DATA_FOLDER', 'TAURI_WEBVIEW_AUTOMATION', 'EDGEWEBDRIVER']) {
-    if (process.env[name] !== undefined) log(`env ${name}=${process.env[name]}`);
-  }
 
   const profile = createProfile();
   log(`profile:  ${profile.root}`);
@@ -883,7 +764,20 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error(`[e2e] FAIL: ${error.message}`);
-  process.exitCode = 1;
-});
+/**
+ * Leaves once the work is done. WebView2 child processes inherit the stdio
+ * handles, so a pipe can outlive the script and keep the CI step open; the
+ * timer does not hold the event loop by itself but exits it if a handle does.
+ */
+function finish(code) {
+  process.exitCode = code;
+  setTimeout(() => process.exit(code), 100).unref();
+}
+
+main().then(
+  () => finish(0),
+  error => {
+    console.error(`[e2e] FAIL: ${error.message}`);
+    finish(1);
+  },
+);

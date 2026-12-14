@@ -117,21 +117,6 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
-      # tauri-driver is the WebDriver proxy the test talks to. It is a Rust
-      # binary, so it is cached between runs instead of being rebuilt each time.
-      - name: Cache tauri-driver
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/tauri-driver.exe
-          key: tauri-driver-${{ runner.os }}-v1
-
-      - name: Install tauri-driver
-        shell: pwsh
-        run: |
-          if (-not (Get-Command tauri-driver -ErrorAction SilentlyContinue)) {
-            cargo install tauri-driver --locked
-          }
-
       # Same command the maintainer uses locally; it builds the frontend and
       # the debug desktop binary the E2E test launches.
       - name: Build the desktop app (debug)

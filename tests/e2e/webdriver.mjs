@@ -37,6 +37,8 @@ export class WebDriver {
       method,
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // A dead driver must not hang the test step forever.
+      signal: AbortSignal.timeout(60_000),
     });
     const text = await response.text();
     let json = null;
