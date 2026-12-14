@@ -363,6 +363,9 @@ async function openSession({ profile, drivers, label }) {
         process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
         `--remote-debugging-port=${debugPort}`,
       ].filter(Boolean).join(' '),
+      // Debug builds write back the environment they received; it is printed
+      // if the DevTools endpoint never appears.
+      CYBERFILES_E2E_ENV_DUMP: path.join(profile.root, 'app-env.txt'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -429,7 +432,13 @@ async function openSession({ profile, drivers, label }) {
     }
     killTree(app.pid);
     killTree(driver.pid);
-    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\nrequested browser args: ${process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS ?? '(none)'} + --remote-debugging-port=${debugPort}\nWebView2 policy:\n${webviewPolicy()}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
+    let envDump = '';
+    try {
+      envDump = fs.readFileSync(path.join(profile.root, 'app-env.txt'), 'utf8').trim();
+    } catch {
+      envDump = '(the app did not write its environment dump)';
+    }
+    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\nrequested browser args: ${process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS ?? '(none)'} + --remote-debugging-port=${debugPort}\napp environment:\n${envDump}\nWebView2 policy:\n${webviewPolicy()}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
   }
 }
 
