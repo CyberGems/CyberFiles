@@ -86,3 +86,61 @@ jobs:
       # and fails only if the file is present but malformed.
       - name: Window state reader
         run: npm run window:state
+
+  # The end-to-end test drives the real desktop app through tauri-driver and
+  # msedgedriver, so it needs a Windows desktop session and a debug build of
+  # the Tauri binary. It runs in its own job to keep the fast validate job fast,
+  # and it is a required check like any other: no continue-on-error.
+  e2e-desktop:
+    name: Desktop E2E (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      # tauri-driver is the WebDriver proxy the test talks to. It is a Rust
+      # binary, so it is cached between runs instead of being rebuilt each time.
+      - name: Cache tauri-driver
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/tauri-driver.exe
+          key: tauri-driver-${{ runner.os }}-v1
+
+      - name: Install tauri-driver
+        shell: pwsh
+        run: |
+          if (-not (Get-Command tauri-driver -ErrorAction SilentlyContinue)) {
+            cargo install tauri-driver --locked
+          }
+
+      # Same command the maintainer uses locally; it builds the frontend and
+      # the debug desktop binary the E2E test launches.
+      - name: Build the desktop app (debug)
+        run: npm run build:desktop
+
+      # msedgedriver is downloaded by the test to match the WebView2 runtime
+      # installed on the runner.
+      - name: Run the desktop E2E test
+        run: npm run test:e2e
+        env:
+          # Keep the downloaded msedgedriver out of the Rust build cache.
+          CYBERFILES_E2E_TOOLS: ${{ runner.temp }}\e2e-tools
