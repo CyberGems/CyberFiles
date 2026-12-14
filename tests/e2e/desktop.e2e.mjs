@@ -211,6 +211,13 @@ async function download(url, destination) {
   fs.writeFileSync(destination, Buffer.from(await response.arrayBuffer()));
 }
 
+/** Text from an HTTP body that may be UTF-8 or UTF-16LE (the msedgedriver endpoints differ). */
+async function responseText(response) {
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
 async function expandZip(zipPath, destination) {
   fs.mkdirSync(destination, { recursive: true });
   execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${destination}' -Force`], { stdio: 'ignore' });
@@ -242,7 +249,7 @@ async function ensureMsedgedriver() {
       try {
         const response = await fetch(`https://msedgedriver.microsoft.com/LATEST_RELEASE_${version.split('.')[0]}`);
         if (response.ok) {
-          const latest = (await response.text()).trim();
+          const latest = (await responseText(response)).trim();
           if (latest && !candidates.includes(latest)) candidates.push(latest);
         }
       } catch {
@@ -264,6 +271,7 @@ async function ensureMsedgedriver() {
           lastError = new Error('the archive did not contain msedgedriver.exe');
         } catch (error) {
           lastError = error;
+          log(`msedgedriver ${candidate} download failed: ${error.message}`);
         }
       }
       log(`could not download a matching msedgedriver (${lastError?.message ?? 'unknown error'}); falling back to PATH`);
@@ -304,6 +312,39 @@ function ensureTauriDriver() {
     // Reported below.
   }
   fail('tauri-driver was not found. Install it with: cargo install tauri-driver --locked (or set TAURI_DRIVER).');
+}
+
+/**
+ * EdgeDriver keeps the WebView2 profile of a session in a scoped %TEMP%
+ * directory. When the app dies before the DevTools endpoint exists, its
+ * chrome_debug.log is the only place that says why, so it is printed on
+ * failure.
+ */
+function webviewDiagnostics() {
+  const lines = [];
+  try {
+    const temp = os.tmpdir();
+    const scoped = fs.readdirSync(temp)
+      .filter(name => name.startsWith('scoped_dir'))
+      .map(name => path.join(temp, name))
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
+      .slice(0, 2);
+    for (const directory of scoped) {
+      const profile = path.join(directory, 'EBWebView');
+      if (!fs.existsSync(profile)) continue;
+      lines.push(`webview profile: ${profile}`);
+      const devtoolsPort = path.join(profile, 'DevToolsActivePort');
+      if (fs.existsSync(devtoolsPort)) lines.push(`DevToolsActivePort: ${fs.readFileSync(devtoolsPort, 'utf8').trim()}`);
+      const debugLog = path.join(profile, 'chrome_debug.log');
+      if (fs.existsSync(debugLog)) {
+        lines.push('chrome_debug.log (tail):');
+        lines.push(fs.readFileSync(debugLog, 'utf8').split(/\r?\n/).slice(-40).join('\n'));
+      }
+    }
+  } catch (error) {
+    lines.push(`webview diagnostics failed: ${error.message}`);
+  }
+  return lines.join('\n');
 }
 
 /**
@@ -360,7 +401,7 @@ async function openSession({ profile, drivers, label }) {
   } catch (error) {
     const leftover = cyberFilesPids().filter(pid => !before.has(pid));
     killTree(driver.pid);
-    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
+    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- webview ---\n${webviewDiagnostics()}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
   }
 }
 
