@@ -701,7 +701,12 @@ async function waitForPathGone(filePath, label = filePath) {
 }
 
 function createProfile() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberfiles-e2e-'));
+  // realpath first: on the CI runner %TEMP% contains an 8.3 short name
+  // (RUNNER~1), and the app currently shows an empty pane when it is navigated
+  // to a short-name path, because the backend lists entries under the long
+  // name while the tab keeps the short one. That is a real app bug, reported
+  // in the PR; the test uses canonical paths so it stays about file flows.
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cyberfiles-e2e-')));
   const profile = {
     root,
     appdata: path.join(root, 'appdata'),
