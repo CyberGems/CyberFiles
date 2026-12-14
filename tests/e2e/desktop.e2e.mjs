@@ -444,6 +444,12 @@ async function openSession({ profile, drivers, label }) {
       env: {
         ...process.env,
         APPDATA: profile.appdata,
+        // EdgeDriver normally enables the DevTools endpoint itself, but on a CI
+        // service session it did not, and the session then fails with
+        // "DevToolsActivePort file doesn't exist". Passing the argument here is
+        // harmless when the driver sets its own value (its value wins) and
+        // enables the endpoint when it does not.
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, '--remote-debugging-port=0'].filter(Boolean).join(' '),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
@@ -611,7 +617,9 @@ async function navigateActivePane(session, directory) {
     const bar = await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.addressBar}`);
     await clickElement(session, bar);
   }, { label: 'clicking the address bar' });
-  await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [directory, KEYS.Enter], {
+  // Select-all first: `typeIntoCss` may retry the whole action on a stale
+  // element, and a retry must replace the text, not append to it.
+  await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [`${KEYS.Control}a`, directory, KEYS.Enter], {
     label: 'the address bar input',
   });
 }
