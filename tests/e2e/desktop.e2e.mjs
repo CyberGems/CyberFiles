@@ -363,14 +363,23 @@ function webviewDiagnostics() {
       // Tauri's usual app local data location.
       path.join(process.env.LOCALAPPDATA ?? '', CONFIG_IDENTIFIER, 'EBWebView'),
     ];
-    // EdgeDriver's per-session scoped profiles in %TEMP%.
-    const temp = os.tmpdir();
-    const scoped = fs.readdirSync(temp)
-      .filter(name => name.startsWith('scoped_dir'))
-      .map(name => path.join(temp, name))
-      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
-      .slice(0, 3)
-      .map(directory => path.join(directory, 'EBWebView'));
+    // EdgeDriver's per-session scoped profiles. A CI service session keeps its
+    // temp under C:\Windows\SystemTemp, not the user's %TEMP%.
+    const scoped = [];
+    for (const temp of new Set([os.tmpdir(), path.join(process.env.SystemRoot ?? 'C:\\Windows', 'SystemTemp')])) {
+      let names = [];
+      try {
+        names = fs.readdirSync(temp);
+      } catch {
+        continue;
+      }
+      scoped.push(...names
+        .filter(name => name.startsWith('scoped_dir'))
+        .map(name => path.join(temp, name))
+        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
+        .slice(0, 3)
+        .map(directory => path.join(directory, 'EBWebView')));
+    }
     candidates.push(...scoped);
 
     for (const profile of candidates) {
@@ -847,6 +856,9 @@ async function main() {
   log(`app:      ${appExe}`);
   log(`driver:   ${drivers.tauriDriver}`);
   log(`native:   ${drivers.msedgedriver}`);
+  for (const name of ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS', 'WEBVIEW2_USER_DATA_FOLDER', 'TAURI_WEBVIEW_AUTOMATION', 'EDGEWEBDRIVER']) {
+    if (process.env[name] !== undefined) log(`env ${name}=${process.env[name]}`);
+  }
 
   const profile = createProfile();
   log(`profile:  ${profile.root}`);
