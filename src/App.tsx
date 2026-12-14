@@ -49,6 +49,7 @@ import {
   getPathDriveLetter,
   getPortableDeviceRoot,
   getUncHostRoot,
+  canonicalListingPath,
   isPathOnUnavailableDrive,
   isPathOnUnavailablePortableDevice,
   isPortableDeviceRoot,
@@ -4012,9 +4013,42 @@ export default function App() {
     try {
       const listing = await listNativeDirectory(targetPath);
       if (generation !== nativeWorkspaceGeneration.current) return;
+
+      // The backend resolves aliases (8.3 short names, junctions, mapped
+      // drives), so its root can differ from the spelling this navigation used.
+      // Entries are grouped by canonical parent: a pane left on the alias would
+      // show an empty folder. Adopt the canonical path before grouping.
+      const canonical = canonicalListingPath(targetPath, listing.rootPath);
+      const listingPath = canonical.path;
+      const listingKey = canonical.key;
+      if (canonical.changed) {
+        updatePaneTab(targetPane, tab => getPathKey(tab.currentPath) === pathKey
+          ? {
+            ...tab,
+            currentPath: listingPath,
+            history: tab.history.map(historyPath => getPathKey(historyPath) === pathKey ? listingPath : historyPath),
+          }
+          : tab);
+        // The loading entry and any pending selection were queued under the
+        // requested spelling; move them to the canonical one.
+        setNativeDirectories(previous => {
+          if (!(pathKey in previous)) return previous;
+          const next = { ...previous };
+          delete next[pathKey];
+          return next;
+        });
+        if (selectAllAfterLoad.current.delete(`${targetPane}:${pathKey}`)) {
+          selectAllAfterLoad.current.add(`${targetPane}:${listingKey}`);
+        }
+        const pendingSelection = selectPathsAfterLoad.current.get(`${targetPane}:${pathKey}`);
+        if (pendingSelection) {
+          selectPathsAfterLoad.current.delete(`${targetPane}:${pathKey}`);
+          selectPathsAfterLoad.current.set(`${targetPane}:${listingKey}`, pendingSelection);
+        }
+      }
       const newEntryPaths = new Set(listing.entries.map(item => getPathKey(item.path)));
       setAllFiles(previous => {
-        const previousDirectChildren = previous.filter(item => getPathKey(getParentPath(item.path)) === pathKey);
+        const previousDirectChildren = previous.filter(item => getPathKey(getParentPath(item.path)) === listingKey);
         const preservedLaterPages = listing.hasMore
           ? previousDirectChildren.filter(item => !newEntryPaths.has(getPathKey(item.path)))
           : [];
@@ -4022,7 +4056,7 @@ export default function App() {
           .filter(item => !newEntryPaths.has(getPathKey(item.path)))
           .map(item => item.path);
         const retained = previous.filter(item =>
-          getPathKey(getParentPath(item.path)) !== pathKey &&
+          getPathKey(getParentPath(item.path)) !== listingKey &&
           !vanishedRoots.some(root => isSameOrDescendantPath(item.path, root))
         );
         return [...retained, ...preservedLaterPages, ...listing.entries];
@@ -4032,11 +4066,11 @@ export default function App() {
         : undefined;
       if (forceRefresh || (returnedEntry && !returnedFolder)) {
         const cachedIds = listing.hasMore
-          ? allFiles.filter(item => getPathKey(getParentPath(item.path)) === pathKey).map(item => item.id)
+          ? allFiles.filter(item => getPathKey(getParentPath(item.path)) === listingKey).map(item => item.id)
           : [];
         const refreshedIds = new Set([...listing.entries.map(item => item.id), ...cachedIds]);
         updatePaneTab(targetPane, tab => {
-          if (getPathKey(tab.currentPath) !== pathKey) return tab;
+          if (getPathKey(tab.currentPath) !== listingKey) return tab;
           const selectedIds = returnedEntry ? [returnedEntry.id] : tab.selectedIds.filter(id => refreshedIds.has(id));
           const focusedId = tab.focusedId && selectedIds.includes(tab.focusedId)
             ? tab.focusedId
@@ -4044,12 +4078,12 @@ export default function App() {
           return { ...tab, selectedIds, focusedId };
         });
       }
-      nativeLoadedDirectories.current.add(pathKey);
-      if (isUncPath(targetPath)) rememberNetworkHost(targetPath);
-      rememberRecentFolder(targetPath);
+      nativeLoadedDirectories.current.add(listingKey);
+      if (isUncPath(listingPath)) rememberNetworkHost(listingPath);
+      rememberRecentFolder(listingPath);
       setNativeDirectories(previous => ({
         ...previous,
-        [pathKey]: {
+        [listingKey]: {
           nextOffset: 'nextOffset' in listing && typeof listing.nextOffset === 'number'
             ? listing.nextOffset
             : listing.entries.length,
@@ -4068,7 +4102,7 @@ export default function App() {
         const autoViewMode = resolveAutoViewMode(listing.viewStateMode, listing.entries);
         if (autoViewMode) {
           updatePaneTab(targetPane, tab => {
-            if (getPathKey(tab.currentPath) !== pathKey) return tab;
+            if (getPathKey(tab.currentPath) !== listingKey) return tab;
             if (tab.flatView || tab.viewMode !== preListViewModeAtNav) return tab;
             if (savedFolderStyleForPath(tab.currentPath, savedFolderStylesRef.current)) return tab;
             return setTabViewMode(tab, autoViewMode);
@@ -4076,10 +4110,10 @@ export default function App() {
         }
       }
 
-      const pendingSelectionKey = `${targetPane}:${pathKey}`;
+      const pendingSelectionKey = `${targetPane}:${listingKey}`;
       if (selectAllAfterLoad.current.delete(pendingSelectionKey)) {
         updatePaneTab(targetPane, tab => {
-          if (getPathKey(tab.currentPath) !== pathKey) return tab;
+          if (getPathKey(tab.currentPath) !== listingKey) return tab;
           const query = tab.filterQuery.trim() ? tab.filterQuery.toLowerCase() : '';
           const normalizedQuery = query.startsWith('*.') ? query.slice(2) : query.replace(/^\./, '');
           const selectedIds = listing.entries
@@ -4095,9 +4129,9 @@ export default function App() {
       /* A drop on the address bar asked for these paths to come back
          selected. The listing is the first moment their ids exist, so the
          request is consumed here rather than on a timer. */
-      const pendingSelection = selectPathsAfterLoad.current.get(`${targetPane}:${pathKey}`);
+      const pendingSelection = selectPathsAfterLoad.current.get(`${targetPane}:${listingKey}`);
       if (pendingSelection) {
-        selectPathsAfterLoad.current.delete(`${targetPane}:${pathKey}`);
+        selectPathsAfterLoad.current.delete(`${targetPane}:${listingKey}`);
         const wantedIds = new Set(
           listing.entries
             .filter(item => pendingSelection.some(path => getPathKey(path) === getPathKey(item.path)))
@@ -4105,7 +4139,7 @@ export default function App() {
         );
         if (wantedIds.size > 0) {
           updatePaneTab(targetPane, tab => {
-            if (getPathKey(tab.currentPath) !== pathKey) return tab;
+            if (getPathKey(tab.currentPath) !== listingKey) return tab;
             const selectedIds = Array.from(wantedIds);
             return { ...tab, selectedIds, focusedId: selectedIds[0] ?? null };
           });

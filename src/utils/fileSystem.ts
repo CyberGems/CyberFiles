@@ -75,6 +75,26 @@ export function normalizeFolderPathKey(path: string): string {
   return normalizeWindowsPath(path).replace(/[\\/]+$/, '').toLowerCase();
 }
 
+/**
+ * The path a directory listing should be keyed by.
+ *
+ * The native backend resolves aliases (8.3 short names, junctions, mapped
+ * drives) and reports the canonical root, which can differ from the spelling a
+ * pane navigated to. Entries are grouped by their canonical parent, so a pane
+ * left on the alias would show an empty folder. When the root differs, the
+ * caller adopts `path` and keys everything by `key`.
+ */
+export function canonicalListingPath(
+  requestedPath: string,
+  listingRootPath: string | null | undefined,
+): { path: string; key: string; changed: boolean } {
+  const requestedKey = normalizeFolderPathKey(requestedPath);
+  if (!listingRootPath) return { path: requestedPath, key: requestedKey, changed: false };
+  const rootKey = normalizeFolderPathKey(listingRootPath);
+  if (!rootKey || rootKey === requestedKey) return { path: requestedPath, key: requestedKey, changed: false };
+  return { path: listingRootPath, key: rootKey, changed: true };
+}
+
 export function isUncPath(path: string): boolean {
   if (!path || path.startsWith('::')) return false;
   return /^\\\\[^\\?]+/.test(normalizeWindowsPath(path));

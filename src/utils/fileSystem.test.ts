@@ -3,6 +3,7 @@ import test from 'node:test';
 import { FileItem } from '../types';
 import {
   applyBatchRenamePreview,
+  canonicalListingPath,
   detectFileType,
   formatFileSize,
   getChildItems,
@@ -299,4 +300,30 @@ test('parses, normalizes, and resolves parents for portable device paths', () =>
   assert.equal(isPathOnUnavailablePortableDevice('mtp:\\Carlos P30\\Almacenamiento interno', connected), false);
   assert.equal(isPathOnUnavailablePortableDevice('mtp:\\Pixel 9\\Internal', connected), true);
   assert.equal(isPathOnUnavailablePortableDevice('C:\\Users\\Carlos', connected), false);
+});
+
+test('adopts the canonical root a listing reports instead of an alias spelling', () => {
+  // The backend resolves 8.3 short names (and junctions) and reports the long
+  // path; entries are grouped by canonical parent.
+  const shortPath = 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\workspace\\left';
+  const longPath = 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\workspace\\left';
+  assert.deepEqual(canonicalListingPath(shortPath, longPath), {
+    path: longPath,
+    key: longPath.toLowerCase(),
+    changed: true,
+  });
+
+  // The same folder in another case or with a trailing separator is not a move.
+  assert.deepEqual(canonicalListingPath('C:\\Users\\Carlos\\', 'c:\\users\\carlos'), {
+    path: 'C:\\Users\\Carlos\\',
+    key: 'c:\\users\\carlos',
+    changed: false,
+  });
+
+  // A listing without a root keeps the requested path.
+  assert.deepEqual(canonicalListingPath('C:\\Temp', null), {
+    path: 'C:\\Temp',
+    key: 'c:\\temp',
+    changed: false,
+  });
 });
