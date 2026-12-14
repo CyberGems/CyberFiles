@@ -318,6 +318,20 @@ async function ensureMsedgedriver() {
   fail('msedgedriver was not found and could not be downloaded. Set MSEDGEDRIVER to a driver matching the installed WebView2 runtime.');
 }
 
+/** WebView2 policy registry values, which can override additional browser arguments. */
+function webviewPolicy() {
+  const lines = [];
+  for (const root of ['HKLM', 'HKCU']) {
+    try {
+      const output = execFileSync('reg', ['query', `${root}\\Software\\Policies\\Microsoft\\Edge\\WebView2`, '/s'], { encoding: 'utf8' });
+      if (output.trim()) lines.push(output.trim());
+    } catch {
+      // No policy key under this root.
+    }
+  }
+  return lines.join('\n') || '(no WebView2 policy keys)';
+}
+
 /** Full command lines of the processes with this executable name, for diagnostics. */
 function processCommandLines(imageName) {
   try {
@@ -415,7 +429,7 @@ async function openSession({ profile, drivers, label }) {
     }
     killTree(app.pid);
     killTree(driver.pid);
-    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
+    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\nrequested browser args: ${process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS ?? '(none)'} + --remote-debugging-port=${debugPort}\nWebView2 policy:\n${webviewPolicy()}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
   }
 }
 
