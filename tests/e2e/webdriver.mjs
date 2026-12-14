@@ -5,6 +5,8 @@
 // is plain JSON over HTTP, so this file implements only the commands the test
 // uses. Keeping it dependency-free means `npm ci` stays the only install step.
 
+import http from 'node:http';
+
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 
 export { ELEMENT_KEY };
@@ -33,25 +35,38 @@ export class WebDriver {
   }
 
   async raw(method, path, body) {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      // A dead driver must not hang the test step forever.
-      signal: AbortSignal.timeout(60_000),
+    const payload = body === undefined ? null : JSON.stringify(body);
+    const { status, text } = await new Promise((resolve, reject) => {
+      // `agent: false` gives every command its own connection. Reusing a
+      // keep-alive socket against the driver produced sporadic ECONNRESET
+      // ("fetch failed") on CI, and a retried command is not always safe.
+      const request = http.request(`${this.baseUrl}${path}`, {
+        method,
+        agent: false,
+        timeout: 60_000,
+        headers: payload === null ? {} : { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) },
+      }, response => {
+        const chunks = [];
+        response.on('data', chunk => chunks.push(chunk));
+        response.on('end', () => resolve({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+      });
+      request.on('timeout', () => request.destroy(new Error('WebDriver request timed out after 60s')));
+      request.on('error', error => reject(new Error(`WebDriver ${method} ${path} failed: ${error.message} (${error.code ?? 'no code'})`)));
+      if (payload !== null) request.write(payload);
+      request.end();
     });
-    const text = await response.text();
+
     let json = null;
     if (text) {
       try {
         json = JSON.parse(text);
       } catch {
-        throw new Error(`WebDriver returned non-JSON (${response.status}): ${text.slice(0, 300)}`);
+        throw new Error(`WebDriver returned non-JSON (${status}): ${text.slice(0, 300)}`);
       }
     }
     const value = json?.value;
-    if (!response.ok || value?.error) {
-      throw new WebDriverError(response.status, value ?? { error: 'http', message: text.slice(0, 300) });
+    if (status < 200 || status >= 300 || value?.error) {
+      throw new WebDriverError(status, value ?? { error: 'http', message: text.slice(0, 300) });
     }
     return value;
   }

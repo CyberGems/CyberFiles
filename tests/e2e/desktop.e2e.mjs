@@ -708,13 +708,10 @@ async function waitForPathGone(filePath, label = filePath) {
 }
 
 function createProfile() {
-  // realpath first: on the CI runner %TEMP% contains an 8.3 short name
-  // (RUNNER~1), and the app currently shows an empty pane when it is navigated
-  // to a short-name path, because the backend lists entries under the long
-  // name while the tab keeps the short one. That is a real app bug, reported
-  // in the PR; the test uses canonical paths so it stays about file flows.
-  // `.native` is required: the JS implementation keeps the spelling it was given.
-  const root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'cyberfiles-e2e-'));
+  // %TEMP% on the CI runner contains an 8.3 short name (RUNNER~1). Keeping it
+  // as-is exercises the canonical-path handling in the listing: the pane must
+  // adopt the long root the backend reports instead of showing an empty folder.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberfiles-e2e-'));
   const profile = {
     root,
     appdata: path.join(root, 'appdata'),
@@ -802,7 +799,64 @@ async function runScenario({ profile, drivers }) {
     await navigateAndExpectRow(session, profile.left, 'left-seed.txt');
     log('navigated to the seeded folder');
 
-    // 2. Right click a row: the app's own context menu must open, and close.
+    // 2. The app's own context menu on an editable text field: it must offer
+    // the shared text actions and a chosen action must really edit the field.
+    await retryStale(async () => {
+      const bar = await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.addressBar}`);
+      await clickElementLeftEdge(session, bar);
+    }, { label: 'clicking the address bar' });
+    const pathInput = await waitFor(async () => {
+      try {
+        return await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.pathInput}`);
+      } catch (error) {
+        if (isNoSuchElement(error)) return null;
+        throw error;
+      }
+    }, { label: 'the address bar input' });
+    await webdriver.sendKeys(pathInput, 'e2e-text-menu');
+    await webdriver.sendKeys(pathInput, selectAllKeySequence());
+    const selection = await webdriver.execute(`
+      const input = document.querySelector('input[data-paste-and-go]');
+      return input ? { start: input.selectionStart, end: input.selectionEnd, length: input.value.length } : null;
+    `);
+    if (!selection || selection.length === 0 || selection.start !== 0 || selection.end !== selection.length) {
+      fail(`the address bar text is not fully selected: ${JSON.stringify(selection)}`);
+    }
+    await rightClickElement(session, pathInput);
+    await waitFor(async () => {
+      try {
+        return await webdriver.findElement(SELECTORS.menu);
+      } catch (error) {
+        if (isNoSuchElement(error)) return null;
+        throw error;
+      }
+    }, { label: 'the text field context menu after a right click' });
+    const textMenuLabels = await retryStale(async () => {
+      const menu = await webdriver.findElement(SELECTORS.menu);
+      const items = await webdriver.findElementsFrom(menu, SELECTORS.menuItem);
+      return Promise.all(items.map(item => webdriver.text(item).then(text => text.trim())));
+    }, { label: 'reading the text field menu items' });
+    // Undo, Redo, Copy, Paste, Paste and go (address fields only), Select all, Delete.
+    if (textMenuLabels.length < 6) fail(`the text field menu offers only ${textMenuLabels.length} entries`);
+    if (textMenuLabels.some(label => !label)) fail(`the text field menu has an entry without a label: ${JSON.stringify(textMenuLabels)}`);
+    await retryStale(async () => {
+      const menu = await webdriver.findElement(SELECTORS.menu);
+      const items = await webdriver.findElementsFrom(menu, SELECTORS.menuItem);
+      const deleteItem = items.at(-1);
+      if (await webdriver.attribute(deleteItem, 'disabled') !== null) {
+        fail('the Delete entry is disabled although the field has a selection');
+      }
+      await clickElement(session, deleteItem);
+    }, { label: 'clicking Delete in the text field menu' });
+    await waitFor(async () => {
+      const value = await webdriver.execute(`return document.querySelector('input[data-paste-and-go]')?.value ?? null;`);
+      return value === '';
+    }, { label: 'the Delete menu action to empty the field' });
+    await pressKey(session, KEYS.Escape);
+    await waitForFileRow(session, 'left-seed.txt');
+    log(`text field menu offered ${textMenuLabels.length} entries and Delete emptied the field`);
+
+    // 3. Right click a row: the app's own context menu must open, and close.
     await rightClickFileRow(session, 'left-seed.txt');
     await waitFor(async () => {
       try {
@@ -829,7 +883,7 @@ async function runScenario({ profile, drivers }) {
     }, { label: 'the context menu to close' });
     log(`right-click menu opened with ${menuItems.length} items and closed with Escape`);
 
-    // 3. Create a folder with F7 and the create dialog.
+    // 4. Create a folder with F7 and the create dialog.
     await clickFileRow(session, 'left-seed.txt');
     await pressKey(session, KEYS.F7);
     await typeIntoCss(session, `${SELECTORS.dialog} input`, [selectAllKeySequence(), 'e2e-folder'], { label: 'the new-folder name' });
@@ -841,7 +895,7 @@ async function runScenario({ profile, drivers }) {
     await waitForFileRow(session, 'e2e-folder');
     log('created e2e-folder with F7 and verified it on disk');
 
-    // 4. Rename it with F2 and the inline editor.
+    // 5. Rename it with F2 and the inline editor.
     await clickFileRow(session, 'e2e-folder');
     await pressKey(session, KEYS.F2);
     await typeIntoCss(session, `${SELECTORS.fileItem} form input[type="text"]`, [selectAllKeySequence(), 'e2e-renamed', KEYS.Enter], { label: 'the inline rename editor' });
@@ -852,7 +906,7 @@ async function runScenario({ profile, drivers }) {
     await waitForFileRow(session, 'e2e-renamed');
     log('renamed it to e2e-renamed with F2 and verified the old name is gone');
 
-    // 5. Copy it to the other pane with F5.
+    // 6. Copy it to the other pane with F5.
     await pressKey(session, KEYS.Tab);
     await navigateAndExpectRow(session, profile.right, 'right-seed.txt');
     await pressKey(session, KEYS.Tab);
@@ -863,11 +917,11 @@ async function runScenario({ profile, drivers }) {
     if (!fs.statSync(copiedFolder).isDirectory()) fail(`${copiedFolder} is not a directory after the copy`);
     log('copied it to the opposite pane with F5 and verified it on disk');
 
-    // 6. The live recovery snapshot exists before quitting...
+    // 7. The live recovery snapshot exists before quitting...
     const recoveryPath = path.join(profile.appdata, CONFIG_IDENTIFIER, RECOVERY_SNAPSHOT_FILE);
     await waitFor(() => fs.existsSync(recoveryPath), { timeoutMs: 15_000, label: 'the live recovery snapshot before quitting' });
 
-    // 7. ...and a clean Alt+F4 quit removes it and saves the window state.
+    // 8. ...and a clean Alt+F4 quit removes it and saves the window state.
     await quitApp(session);
     const windowStatePath = path.join(profile.appdata, CONFIG_IDENTIFIER, WINDOW_STATE_FILE);
     const windowState = JSON.parse(fs.readFileSync(windowStatePath, 'utf8'));
@@ -914,7 +968,13 @@ async function main() {
     if (process.env.CYBERFILES_E2E_KEEP_PROFILE === '1') {
       log(`keeping the profile for inspection: ${profile.root}`);
     } else {
-      fs.rmSync(profile.root, { recursive: true, force: true });
+      try {
+        // WebView2 can hold its files for a moment after the process exits;
+        // the retry options cover that window.
+        fs.rmSync(profile.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+      } catch (error) {
+        log(`could not remove the profile (${error.message}); it is left at ${profile.root}`);
+      }
     }
   }
 }
