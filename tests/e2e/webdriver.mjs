@@ -33,13 +33,19 @@ export class WebDriver {
   }
 
   async raw(method, path, body) {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      // A dead driver must not hang the test step forever.
-      signal: AbortSignal.timeout(60_000),
-    });
+    let response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, {
+        method,
+        headers: body === undefined ? {} : { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        // A dead driver must not hang the test step forever.
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch (error) {
+      const cause = error.cause?.code ?? error.cause?.message ?? error.cause ?? 'no cause';
+      throw new Error(`WebDriver ${method} ${path} failed: ${error.message} (${cause})`);
+    }
     const text = await response.text();
     let json = null;
     if (text) {
