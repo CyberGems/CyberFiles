@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Ships German, French, Italian and Brazilian Portuguese interface catalogs alongside English and Spanish, adds a six-language installer language selector, introduces tray pinning with a first-run guide tip, shows installed and available versions in update notices, adds a bilingual GitHub star section, and repaints the light theme accent in cyan.
+Dropping files on the address bar now navigates to their folder or opens the file you type with its default app, while folder tabs reveal on hover, window size and scale survive restores, and the installer header, update notice and recovery checks are cleaner.
 <!-- changelog-summary:end -->
 
 > **New to CyberFiles?** A dual-pane Windows file manager with tabs, queued copy and move operations you can pause or undo, archive tools, and previews powered by the real Windows Shell.
@@ -18,20 +18,21 @@ Ships German, French, Italian and Brazilian Portuguese interface catalogs alongs
 
 ### ✨ Key Features & Highlights
 
-- 🌍 **Six interface languages**: German, French, Italian and Brazilian Portuguese catalogs join English and Spanish; the interface follows Windows on first run and you can switch languages from Settings at any time.
-- 🗂️ **Six-language installer**: the NSIS setup offers all six suite languages in its selection dialog, each with properly translated labels and strings.
-- 📌 **Tray pinning**: keep CyberFiles pinned to the system tray from its menu or popup, with an animated first-run guide tip and a direct link to the Windows 10 tray icon list.
-- 🔄 **Clearer update notices**: the update notice now shows both the installed and the available version, so you always know what is running and what is waiting.
-- ⭐ **GitHub star section**: a bilingual prompt in the About and Help menus invites you to star the project, with automatic status checks.
-- 🎨 **Cyan light theme**: the light accent is painted in cyan instead of blue, with contrast-guarded semantic scales, plus a cleaner tray menu and title bar branding.
-- 💝 **Dogecoin donations**: Dogecoin joins the crypto donation table in the READMEs.
+- 📍 **Drop to navigate**: drop a file or folder on the address bar to enter its folder or reveal the dropped file with it selected; dropping several items resolves only when they share one folder, and failures show a toast.
+- 📄 **Typed paths open files**: pasting or typing a file path now opens it with its Windows default app instead of reporting it is not a folder; short paths also navigate correctly.
+- 🗂️ **Hover to reveal tabs**: partially clipped folder tabs slide into view when you hover the tab bar.
+- 🪟 **Window state that survives**: the saved display scale is used when restoring, stale coordinates are ignored, and two saved-layout bugs are fixed.
+- 🔔 **Suite-standard update notice**: the titlebar control drops its custom border and gains the suite hover zoom, skipped under reduced motion.
+- 🛡️ **Safer recovery**: a snapshot with invalid tabs or a broken timestamp is refused instead of crashing when it is offered.
+- 🌐 **Language and rename fixes**: recent renames no longer miss descendants when a separator appears in the name, and the language hook runs before early returns.
+- ✨ **Smaller fixes**: the installer header glitch is gone, file sizes and unique names are corrected, and eight stale callbacks are fixed so search and shortcuts stay in sync.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Añade catálogos de interfaz en alemán, francés, italiano y portugués de Brasil junto a inglés y español, un selector de seis idiomas en el instalador, anclaje en la bandeja con consejo guiado, aviso de actualización con versión instalada y disponible, sección bilingüe de estrella en GitHub y acento cian en el tema claro.
+Al soltar archivos en la barra de direcciones ahora navegas a su carpeta, y las rutas que escribes abren el archivo con la app predeterminada; las pestañas se revelan al pasar el cursor, el tamaño y la escala de la ventana se conservan al restaurar, y mejoran el encabezado del instalador, el aviso de actualización y la recuperación.
 
 > **¿Nuevo en CyberFiles?** Un gestor de archivos Windows de doble panel, con pestañas, operaciones de copia y movimiento en cola que puedes pausar o deshacer, herramientas de archivos comprimidos y vistas previas con el Shell real de Windows.
 
@@ -39,13 +40,14 @@ Añade catálogos de interfaz en alemán, francés, italiano y portugués de Bra
 
 ### ✨ Novedades destacadas
 
-- 🌍 **Seis idiomas de interfaz**: los catálogos en alemán, francés, italiano y portugués de Brasil se suman a inglés y español; la interfaz sigue a Windows en el primer inicio y puedes cambiar el idioma desde Ajustes en cualquier momento.
-- 🗂️ **Instalador en seis idiomas**: el instalador NSIS ofrece los seis idiomas de la suite en su diálogo de selección, con etiquetas y cadenas debidamente traducidas.
-- 📌 **Anclaje en la bandeja**: mantiene CyberFiles anclado en la bandeja del sistema desde su menú o ventana emergente, con un consejo guiado animado en el primer inicio y un enlace directo a la lista de iconos de la bandeja de Windows 10.
-- 🔄 **Avisos de actualización más claros**: el aviso de actualización muestra ahora la versión instalada y la disponible, para saber siempre qué se ejecuta y qué espera.
-- ⭐ **Sección de estrella en GitHub**: un aviso bilingüe en los menús Acerca de y Ayuda invita a marcar el proyecto, con comprobaciones automáticas de estado.
-- 🎨 **Tema claro cian**: el acento del tema claro se pinta en cian en lugar de azul, con escalas semánticas protegidas por contraste, además de un menú de bandeja más limpio y la marca CyberGems alineada a la derecha.
-- 💝 **Donaciones en Dogecoin**: Dogecoin se suma a la tabla de donaciones con criptomonedas en los README.
+- 📍 **Arrastrar para navegar**: suelta un archivo o carpeta en la barra de direcciones para entrar en su carpeta o ver el archivo soltado seleccionado; varios elementos solo se aceptan si comparten una carpeta, y los fallos se muestran en un aviso.
+- 📄 **Las rutas escritas abren archivos**: pegar o escribir la ruta de un archivo lo abre con la app predeterminada de Windows en lugar de decir que no es una carpeta; las rutas cortas también navegan correctamente.
+- 🗂️ **Pestañas visibles al pasar el cursor**: las pestañas de carpetas parcialmente recortadas se muestran al pasar el cursor por la barra.
+- 🪟 **Estado de la ventana que se conserva**: se usa la escala guardada al restaurar, se ignoran coordenadas obsoletas y se corrigen dos errores del diseño guardado.
+- 🔔 **Aviso de actualización acorde a la suite**: el control de la barra de título pierde su borde propio y añade el zoom al pasar el cursor, desactivado con movimiento reducido.
+- 🛡️ **Recuperación más segura**: se rechaza una instantánea con pestañas inválidas o una fecha rota en lugar de fallar al ofrecerla.
+- 🌐 **Correcciones de idioma y renombrado**: los renombres recientes ya no omiten descendientes cuando el nombre contiene un separador, y el hook de idioma se ejecuta antes de las salidas anticipadas.
+- ✨ **Arreglos menores**: desaparece el fallo del encabezado del instalador, se corrigen los tamaños de archivo y los nombres únicos, y se arreglan ocho callbacks obsoletos para mantener sincronizados la búsqueda y los atajos.
 
 ### ℹ️ Antes de instalar
 

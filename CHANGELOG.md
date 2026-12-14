@@ -2,6 +2,30 @@
 
 All notable changes to CyberFiles are documented here.
 
+## [0.14.0] - 2026-12-14
+
+### 🇺🇸 English
+
+- Dropping a file or folder on the address bar now navigates to its folder, or reveals the dropped file with it selected in the folder that holds it; several items are accepted only when they resolve to one folder, and failures show a toast.
+- Typing or pasting a file path in the address bar opens the file with its Windows default app instead of reporting that the location is not a folder; short paths also navigate correctly.
+- Partially clipped folder tabs auto-reveal when you hover the tab bar.
+- Restoring a window now uses the saved display scale, ignores stale coordinates and fixes two saved-layout bugs; column width normalization is unified.
+- The titlebar update notice drops its custom border and gains the suite hover zoom, skipped under reduced motion.
+- Recovery snapshots with invalid tabs or a non-finite timestamp are refused instead of crashing when the recovery offer is rendered.
+- Recent renames no longer miss descendants when the original name contains a separator, and the language hook runs before early returns.
+- Fixed file size formatting for small, negative and invalid values, unique-name generation at the 255-unit ceiling, eight stale callbacks, and the glitchy arc in the installer header.
+
+### 🇪🇸 Español
+
+- Al soltar un archivo o carpeta en la barra de direcciones ahora navegas a su carpeta, o ves el archivo soltado seleccionado en la carpeta que lo contiene; varios elementos solo se aceptan si resuelven a una sola carpeta, y los fallos se muestran en un aviso.
+- Escribir o pegar la ruta de un archivo en la barra de direcciones lo abre con la app predeterminada de Windows en lugar de decir que la ubicación no es una carpeta; las rutas cortas también navegan correctamente.
+- Las pestañas de carpetas parcialmente recortadas se muestran automáticamente al pasar el cursor por la barra de pestañas.
+- Al restaurar una ventana se usa ahora la escala de pantalla guardada, se ignoran coordenadas obsoletas y se corrigen dos errores del diseño guardado; la normalización del ancho de columnas está unificada.
+- El aviso de actualización de la barra de título pierde su borde propio y añade el zoom al pasar el cursor de la suite, desactivado con movimiento reducido.
+- Se rechazan las instantáneas de recuperación con pestañas inválidas o una fecha no finita en lugar de fallar al mostrar la oferta de recuperación.
+- Los renombres recientes ya no omiten descendientes cuando el nombre original contiene un separador, y el hook de idioma se ejecuta antes de las salidas anticipadas.
+- Se corrige el formato de tamaños de archivo para valores pequeños, negativos e inválidos, la generación de nombres únicos en el límite de 255 unidades, ocho callbacks obsoletos y el arco defectuoso del encabezado del instalador.
+
 ## [0.13.0] - 2026-12-06
 
 ### 🇺🇸 English
