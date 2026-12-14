@@ -318,6 +318,20 @@ async function ensureMsedgedriver() {
   fail('msedgedriver was not found and could not be downloaded. Set MSEDGEDRIVER to a driver matching the installed WebView2 runtime.');
 }
 
+/** Full command lines of the processes with this executable name, for diagnostics. */
+function processCommandLines(imageName) {
+  try {
+    const output = execFileSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name='${imageName}'" | Select-Object -ExpandProperty CommandLine`,
+    ], { encoding: 'utf8' });
+    return output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Starts the app with an isolated profile and a DevTools endpoint, attaches a
  * WebDriver session to it, and selects the main window (the app also has two
@@ -387,9 +401,21 @@ async function openSession({ profile, drivers, label }) {
 
     return { webdriver, driver, app, profile, label };
   } catch (error) {
+    const appLines = processCommandLines('CyberFiles.exe');
+    const webviewLines = processCommandLines('msedgewebview2.exe')
+      .filter(line => line.includes('webview-exe-name=CyberFiles'))
+      .slice(0, 1)
+      .map(line => line.replace(/^".*?msedgewebview2\.exe"\s*/, ''));
+    let listening = '';
+    try {
+      listening = execFileSync('netstat', ['-ano'], { encoding: 'utf8' })
+        .split(/\r?\n/).filter(line => line.includes(`:${debugPort}`)).join('\n');
+    } catch {
+      // No netstat output is fine; this is only a hint.
+    }
     killTree(app.pid);
     killTree(driver.pid);
-    throw new Error(`${label}: ${error.message}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
+    throw new Error(`${label}: ${error.message}\napp exit code: ${app.exitCode}\napp processes:\n${appLines.join('\n')}\nwebview2 args:\n${webviewLines.join('\n')}\nport ${debugPort}:\n${listening || '(not listening)'}\n--- app output ---\n${appLog.join('').slice(-2000)}\n--- driver output ---\n${driverLog.join('').slice(-2000)}`);
   }
 }
 
