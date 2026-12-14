@@ -347,6 +347,37 @@ function webviewDiagnostics() {
   return lines.join('\n');
 }
 
+/** Launches the app outside WebDriver, to tell an environment failure from a driver one. */
+let directLaunchReport = null;
+async function directLaunchDiagnostic() {
+  if (directLaunchReport) return directLaunchReport;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberfiles-diag-'));
+  const appdata = path.join(directory, 'appdata');
+  fs.mkdirSync(appdata, { recursive: true });
+  const stdoutPath = path.join(directory, 'stdout.log');
+  const stderrPath = path.join(directory, 'stderr.log');
+  const stdoutFd = fs.openSync(stdoutPath, 'w');
+  const stderrFd = fs.openSync(stderrPath, 'w');
+  const child = spawn(appExe, [], {
+    env: { ...process.env, APPDATA: appdata },
+    stdio: ['ignore', stdoutFd, stderrFd],
+  });
+  await sleep(8000);
+  const alive = child.exitCode === null;
+  if (alive) killTree(child.pid);
+  fs.closeSync(stdoutFd);
+  fs.closeSync(stderrFd);
+  const stdout = fs.readFileSync(stdoutPath, 'utf8').trim();
+  const stderr = fs.readFileSync(stderrPath, 'utf8').trim();
+  fs.rmSync(directory, { recursive: true, force: true });
+  directLaunchReport = [
+    `direct launch: ${alive ? 'stayed alive for 8s' : `exited with code ${child.exitCode}`}`,
+    stdout ? `stdout:\n${stdout.slice(-2000)}` : '',
+    stderr ? `stderr:\n${stderr.slice(-2000)}` : '',
+  ].filter(Boolean).join('\n');
+  return directLaunchReport;
+}
+
 /**
  * Starts one WebDriver session against the app and returns everything needed to
  * close it. Each call is a fresh driver process, so the two launches of this
@@ -401,7 +432,10 @@ async function openSession({ profile, drivers, label }) {
   } catch (error) {
     const leftover = cyberFilesPids().filter(pid => !before.has(pid));
     killTree(driver.pid);
-    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- webview ---\n${webviewDiagnostics()}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
+    // The direct launch below must own the single-instance lock, so wait for
+    // the failed session's process tree to disappear first.
+    for (let attempt = 0; attempt < 20 && cyberFilesPids().length > 0; attempt += 1) await sleep(250);
+    throw new Error(`${label}: ${error.message}\napp process ${leftover.length ? `still running (pid ${leftover.join(', ')})` : 'did not stay running'}\n--- direct launch ---\n${await directLaunchDiagnostic()}\n--- webview ---\n${webviewDiagnostics()}\n--- driver output ---\n${driverLog.join('').slice(-4000)}`);
   }
 }
 
