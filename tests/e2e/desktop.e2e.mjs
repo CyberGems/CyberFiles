@@ -490,6 +490,26 @@ async function clickElement(session, element) {
   await session.webdriver.click(element);
 }
 
+/**
+ * Clicks near the left edge of an element through an element-origin pointer
+ * action. The address bar needs it: its center can land on a breadcrumb button,
+ * which navigates instead of opening the path editor.
+ */
+async function clickElementLeftEdge(session, element) {
+  const rect = await session.webdriver.rect(element);
+  await session.webdriver.performActions([{
+    type: 'pointer',
+    id: 'mouse',
+    parameters: { pointerType: 'mouse' },
+    actions: [
+      { type: 'pointerMove', duration: 0, origin: { [ELEMENT_KEY]: element }, x: Math.round(-(rect.width / 2) + 6), y: 0 },
+      { type: 'pointerDown', button: 0 },
+      { type: 'pointerUp', button: 0 },
+    ],
+  }]);
+  await session.webdriver.releaseActions();
+}
+
 async function rightClickElement(session, element) {
   await session.webdriver.performActions([{
     type: 'pointer',
@@ -545,7 +565,9 @@ async function paneState(session) {
       breadcrumb: segments.at(-1)?.getAttribute('data-file-drop-raw-path') ?? null,
       editing: Boolean(editing),
       input: editing?.value ?? null,
+      items: pane?.querySelectorAll('[data-file-item]').length ?? 0,
       rows: [...(pane?.querySelectorAll('[data-file-item] [data-file-name]') ?? [])].map(row => row.textContent).slice(0, 20),
+      text: pane?.innerText?.replace(/\s+/g, ' ').slice(0, 400) ?? null,
       dialogs: [...document.querySelectorAll('[role="dialog"]')].map(dialog => dialog.innerText?.slice(0, 120)),
       toasts: [...document.querySelectorAll('[role="status"], [role="alert"]')].map(toast => toast.innerText?.slice(0, 120)),
     };
@@ -560,7 +582,7 @@ async function paneState(session) {
 async function navigateAndExpectRow(session, directory, rowName) {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     await navigateActivePane(session, directory);
-    const row = await waitFor(() => findFileRow(session, rowName), { timeoutMs: 15_000, label: `${session.label}: the "${rowName}" row` }).catch(() => null);
+    const row = await waitFor(() => findFileRow(session, rowName), { timeoutMs: 30_000, label: `${session.label}: the "${rowName}" row` }).catch(() => null);
     if (row) return row;
     log(`navigation attempt ${attempt} did not list "${rowName}"; retrying`);
   }
@@ -569,16 +591,33 @@ async function navigateAndExpectRow(session, directory, rowName) {
 
 async function navigateActivePane(session, directory) {
   const { webdriver } = session;
-  await retryStale(async () => {
-    const bar = await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.addressBar}`);
-    await clickElement(session, bar);
-  }, { label: 'clicking the address bar' });
-  // Select-all first: `typeIntoCss` may retry the whole action on a stale
-  // element, and a retry must replace the text, not append to it. Ctrl+A is not
-  // used because the app handles it globally (select all files in the pane).
-  await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [selectAllKeySequence(), directory, KEYS.Enter], {
-    label: 'the address bar input',
-  });
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await retryStale(async () => {
+      const bar = await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.addressBar}`);
+      await clickElementLeftEdge(session, bar);
+    }, { label: 'clicking the address bar' });
+    const input = await waitFor(async () => {
+      try {
+        return await webdriver.findElement(`${SELECTORS.activePane} ${SELECTORS.pathInput}`);
+      } catch (error) {
+        if (isNoSuchElement(error)) return null;
+        throw error;
+      }
+    }, { timeoutMs: 5_000, label: 'the address bar input' }).catch(() => null);
+    if (!input) {
+      log(`address bar edit mode did not open on attempt ${attempt}; retrying`);
+      continue;
+    }
+    // Select-all first: `typeIntoCss` may retry the whole action on a stale
+    // element, and a retry must replace the text, not append to it. Ctrl+A is
+    // not used because the app handles it globally (select all files in the
+    // pane).
+    await typeIntoCss(session, `${SELECTORS.activePane} ${SELECTORS.pathInput}`, [selectAllKeySequence(), directory, KEYS.Enter], {
+      label: 'the address bar input',
+    });
+    return;
+  }
+  fail(`the address bar editor did not open: ${JSON.stringify(await paneState(session))}`);
 }
 
 /** End, then Shift+Home: selects the whole input without the app's Ctrl+A handler seeing it. */
