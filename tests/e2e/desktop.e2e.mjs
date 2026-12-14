@@ -968,7 +968,13 @@ async function main() {
     if (process.env.CYBERFILES_E2E_KEEP_PROFILE === '1') {
       log(`keeping the profile for inspection: ${profile.root}`);
     } else {
-      fs.rmSync(profile.root, { recursive: true, force: true });
+      try {
+        // WebView2 can hold its files for a moment after the process exits;
+        // the retry options cover that window.
+        fs.rmSync(profile.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+      } catch (error) {
+        log(`could not remove the profile (${error.message}); it is left at ${profile.root}`);
+      }
     }
   }
 }
