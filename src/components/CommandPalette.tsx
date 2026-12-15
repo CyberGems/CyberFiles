@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Search } from 'lucide-react';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { KeyboardShortcutContent } from './KeyboardShortcut';
 
 export interface CommandPaletteCommand {
@@ -35,6 +36,10 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Capture/restore focus around the palette (CF-KB-002). The input
+  // effect below still wins the initial focus as a passive effect, and
+  // trapTab below stays as the palette-local Tab/Escape handling.
+  useDialogFocusTrap(dialogRef, true);
 
   const rows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();

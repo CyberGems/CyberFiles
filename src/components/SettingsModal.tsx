@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Compass, Download, ExternalLink, FolderOpen, Info, Keyboard, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useLanguage } from '../locales/LanguageContext';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { plural } from '../locales/plural';
 import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
@@ -260,6 +261,11 @@ export function SettingsModal({
   const [tab, setTab] = useState<SettingsTab>('general');
   const [folderStyleDrafts, setFolderStyleDrafts] = useState<Record<string, FolderStylePreference>>({});
   const contentRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  // Capture/restore focus and trap Tab while open (CF-KB-002/CF-KB-003).
+  // The search-field autofocus effect below still wins the initial focus
+  // as a passive effect.
+  useDialogFocusTrap(panelRef, isOpen);
   const tabSettingsRef = useRef<HTMLDivElement>(null);
   const lastFocusTabSettingsRequest = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -799,6 +805,34 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', focusSettingsSearch, true);
   }, [isOpen]);
 
+  // Initial focus lands in the settings search when the panel opens
+  // (CF-KB-003). This passive effect runs after the trap's layout-effect
+  // panel focus, so the field still wins.
+  useEffect(() => {
+    if (isOpen) searchInputRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  // Layered Escape (CF-KB-003): while a shortcut is being recorded, the
+  // capture listener above owns Escape and only cancels the recording.
+  // Otherwise the first Escape clears an active search query, and the
+  // next one closes the panel (the trap then restores focus).
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || isRecordingShortcut) return;
+      if (settingsSearch.trim()) {
+        setSettingsSearch('');
+        contentRef.current?.scrollTo({ top: 0 });
+        searchInputRef.current?.focus();
+        return;
+      }
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isOpen, isRecordingShortcut, settingsSearch, onClose]);
+
   useLayoutEffect(() => {
     const panel = contentRef.current;
     if (!isOpen || !panel) return;
@@ -862,6 +896,7 @@ export function SettingsModal({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-end bg-black/70 backdrop-blur-sm" onMouseDown={onClose}>
       <section
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"

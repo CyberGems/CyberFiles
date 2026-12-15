@@ -170,12 +170,21 @@ if (!mainRs.includes('unregister(previous)')) {
 
 // Dialog focus anchors the runtime pilot relies on.
 const createItemModal = read('src/components/CreateItemModal.tsx');
-for (const anchor of ['nameRef.current?.focus()', "event.key === 'Escape'"]) {
+for (const anchor of ['nameRef.current?.focus()', "event.key === 'Escape'", 'useDialogFocusTrap(panelRef, true)']) {
   if (!createItemModal.includes(anchor)) problems.push(`CreateItemModal lost its focus/Escape anchor ${JSON.stringify(anchor)}`);
 }
 const palette = read('src/components/CommandPalette.tsx');
-for (const anchor of ['function trapTab', 'inputRef.current?.focus()', "event.key === 'Escape'"]) {
+for (const anchor of ['function trapTab', 'inputRef.current?.focus()', "event.key === 'Escape'", 'useDialogFocusTrap(dialogRef, true)']) {
   if (!palette.includes(anchor)) problems.push(`CommandPalette lost its focus/trap anchor ${JSON.stringify(anchor)}`);
+}
+const settingsModal = read('src/components/SettingsModal.tsx');
+for (const anchor of ['useDialogFocusTrap(panelRef, isOpen)', "if (isOpen) searchInputRef.current?.focus({ preventScroll: true });", 'closeOnEscape']) {
+  if (!settingsModal.includes(anchor)) problems.push(`SettingsModal lost its focus/Escape anchor ${JSON.stringify(anchor)}`);
+}
+try {
+  read('src/hooks/useDialogFocusTrap.ts');
+} catch {
+  problems.push('src/hooks/useDialogFocusTrap.ts is missing (shared dialog focus trap)');
 }
 
 if (problems.length > 0) {
