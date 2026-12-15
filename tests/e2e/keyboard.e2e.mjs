@@ -10,10 +10,11 @@
 // Assertions read final state (disk, data-focused/data-selected rows,
 // live focus), not DOM presence alone. Mouse clicks remain only as
 // setup (address-bar navigation and row selection), mirroring the
-// main scenario. Where the app currently has no keyboard behaviour
-// (focus restore after Escape, Settings Escape close), the pilot logs
-// the evidence as a finding instead of asserting the desired state;
-// see SUITE-KEYBOARD.md. The static layer is scripts/check-keyboard.mjs.
+// main scenario. Focus trap/restore goes through the shared
+// useDialogFocusTrap hook (capture in a layout effect, restore in a
+// passive cleanup); Settings additionally takes initial focus in its
+// search field and closes Escape-first by layers. The static layer is
+// scripts/check-keyboard.mjs.
 //
 //
 // How the app is driven: WebDriver's "launch" mode (tauri-driver) does not
@@ -805,6 +806,8 @@ async function activeInfo(session) {
       dialogCount: document.querySelectorAll('[role="dialog"]').length,
       dialogInputValue: document.querySelector('[role="dialog"] input')?.value ?? null,
       focusedStem: focusedRow?.querySelector('[data-file-name]')?.textContent?.trim().replace(/\.[^.]+$/, '') ?? null,
+      domFocusStem: active?.closest?.('[data-file-item]')?.querySelector('[data-file-name]')?.textContent?.trim().replace(/\.[^.]+$/, '') ?? null,
+      inActivePane: Boolean(active?.closest?.('[data-active-pane="true"]')),
       selectedCount: document.querySelectorAll('[data-active-pane="true"] [data-selected="true"]').length,
       rowCount: document.querySelectorAll('[data-active-pane="true"] [data-file-item]').length,
       activePaneFirstRow: document.querySelector('[data-active-pane="true"] [data-file-name]')?.textContent?.trim().replace(/\.[^.]+$/, '') ?? null,
@@ -930,15 +933,25 @@ async function runScenario({ profile, drivers }) {
     await waitForNoDialog(session, 'the create dialog to close after Enter');
     log('created kb-folder with F7, typed name, Enter; verified on disk');
 
-    // 6. Escape cancels a create: nothing reaches disk. Where focus lands
-    // afterwards is logged as evidence (no restore is asserted here).
+    // 6. The create dialog traps Tab, Escape cancels without reaching
+    // disk, and focus returns to the row that opened it (CF-KB-002).
     await pressKey(session, KEYS.F7);
     await waitForDialog(session, 'the new-folder dialog for the Escape check');
     await typeIntoFocused(session, 'kb-cancelled');
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await pressKey(session, KEYS.Tab);
+      info = await activeInfo(session);
+      if (!info.inDialog) fail(`Tab escaped the create dialog at step ${attempt}: ${JSON.stringify(info)}`);
+    }
+    log('create dialog kept Tab inside');
     await pressKey(session, KEYS.Escape);
     await waitForNoDialog(session, 'the create dialog to close after Escape');
     if (fs.existsSync(path.join(profile.left, 'kb-cancelled'))) fail('Escape still created kb-cancelled');
-    log(`Escape cancelled the create; focus afterwards: ${JSON.stringify(await activeInfo(session))}`);
+    await waitFor(async () => {
+      const current = await activeInfo(session);
+      return current.tag !== 'BODY' && current.inActivePane ? current : null;
+    }, { timeoutMs: 10_000, label: 'focus to be restored into the active pane after Escape' });
+    log('Escape cancelled the create and restored focus into the active pane');
 
     // 7. Scope guard: F7 while the create dialog is open must not spawn a
     // second dialog or reset the typed name.
@@ -979,7 +992,7 @@ async function runScenario({ profile, drivers }) {
     log('copied kb-renamed to the right pane with F5; verified on disk');
 
     // 10. Command palette: Ctrl+K focuses its input, Tab stays trapped
-    // inside, Escape closes it. Focus after close is logged, not asserted.
+    // inside, Escape closes it and restores focus to the invoking row.
     await clickFileRow(session, 'left-seed.txt');
     await pressChord(session, KB_KEYS.Control, 'k');
     await waitForDialog(session, 'the command palette after Ctrl+K');
@@ -993,37 +1006,36 @@ async function runScenario({ profile, drivers }) {
     log('command palette captured focus and kept Tab inside');
     await pressKey(session, KEYS.Escape);
     await waitForNoDialog(session, 'the command palette to close after Escape');
-    log(`command palette closed with Escape; focus afterwards: ${JSON.stringify(await activeInfo(session))}`);
+    await waitFor(async () => {
+      const current = await activeInfo(session);
+      return current.tag !== 'BODY' && current.inActivePane ? current : null;
+    }, { timeoutMs: 10_000, label: 'focus to be restored into the active pane after the palette' });
+    log('command palette closed with Escape and restored focus into the active pane');
 
-    // 11. Settings: Ctrl+, opens it. Escape is expected to close it; if it
-    // does not, that gap is logged as a finding and the dialog is closed by
-    // activating its close button directly so later phases stay clean.
+    // 11. Settings (CF-KB-003): Ctrl+, opens it with focus inside, Escape
+    // closes it, and focus returns to the row that opened it.
+    await clickFileRow(session, 'left-seed.txt');
     await pressChord(session, KB_KEYS.Control, ',');
     await waitForDialog(session, 'Settings after Ctrl+,');
-    log(`Settings opened; focus afterwards: ${JSON.stringify(await activeInfo(session))}`);
+    info = await waitFor(async () => {
+      const current = await activeInfo(session);
+      return current.inDialog ? current : null;
+    }, { timeoutMs: 10_000, label: 'focus to land inside Settings on open' });
+    log(`Settings opened with focus inside (tag=${info.tag})`);
     await pressKey(session, KEYS.Escape);
-    const settingsClosed = await waitFor(async () => {
-      const count = await webdriver.execute(`return document.querySelectorAll('[role="dialog"]').length;`);
-      return count === 0;
-    }, { timeoutMs: 4_000, label: 'Settings to close after Escape' }).then(() => true).catch(() => false);
-    if (settingsClosed) {
-      log(`Settings closed with Escape; focus afterwards: ${JSON.stringify(await activeInfo(session))}`);
-    } else {
-      console.error(`[keyboard-e2e] FINDING CF-KB-003 candidate: Escape did not close Settings; focus: ${JSON.stringify(await activeInfo(session))}`);
-      await webdriver.execute(`
-        const buttons = [...document.querySelectorAll('[role="dialog"] button')];
-        const close = buttons.find(button => /close|cerrar/i.test(button.textContent ?? '') || /close|cerrar/i.test(button.getAttribute('aria-label') ?? ''));
-        close?.click();
-      `);
-      await waitForNoDialog(session, 'Settings to close via its close button (cleanup)');
-      log('Settings closed via its close button (cleanup after CF-KB-003 evidence)');
-    }
+    await waitForNoDialog(session, 'Settings to close after Escape');
+    await waitFor(async () => {
+      const current = await activeInfo(session);
+      return current.tag !== 'BODY' && current.inActivePane ? current : null;
+    }, { timeoutMs: 10_000, label: 'focus to be restored into the active pane after Settings' });
+    log('Settings closed with Escape and restored focus into the active pane');
 
     // 12. Clean quit with Alt+F4, as in desktop.e2e.mjs.
     await quitApp(session);
     log('clean quit with Alt+F4');
   } catch (error) {
     try {
+      log(`active at failure: ${JSON.stringify(await activeInfo(session))}`);
       log(`pane state: ${JSON.stringify(await paneState(session))}`);
       log(`diagnostics: ${webviewDiagnostics(profile)}`);
       const shot = path.join(profile.root, 'keyboard-failure.png');

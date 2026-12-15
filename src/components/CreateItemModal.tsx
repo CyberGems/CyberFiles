@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { FilePlus2, FolderPlus, FolderOpen, Link2, FileSearch2, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { Tooltip } from './Tooltip';
 import { DialogButton } from './DialogButton';
 
@@ -20,6 +21,10 @@ interface CreateItemModalProps {
 export function CreateItemModal({ kind, defaultName, parentPath, isBusy, onClose, onSubmit, onChooseTarget }: CreateItemModalProps) {
   const { t } = useLanguage();
   const nameRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLFormElement>(null);
+  // Capture/restore focus and trap Tab while open. The name field effect
+  // below still wins the initial focus as a passive effect (CF-KB-002).
+  useDialogFocusTrap(panelRef, true);
   const initialName = typeof defaultName === 'string' ? defaultName : '';
   const [name, setName] = React.useState(initialName);
   const [targetPath, setTargetPath] = React.useState('');
@@ -53,6 +58,7 @@ export function CreateItemModal({ kind, defaultName, parentPath, isBusy, onClose
       onMouseDown={event => { if (!isBusy && event.target === event.currentTarget) onClose(); }}
     >
       <form
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-item-title"
