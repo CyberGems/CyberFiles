@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+/**
+ * Static layer of the Keyboard Everywhere pilot (see ../SUITE-KEYBOARD.md).
+ *
+ * This is an inventory and drift guard, not behavioral evidence: it proves
+ * the documented local shortcuts still exist at their dispatch sites in the
+ * global handler (src/App.tsx), that no new two-modifier local chord sneaks
+ * in beyond the justified exemptions below, that the Rust global-shortcut
+ * registration wiring is present, and that the create/palette dialogs keep
+ * their focus and Escape handling. Behavior (focus, traps, restore, disk
+ * outcomes) is exercised against the real app in tests/e2e/keyboard.e2e.mjs.
+ *
+ * Suite scope rule: local shortcuts use one modifier; two modifiers are
+ * reserved for system-wide hotkeys. Two known local chords currently break
+ * that rule and are recorded here as findings (CF-KB-001 in the suite
+ * standard) instead of being silently renumbered: Ctrl+Shift+O (operations
+ * center alias) and Ctrl+Shift+C (copy path). They stay anchored so the set
+ * cannot grow unnoticed; removing or remapping one updates this list in the
+ * same change.
+ *
+ * Usage: node scripts/check-keyboard.mjs
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const read = (relative) => readFileSync(path.join(root, relative), 'utf8');
+const appSource = read('src/App.tsx');
+const mainRs = read('src-tauri/src/main.rs');
+
+const problems = [];
+
+// Documented local shortcuts, anchored to exact dispatch fragments in the
+// global handler. If a handler is refactored, update its anchor here in the
+// same change; a missing anchor means the shortcut moved or disappeared.
+const LOCAL_SHORTCUTS = [
+  { chord: 'Alt+F4', scope: 'quit', anchors: ["(e.key === 'F4' || e.code === 'F4')"] },
+  { chord: 'Ctrl+K', scope: 'command palette toggle', anchors: ["e.key.toLowerCase() === 'k'"] },
+  { chord: 'Ctrl+J', scope: 'operations center toggle', anchors: ["e.code === 'KeyJ'"] },
+  { chord: 'Tab', scope: 'switch active pane', anchors: ["setActivePane(prev => (prev === 'left' ? 'right' : 'left'))"] },
+  { chord: 'Ctrl+A', scope: 'select all visible', anchors: ['handleSelectAllVisible()'] },
+  { chord: 'Ctrl+C', scope: 'copy files', anchors: ['handleFileClipboard(undefined, false)'] },
+  { chord: 'Ctrl+X', scope: 'cut files', anchors: ['handleFileClipboard(undefined, true)'] },
+  { chord: 'Ctrl+V', scope: 'paste files', anchors: ['handlePasteFiles(activePane)'] },
+  { chord: 'F5', scope: 'copy to opposite pane', anchors: ['handleCopySelected()'] },
+  { chord: 'F6', scope: 'move to opposite pane', anchors: ['handleMoveSelected()'] },
+  { chord: 'F2', scope: 'inline rename', anchors: ['handleRenameSelected()'] },
+  { chord: 'Alt+Enter', scope: 'Windows properties', anchors: ['handleOpenWindowsProperties(targetItem)'] },
+  { chord: 'Ctrl+Enter', scope: 'attributes modal', anchors: ['openAttributesModal()'] },
+  { chord: 'Ctrl+R', scope: 'batch rename', anchors: ['setIsBatchRenameOpen(true)'] },
+  { chord: 'Ctrl+F', scope: 'instant search', anchors: ['setIsSearchOpen(true)'] },
+  { chord: 'F3', scope: 'preview toggle', anchors: ['setPreviewOpen(prev => !prev)'] },
+  { chord: 'F7', scope: 'new folder', anchors: ['handleNewFolder()'] },
+  { chord: 'F1', scope: 'about', anchors: ['setIsAboutOpen(true)'] },
+  { chord: 'Delete', scope: 'delete selected (Shift = permanent)', anchors: ['handleDeleteSelected(undefined, { permanently: e.shiftKey })'] },
+  { chord: 'Backspace', scope: 'navigate up', anchors: ['handleNavigateUp()'] },
+  { chord: 'Ctrl+T', scope: 'new tab', anchors: ['handleAddTab(activePane)'] },
+  { chord: 'Ctrl+W', scope: 'close tab', anchors: ['handleCloseTab(activePane, activeTabIndex)'] },
+  { chord: 'Ctrl+Z', scope: 'undo', anchors: ['handleUndoAction(activeItem.id)'] },
+  { chord: 'Ctrl+H', scope: 'show hidden files', anchors: ['setShowHiddenFiles(prev => !prev)'] },
+  { chord: 'Ctrl+E', scope: 'show extensions', anchors: ['setShowFileExtensions(prev => !prev)'] },
+  { chord: 'Ctrl+B', scope: 'flat view', anchors: ['setIsFlatViewConfirmOpen(true)', 'flatView: !tab.flatView'] },
+  { chord: 'Ctrl+1..4', scope: 'view modes', anchors: ['handleViewModeChange(mode)'] },
+  { chord: 'Ctrl+G', scope: 'relative graphs', anchors: ['setRelativeGraphsEnabled(prev => !prev)'] },
+  { chord: 'Ctrl+L', scope: 'locations panel', anchors: ['setSidebarOpen(prev => !prev)'] },
+  { chord: 'Alt+1..3', scope: 'layout modes', anchors: ['setLayout(nextLayout)'] },
+  { chord: 'Alt+W', scope: 'workspace manager', anchors: ['setIsWorkspaceManagerOpen(true)'] },
+  { chord: 'Ctrl+,', scope: 'settings', anchors: ['setIsSettingsOpen(true)'] },
+];
+
+for (const shortcut of LOCAL_SHORTCUTS) {
+  for (const anchor of shortcut.anchors) {
+    if (!appSource.includes(anchor)) {
+      problems.push(`${shortcut.chord} (${shortcut.scope}): missing dispatch anchor ${JSON.stringify(anchor)} in src/App.tsx`);
+    }
+  }
+}
+
+// Known two-modifier local chords (CF-KB-001). Anchored so the documented
+// set cannot change silently; remapping or removing one updates this list.
+const KNOWN_TWO_MODIFIER_LOCALS = [
+  { chord: 'Ctrl+Shift+C', scope: 'copy path', anchors: ['handleCopyPath()'] },
+  { chord: 'Ctrl+Shift+O', scope: 'operations center alias', anchors: ["e.code === 'KeyO'"] },
+];
+for (const shortcut of KNOWN_TWO_MODIFIER_LOCALS) {
+  for (const anchor of shortcut.anchors) {
+    if (!appSource.includes(anchor)) {
+      problems.push(`${shortcut.chord} (${shortcut.scope}): known finding CF-KB-001 anchor ${JSON.stringify(anchor)} moved; update the exemption list with the reason`);
+    }
+  }
+}
+
+// Same-line two-modifier scan (negated guards stripped): the handlers in
+// this codebase write chord conditions on one line. Multi-line conditions
+// evade this scan, which is a known limitation, not a proof; the known
+// multi-line case (Ctrl+Shift+O) is anchored above.
+const EXEMPTIONS = [
+  {
+    file: 'App.tsx',
+    snippet: "(e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === 'c'",
+    reason: 'Ctrl+Shift+C copy path, finding CF-KB-001',
+  },
+  {
+    file: 'FilePane.tsx',
+    snippet: 'if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;',
+    reason: 'early-return guard, not a binding',
+  },
+  {
+    file: 'FilePane.tsx',
+    snippet: 'if (suppressFileClickRef.current || !singleClickOpens || event.ctrlKey || event.metaKey || event.shiftKey || item.recycleBinId) return;',
+    reason: 'click guard, not a binding',
+  },
+  {
+    file: 'FilePane.tsx',
+    snippet: "if (!mouseGesturesEnabled || event.pointerType !== 'mouse' || event.button !== 2 || event.ctrlKey || event.metaKey || event.shiftKey) return;",
+    reason: 'pointer guard, not a binding',
+  },
+  {
+    file: 'externalDrop.ts',
+    snippet: 'modifiers: { ctrlKey: boolean; shiftKey: boolean }',
+    reason: 'drag-and-drop modifier data type, not a keyboard handler',
+  },
+  {
+    file: 'externalDrop.ts',
+    snippet: "if (modifiers.ctrlKey && !modifiers.shiftKey) return 'copy';",
+    reason: 'drag-and-drop modifier logic, not a keyboard handler',
+  },
+  {
+    file: 'externalDrop.ts',
+    snippet: "if (modifiers.shiftKey && !modifiers.ctrlKey) return 'move';",
+    reason: 'drag-and-drop modifier logic, not a keyboard handler',
+  },
+];
+
+const sourceFiles = [];
+const walk = (dir) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name)) sourceFiles.push(full);
+  }
+};
+walk(path.join(root, 'src'));
+
+for (const file of sourceFiles) {
+  const base = path.basename(file);
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  lines.forEach((line, index) => {
+    const normalized = line.replace(/!(e|event)\.(shiftKey|ctrlKey|metaKey|altKey)/g, '');
+    if (!/shiftKey/.test(normalized) || !/(ctrlKey|metaKey)/.test(normalized)) return;
+    const exempt = EXEMPTIONS.some((entry) => entry.file === base && line.includes(entry.snippet));
+    if (!exempt) {
+      problems.push(`${path.relative(root, file)}:${index + 1}: possible two-modifier local chord (suite scope rule): ${line.trim()}`);
+    }
+  });
+}
+
+// Global shortcut wiring in Rust: registration at setup/reconfigure and
+// release of the previous chord. The chord itself is user-configured, so
+// this layer asserts the wiring, not any chord value.
+if (!mainRs.includes('tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState}')) {
+  problems.push('src-tauri/src/main.rs no longer imports the global-shortcut plugin trait');
+}
+if (!mainRs.includes('.register(shortcut.as_str())') || !mainRs.includes('.register(target.as_str())')) {
+  problems.push('src-tauri/src/main.rs global-shortcut registration sites changed; update the keyboard inventory');
+}
+if (!mainRs.includes('unregister(previous)')) {
+  problems.push('src-tauri/src/main.rs no longer unregisters the previous global shortcut on reconfigure');
+}
+
+// Dialog focus anchors the runtime pilot relies on.
+const createItemModal = read('src/components/CreateItemModal.tsx');
+for (const anchor of ['nameRef.current?.focus()', "event.key === 'Escape'"]) {
+  if (!createItemModal.includes(anchor)) problems.push(`CreateItemModal lost its focus/Escape anchor ${JSON.stringify(anchor)}`);
+}
+const palette = read('src/components/CommandPalette.tsx');
+for (const anchor of ['function trapTab', 'inputRef.current?.focus()', "event.key === 'Escape'"]) {
+  if (!palette.includes(anchor)) problems.push(`CommandPalette lost its focus/trap anchor ${JSON.stringify(anchor)}`);
+}
+
+if (problems.length > 0) {
+  console.error('::error::check-keyboard: keyboard inventory drift');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+console.log(`Keyboard inventory PASS (${LOCAL_SHORTCUTS.length} local shortcuts, ${KNOWN_TWO_MODIFIER_LOCALS.length} known two-modifier findings, ${sourceFiles.length} source files scanned)`);

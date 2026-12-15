@@ -219,6 +219,13 @@ execFileSync(process.execPath, ['scripts/check-react-hooks.mjs'], { stdio: 'inhe
 // Stale closures: a hook that reads a value its array omits. One documented
 // exception is the baseline, so a new one fails instead of joining a list.
 execFileSync(process.execPath, ['scripts/check-hook-dependencies.mjs'], { stdio: 'inherit' });
+// Static layer of the Keyboard Everywhere pilot: the documented local
+// shortcut inventory must still exist at its dispatch sites, and no local
+// chord may take a second modifier beyond the recorded findings. The
+// runtime half (real key events against the built app) is
+// tests/e2e/keyboard.e2e.mjs; it stays out of smoke because it needs the
+// e2e build and WebDriver, and smoke must remain fast and deterministic.
+execFileSync(process.execPath, ['scripts/check-keyboard.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking
