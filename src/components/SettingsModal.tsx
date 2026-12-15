@@ -747,6 +747,34 @@ export function SettingsModal({
     window.location.reload();
   };
 
+  // Layered Escape (CF-KB-003): while a shortcut is being recorded, the
+  // capture listener below owns Escape and only cancels the recording.
+  // Otherwise the first Escape clears an active search query, and the
+  // next one closes the panel (the trap then restores focus).
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || isRecordingShortcut) return;
+      if (settingsSearch.trim()) {
+        setSettingsSearch('');
+        contentRef.current?.scrollTo({ top: 0 });
+        searchInputRef.current?.focus();
+        return;
+      }
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isOpen, isRecordingShortcut, settingsSearch, onClose]);
+
+  // Initial focus lands in the settings search when the panel opens
+  // (CF-KB-003). This passive effect runs after the trap's layout-effect
+  // panel focus, so the field still wins.
+  useEffect(() => {
+    if (isOpen) searchInputRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen || !isRecordingShortcut) return;
     const handleShortcutKeyDown = (event: KeyboardEvent) => {
@@ -804,34 +832,6 @@ export function SettingsModal({
     window.addEventListener('keydown', focusSettingsSearch, true);
     return () => window.removeEventListener('keydown', focusSettingsSearch, true);
   }, [isOpen]);
-
-  // Initial focus lands in the settings search when the panel opens
-  // (CF-KB-003). This passive effect runs after the trap's layout-effect
-  // panel focus, so the field still wins.
-  useEffect(() => {
-    if (isOpen) searchInputRef.current?.focus({ preventScroll: true });
-  }, [isOpen]);
-
-  // Layered Escape (CF-KB-003): while a shortcut is being recorded, the
-  // capture listener above owns Escape and only cancels the recording.
-  // Otherwise the first Escape clears an active search query, and the
-  // next one closes the panel (the trap then restores focus).
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || isRecordingShortcut) return;
-      if (settingsSearch.trim()) {
-        setSettingsSearch('');
-        contentRef.current?.scrollTo({ top: 0 });
-        searchInputRef.current?.focus();
-        return;
-      }
-      event.preventDefault();
-      onClose();
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [isOpen, isRecordingShortcut, settingsSearch, onClose]);
 
   useLayoutEffect(() => {
     const panel = contentRef.current;
