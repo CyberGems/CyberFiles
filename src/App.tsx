@@ -6664,7 +6664,7 @@ export default function App() {
     }
   }, [showToast, t.core.driveEjected, t.core.driveEjectFailed]);
 
-  /* Copy path from the toolbar or Ctrl+Shift+C: the selection when there is one, the folder
+  /* Copy path from the toolbar or Alt+C: the selection when there is one, the folder
      otherwise, which is what Explorer's own "Copy as path" does on an empty background. */
   const handleCopyPath = useCallback(() => {
     if (selectedItemsForDelete.length > 0) {
@@ -7718,12 +7718,13 @@ export default function App() {
         return;
       }
 
-      // Ctrl + J or Ctrl + Shift + O: Toggle Operations Center
+      // Ctrl + J: Toggle Operations Center (single modifier: two-modifier
+      // chords are reserved for system-wide hotkeys, CF-KB-001)
       if (
         (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
-        ((!e.shiftKey && (e.key === 'j' || e.key === 'J' || e.code === 'KeyJ')) ||
-          (e.shiftKey && (e.key === 'o' || e.key === 'O' || e.code === 'KeyO')))
+        !e.shiftKey &&
+        (e.key === 'j' || e.key === 'J' || e.code === 'KeyJ')
       ) {
         e.preventDefault();
         e.stopPropagation();
@@ -7771,10 +7772,10 @@ export default function App() {
         return;
       }
 
-      // Ctrl + Shift + C: Copy the selected paths, or the current folder path when nothing is
-      // selected. It has to be handled before the plain Ctrl+C branch below, which does not
-      // look at the shift key and would otherwise copy the files themselves.
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === 'c' || e.key === 'C')) {
+      // Alt + C: Copy the selected paths, or the current folder path when nothing is
+      // selected. Single modifier (CF-KB-001); it cannot collide with the plain
+      // Ctrl+C file-copy branch below, which requires Ctrl.
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'c' || e.key === 'C')) {
         e.preventDefault();
         handleCopyPath();
         return;
@@ -8390,7 +8391,7 @@ export default function App() {
     { id: 'copy-opposite', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.copyToOther, shortcut: 'F5', disabled: Boolean(copyMoveDisabledReason), disabledReason: copyMoveDisabledReason, keywords: 'duplicate copy files', onSelect: handleCopySelected },
     { id: 'move-opposite', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.moveToOther, shortcut: 'F6', disabled: Boolean(copyMoveDisabledReason), disabledReason: copyMoveDisabledReason, keywords: 'move files transfer', onSelect: handleMoveSelected },
     { id: 'rename-selection', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.rename, shortcut: 'F2', disabled: Boolean(selectionDisabledReason), disabledReason: selectionDisabledReason, keywords: 'change name', onSelect: handleRenameSelected },
-    { id: 'copy-path', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.copyPath, shortcut: 'Ctrl+Shift+C', disabled: !copyPathEnabled, disabledReason: copyPathEnabled ? undefined : t.commandPalette.disabled.realFolderRequired, keywords: 'clipboard path location', onSelect: handleCopyPath },
+    { id: 'copy-path', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.copyPath, shortcut: 'Alt+C', disabled: !copyPathEnabled, disabledReason: copyPathEnabled ? undefined : t.commandPalette.disabled.realFolderRequired, keywords: 'clipboard path location', onSelect: handleCopyPath },
     { id: 'batch-rename', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.batchRename, shortcut: 'Ctrl+R', disabled: Boolean(selectionDisabledReason), disabledReason: selectionDisabledReason, keywords: 'multiple names', onSelect: () => setIsBatchRenameOpen(true) },
     { id: 'edit-attributes', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.editAttributes, shortcut: 'Ctrl+Enter', disabled: Boolean(selectionDisabledReason) || !isTauriDesktop() || isPortablePath(currentTab.currentPath), disabledReason: !isTauriDesktop() ? t.core.desktopFileOperationsOnly : selectionDisabledReason, keywords: 'timestamps dates created modified accessed attributes readonly hidden system fechas atributos', onSelect: () => openAttributesModal() },
     { id: 'delete-selection', group: t.commandPalette.groups.actions, label: t.commandPalette.commands.delete, shortcut: 'Delete', disabled: Boolean(selectionDisabledReason) || !isTauriDesktop(), disabledReason: !isTauriDesktop() ? t.core.desktopFileOperationsOnly : selectionDisabledReason, keywords: 'remove recycle bin', onSelect: () => handleDeleteSelected(selectedItemsForDelete) },

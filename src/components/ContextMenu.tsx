@@ -693,7 +693,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 <MenuButton
                   icon={<ClipboardCopy className="h-4 w-4 text-neutral-300" />}
                   label={t.contextMenu.copyAsPath}
-                  shortcut="Ctrl+Shift+C"
+                  shortcut="Alt+C"
                   onClick={() => { onCopyPath(); onClose(); }}
                 />
               )}
@@ -789,7 +789,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 <MenuButton
                   icon={<ClipboardCopy className="h-4 w-4 text-neutral-300" />}
                   label={t.contextMenu.copyAsPath}
-                  shortcut="Ctrl+Shift+C"
+                  shortcut="Alt+C"
                   onClick={() => { onCopyPath(); onClose(); }}
                 />
               )}
@@ -1042,7 +1042,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               <MenuButton
                 icon={<ClipboardCopy className="h-4 w-4 text-neutral-300" />}
                 label={t.contextMenu.copyAsPath}
-                shortcut="Ctrl+Shift+C"
+                shortcut="Alt+C"
                 onClick={() => { onCopyPath(); onClose(); }}
               />
             )}
