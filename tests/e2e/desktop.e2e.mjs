@@ -895,9 +895,35 @@ async function runScenario({ profile, drivers }) {
     await waitForFileRow(session, 'e2e-folder');
     log('created e2e-folder with F7 and verified it on disk');
 
-    // 5. Rename it with F2 and the inline editor.
+    // 5. Rename it with F2 and the inline editor. The click must settle
+    // row focus before F2 is pressed: on the slower CI runner the key
+    // could land while the selection from the create step was still the
+    // rename target of nothing, and the editor never opened (the same
+    // timeout also failed on main before this wait existed). F2 is
+    // re-pressed a bounded number of times until the editor appears.
     await clickFileRow(session, 'e2e-folder');
-    await pressKey(session, KEYS.F2);
+    await waitFor(async () => webdriver.execute(`
+      const rows = [...document.querySelectorAll('[data-active-pane="true"] [data-file-item]')];
+      const row = rows.find(candidate => {
+        const label = candidate.querySelector('[data-file-name]')?.textContent?.trim();
+        return label === 'e2e-folder' || label === 'e2e-folder.txt';
+      });
+      return row?.getAttribute('data-focused') === 'true';
+    `), { timeoutMs: 15_000, label: 'the e2e-folder row to hold focus' });
+    let renameEditor = null;
+    for (let attempt = 1; attempt <= 3 && !renameEditor; attempt += 1) {
+      await pressKey(session, KEYS.F2);
+      renameEditor = await waitFor(async () => {
+        try {
+          return await webdriver.findElement(`${SELECTORS.fileItem} form input[type="text"]`);
+        } catch (error) {
+          if (isNoSuchElement(error)) return null;
+          throw error;
+        }
+      }, { timeoutMs: 6_000, label: 'the inline rename editor' }).catch(() => null);
+      if (!renameEditor) log(`rename editor did not open on F2 attempt ${attempt}; retrying`);
+    }
+    if (!renameEditor) fail('the inline rename editor never opened after F2');
     await typeIntoCss(session, `${SELECTORS.fileItem} form input[type="text"]`, [selectAllKeySequence(), 'e2e-renamed', KEYS.Enter], { label: 'the inline rename editor' });
     const renamedFolder = path.join(profile.left, 'e2e-renamed');
     await waitForPathOnDisk(renamedFolder);
