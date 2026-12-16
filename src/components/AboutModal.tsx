@@ -187,7 +187,7 @@ export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpda
           <img src="/icon.png" alt="CyberFiles" className="mx-auto mb-4 block h-[72px] w-[72px]" />
 
           <h1 id="about-title" className="m-0 text-[26px] font-extrabold leading-none tracking-[-0.02em] text-neutral-100">
-            Cyber<span className="text-cyan-400">Files</span>
+            Cyber<span className="cyberfiles-brand-accent">Files</span>
           </h1>
           <div className="mb-3.5 mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-neutral-500">
             {t.about.version.replace('{version}', __APP_VERSION__)}

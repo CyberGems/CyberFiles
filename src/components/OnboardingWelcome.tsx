@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../locales/LanguageContext';
 import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
+import { TINTS } from '../themes/tints';
 import {
   fetchAutostartStatus,
   fetchExplorerIntegrationStatus,
@@ -45,7 +46,7 @@ export function OnboardingWelcome({
   sessions,
 }: OnboardingWelcomeProps) {
   const { t, language, setLanguage } = useLanguage();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, tint, setTint } = useTheme();
   const [step, setStep] = useState<OnboardingStep>(0);
   const stepRef = useRef<OnboardingStep>(0);
   const [autostartEnabled, setAutostartEnabled] = useState(false);
@@ -241,13 +242,39 @@ export function OnboardingWelcome({
                           role="radio"
                           aria-checked={selected}
                           onClick={() => setTheme(option)}
-                          className={`w-full rounded-xl border p-2.5 text-left transition-colors ${selected ? 'border-cyan-400 bg-cyan-950/35 shadow-[0_0_0_1px_rgba(34,211,238,0.2)]' : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500'}`}
+                          className={`w-full rounded-xl border p-2.5 text-left transition-colors ${selected ? 'border-cyan-400 bg-cyan-950/35 ring-1 ring-cyan-400/25' : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500'}`}
                         >
                           <div className={`theme-preview theme-preview-${option} h-14 overflow-hidden rounded-lg border border-black/20`} aria-hidden="true"><span /><span /><span /></div>
                           <div className="mt-2 flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-neutral-100">{copy.name}</span>{selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}</div>
                         </button>
                     );
                   })}
+                </div>
+
+                <div className="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/60 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{t.settings.accentTint}</span>
+                    <div role="radiogroup" aria-label={t.settings.accentTint} className="flex flex-wrap items-center gap-2">
+                      {TINTS.map(item => {
+                        const selected = tint === item.id;
+                        const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            aria-label={t.settings.tints[item.id]}
+                            onClick={() => setTint(item.id)}
+                            className={`h-6 w-6 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                              selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''
+                            }`}
+                            style={{ backgroundColor: swatch }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

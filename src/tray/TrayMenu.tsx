@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { translations, type Language } from '../locales/translations';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from '../locales/languages';
+import { DEFAULT_TINT, TINT_STORAGE_KEY, applyTrayTint, normalizeTintId, type ThemeMode, type TintId } from '../themes/tints';
 import { NETWORK_PATH, RECENT_PATH, SYSTEM_HOME_PATH } from '../types';
 import { CYBERFILES_REPO, CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS } from './suiteApps';
 import './tray.css';
@@ -136,7 +137,7 @@ function readLanguage(fallback: string): Language {
   return resolveLanguage(fallback) as Language;
 }
 
-function readTheme() {
+function readTheme(): ThemeMode {
   try {
     const saved = localStorage.getItem('cyberfiles_theme');
     if (saved === 'cyberfiles' || saved === 'gray' || saved === 'light') return saved;
@@ -144,6 +145,15 @@ function readTheme() {
     // Ignore storage failures and use the default theme.
   }
   return 'cyberfiles';
+}
+
+function readTint(): TintId {
+  try {
+    return normalizeTintId(localStorage.getItem(TINT_STORAGE_KEY));
+  } catch {
+    // Ignore storage failures and use the default tint.
+  }
+  return DEFAULT_TINT;
 }
 
 export function TrayMenu() {
@@ -306,7 +316,9 @@ export function TrayMenu() {
   }, [schedulePaintedReport]);
 
   const refresh = useCallback(async (reveal = false) => {
-    document.documentElement.dataset.theme = readTheme();
+    const activeTheme = readTheme();
+    document.documentElement.dataset.theme = activeTheme;
+    applyTrayTint(document.documentElement, readTint(), activeTheme);
     cancelFlyoutTimers();
     setActiveFlyout(null);
     const pinned = readPinnedQuickAccess();
@@ -386,6 +398,10 @@ export function TrayMenu() {
     const onStorage = (event: StorageEvent) => {
       if (event.key === CUSTOM_QUICK_ACCESS_KEY || event.key === RECENT_FOLDER_PATHS_KEY) {
         syncQuickFolders();
+      } else if (event.key === 'cyberfiles_theme' || event.key === TINT_STORAGE_KEY) {
+        const nextTheme = readTheme();
+        document.documentElement.dataset.theme = nextTheme;
+        applyTrayTint(document.documentElement, readTint(), nextTheme);
       }
     };
     window.addEventListener('storage', onStorage);

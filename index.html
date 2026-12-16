@@ -29,6 +29,10 @@
         if (savedTheme === 'cyberfiles' || savedTheme === 'gray' || savedTheme === 'light') {
           document.documentElement.dataset.theme = savedTheme;
         }
+        const savedTint = localStorage.getItem('cyberfiles_tint');
+        if (savedTint) {
+          document.documentElement.dataset.tint = savedTint;
+        }
       } catch {}
     </script>
   </head>

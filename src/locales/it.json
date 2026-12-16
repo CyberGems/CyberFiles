@@ -723,11 +723,23 @@
     },
     "gray": {
       "name": "Grigio",
-      "description": "Scala di grigi raffinata in tutto."
+      "description": "Superfici in scala di grigi raffinata con il tuo accento."
     },
     "light": {
       "name": "Luce",
       "description": "Superficie leggera con contrasto delicato."
+    },
+    "accentTint": "Tinta di accento",
+    "accentTintDescription": "Colora pulsanti, evidenziazioni e bordi di messa a fuoco con un altro accento. Scegli Argento per un grigio monocromatico.",
+    "tints": {
+      "cyan": "Ciano",
+      "teal": "Verde acqua",
+      "blue": "Blu",
+      "violet": "Viola",
+      "green": "Verde",
+      "amber": "Ambra",
+      "rose": "Rosa",
+      "silver": "Argento"
     }
   },
   "closeWindow": {

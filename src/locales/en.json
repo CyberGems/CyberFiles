@@ -723,11 +723,23 @@
     },
     "gray": {
       "name": "Gray",
-      "description": "Refined grayscale throughout."
+      "description": "Refined grayscale surfaces with your accent tint."
     },
     "light": {
       "name": "Light",
       "description": "Light surface with gentle contrast."
+    },
+    "accentTint": "Accent tint",
+    "accentTintDescription": "Paint buttons, highlights, and focus rings in a different accent. Pick Silver for monochrome gray.",
+    "tints": {
+      "cyan": "Cyan",
+      "teal": "Teal",
+      "blue": "Blue",
+      "violet": "Violet",
+      "green": "Green",
+      "amber": "Amber",
+      "rose": "Rose",
+      "silver": "Silver"
     }
   },
   "closeWindow": {

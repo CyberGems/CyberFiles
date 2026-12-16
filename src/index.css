@@ -30,6 +30,7 @@
   --cyberfiles-row-selected-muted: rgba(255, 255, 255, 0.82);
   --cyberfiles-row-selected-tint: rgba(255, 255, 255, 0.14);
   --cyberfiles-row-focus-ring: rgba(255, 255, 255, 0.5);
+  --cyberfiles-brand-accent: #22d3ee;
 
   /* Industrial blue-black hierarchy for the default workbench theme. */
   --color-neutral-950: #050b12;
@@ -1229,6 +1230,11 @@ html[data-theme='light'] {
   --cyberfiles-row-selected-muted: #2f4a5e;
   --cyberfiles-row-selected-tint: rgba(11, 35, 56, 0.1);
   --cyberfiles-row-focus-ring: rgba(11, 35, 56, 0.55);
+  --cyberfiles-brand-accent: #007476;
+}
+
+.cyberfiles-brand-accent {
+  color: var(--cyberfiles-brand-accent);
 }
 
 html[data-theme='light'] body,
