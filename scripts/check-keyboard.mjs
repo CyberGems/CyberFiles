@@ -11,12 +11,9 @@
  * outcomes) is exercised against the real app in tests/e2e/keyboard.e2e.mjs.
  *
  * Suite scope rule: local shortcuts use one modifier; two modifiers are
- * reserved for system-wide hotkeys. Two known local chords currently break
- * that rule and are recorded here as findings (CF-KB-001 in the suite
- * standard) instead of being silently renumbered: Ctrl+Shift+O (operations
- * center alias) and Ctrl+Shift+C (copy path). They stay anchored so the set
- * cannot grow unnoticed; removing or remapping one updates this list in the
- * same change.
+ * reserved for system-wide hotkeys. The two former exceptions were removed
+ * (CF-KB-001): the Ctrl+Shift+O operations-center alias is gone (Ctrl+J
+ * toggles it), and copy path moved from Ctrl+Shift+C to Alt+C.
  *
  * Usage: node scripts/check-keyboard.mjs
  */
@@ -40,6 +37,7 @@ const LOCAL_SHORTCUTS = [
   { chord: 'Tab', scope: 'switch active pane', anchors: ["setActivePane(prev => (prev === 'left' ? 'right' : 'left'))"] },
   { chord: 'Ctrl+A', scope: 'select all visible', anchors: ['handleSelectAllVisible()'] },
   { chord: 'Ctrl+C', scope: 'copy files', anchors: ['handleFileClipboard(undefined, false)'] },
+  { chord: 'Alt+C', scope: 'copy path (selection or current folder)', anchors: ['handleCopyPath()'] },
   { chord: 'Ctrl+X', scope: 'cut files', anchors: ['handleFileClipboard(undefined, true)'] },
   { chord: 'Ctrl+V', scope: 'paste files', anchors: ['handlePasteFiles(activePane)'] },
   { chord: 'F5', scope: 'copy to opposite pane', anchors: ['handleCopySelected()'] },
@@ -76,30 +74,10 @@ for (const shortcut of LOCAL_SHORTCUTS) {
   }
 }
 
-// Known two-modifier local chords (CF-KB-001). Anchored so the documented
-// set cannot change silently; remapping or removing one updates this list.
-const KNOWN_TWO_MODIFIER_LOCALS = [
-  { chord: 'Ctrl+Shift+C', scope: 'copy path', anchors: ['handleCopyPath()'] },
-  { chord: 'Ctrl+Shift+O', scope: 'operations center alias', anchors: ["e.code === 'KeyO'"] },
-];
-for (const shortcut of KNOWN_TWO_MODIFIER_LOCALS) {
-  for (const anchor of shortcut.anchors) {
-    if (!appSource.includes(anchor)) {
-      problems.push(`${shortcut.chord} (${shortcut.scope}): known finding CF-KB-001 anchor ${JSON.stringify(anchor)} moved; update the exemption list with the reason`);
-    }
-  }
-}
-
 // Same-line two-modifier scan (negated guards stripped): the handlers in
 // this codebase write chord conditions on one line. Multi-line conditions
-// evade this scan, which is a known limitation, not a proof; the known
-// multi-line case (Ctrl+Shift+O) is anchored above.
+// evade this scan, which is a known limitation, not a proof.
 const EXEMPTIONS = [
-  {
-    file: 'App.tsx',
-    snippet: "(e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === 'c'",
-    reason: 'Ctrl+Shift+C copy path, finding CF-KB-001',
-  },
   {
     file: 'FilePane.tsx',
     snippet: 'if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;',
@@ -192,4 +170,4 @@ if (problems.length > 0) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-console.log(`Keyboard inventory PASS (${LOCAL_SHORTCUTS.length} local shortcuts, ${KNOWN_TWO_MODIFIER_LOCALS.length} known two-modifier findings, ${sourceFiles.length} source files scanned)`);
+console.log(`Keyboard inventory PASS (${LOCAL_SHORTCUTS.length} local shortcuts, ${sourceFiles.length} source files scanned)`);
