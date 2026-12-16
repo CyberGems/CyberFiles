@@ -2,12 +2,22 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriDesktop } from '../utils/nativeFileSystem';
+import {
+  DEFAULT_TINT,
+  TINT_STORAGE_KEY,
+  applyAppTint,
+  isTintId,
+  type TintId,
+} from './tints';
 
 export type AppTheme = 'cyberfiles' | 'gray' | 'light';
+export type { TintId };
 
 interface ThemeContextValue {
   theme: AppTheme;
   setTheme: (theme: AppTheme) => void;
+  tint: TintId;
+  setTint: (tint: TintId) => void;
 }
 
 const STORAGE_KEY = 'cyberfiles_theme';
@@ -31,8 +41,23 @@ function getInitialTheme(): AppTheme {
   return 'cyberfiles';
 }
 
+function getInitialTint(): TintId {
+  const earlyTint = document.documentElement.dataset.tint;
+  if (isTintId(earlyTint)) return earlyTint;
+
+  try {
+    const storedTint = window.localStorage.getItem(TINT_STORAGE_KEY);
+    if (isTintId(storedTint)) return storedTint;
+  } catch {
+    // Browser privacy settings can disable local storage. The default remains usable.
+  }
+
+  return DEFAULT_TINT;
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<AppTheme>(getInitialTheme);
+  const [tint, setTint] = useState<TintId>(getInitialTint);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -48,7 +73,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
 
-  return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
+  useEffect(() => {
+    applyAppTint(document.documentElement, tint, theme);
+    try {
+      window.localStorage.setItem(TINT_STORAGE_KEY, tint);
+    } catch {
+      // Persisting a preference is optional and must not prevent tint changes.
+    }
+  }, [theme, tint]);
+
+  return (
+    <ThemeContext.Provider value={{ theme, setTheme, tint, setTint }}>
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme() {

@@ -723,11 +723,23 @@
     },
     "gray": {
       "name": "Grau",
-      "description": "Durchgehend feine Graustufen."
+      "description": "Elegante Graustufen-Oberflächen mit deiner Akzentfarbe."
     },
     "light": {
       "name": "Hell",
       "description": "Helle Oberfläche mit sanftem Kontrast."
+    },
+    "accentTint": "Akzentfarbe",
+    "accentTintDescription": "Färbt Schaltflächen, Hervorhebungen und Fokusrahmen in einer anderen Akzentfarbe. Wähle Silber für monochromes Grau.",
+    "tints": {
+      "cyan": "Türkis",
+      "teal": "Blaugrün",
+      "blue": "Blau",
+      "violet": "Violett",
+      "green": "Grün",
+      "amber": "Bernstein",
+      "rose": "Rosé",
+      "silver": "Silber"
     }
   },
   "closeWindow": {

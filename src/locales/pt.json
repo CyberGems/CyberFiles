@@ -723,11 +723,23 @@
     },
     "gray": {
       "name": "Cinza",
-      "description": "Refinado escala de cinza por toda parte."
+      "description": "Superfícies em tons de cinza refinados com seu destaque."
     },
     "light": {
       "name": "Claro",
       "description": "Superfície clara com contraste suave."
+    },
+    "accentTint": "Tom de destaque",
+    "accentTintDescription": "Pinta botões, destaques e focos com outro tom. Escolha Prata para um cinza monocromático.",
+    "tints": {
+      "cyan": "Ciano",
+      "teal": "Verde-azulado",
+      "blue": "Azul",
+      "violet": "Violeta",
+      "green": "Verde",
+      "amber": "Âmbar",
+      "rose": "Rosa",
+      "silver": "Prata"
     }
   },
   "closeWindow": {

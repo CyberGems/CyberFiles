@@ -4,8 +4,16 @@ import { listen } from '@tauri-apps/api/event';
 import { Check, ChevronUp, X } from 'lucide-react';
 import { translations, type Language } from '../locales/translations';
 import { htmlLang, resolveLanguage } from '../locales/languages';
+import {
+  DEFAULT_TINT,
+  TINT_STORAGE_KEY,
+  applyPinTint,
+  normalizeTintId,
+  type ThemeMode,
+  type TintId,
+} from '../themes/tints';
 
-type AppTheme = 'cyberfiles' | 'gray' | 'light';
+type AppTheme = ThemeMode;
 
 const TRAY_PIN_SEEN_KEY = 'cyberfiles_tray_pin_tip_seen';
 
@@ -17,6 +25,15 @@ function readTheme(): AppTheme {
     // Storage may be unavailable
   }
   return 'cyberfiles';
+}
+
+function readTint(): TintId {
+  try {
+    return normalizeTintId(window.localStorage.getItem(TINT_STORAGE_KEY));
+  } catch {
+    // Storage may be unavailable
+  }
+  return DEFAULT_TINT;
 }
 
 function readLang(): Language {
@@ -32,6 +49,7 @@ export function TrayPinTip() {
   const [automatic, setAutomatic] = useState(true);
   const [dontShow, setDontShow] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(readTheme);
+  const [tint, setTint] = useState<TintId>(readTint);
   const [language, setLanguage] = useState<Language>(readLang);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -54,6 +72,7 @@ export function TrayPinTip() {
         setDontShow(event.payload.automatic);
       }
       setTheme(readTheme());
+      setTint(readTint());
       setLanguage(readLang());
     }).then((fn) => {
       if (active) unlistenState = fn;
@@ -71,6 +90,7 @@ export function TrayPinTip() {
 
     const onStorage = (event: StorageEvent) => {
       if (event.key === 'cyberfiles_theme') setTheme(readTheme());
+      if (event.key === TINT_STORAGE_KEY) setTint(readTint());
       if (event.key === 'cyberfiles_lang') setLanguage(readLang());
     };
     window.addEventListener('storage', onStorage);
@@ -85,10 +105,11 @@ export function TrayPinTip() {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
+    applyPinTint(document.documentElement, tint, theme);
     document.documentElement.lang = htmlLang(language);
     const raf = requestAnimationFrame(() => reportHeight());
     return () => cancelAnimationFrame(raf);
-  }, [theme, language, automatic, reportHeight]);
+  }, [theme, tint, language, automatic, reportHeight]);
 
   const persistSeenIfChecked = useCallback(() => {
     if (!automatic || !dontShow) return;

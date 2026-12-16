@@ -723,11 +723,23 @@
     },
     "gray": {
       "name": "Gris",
-      "description": "Escala de grises sobria y elegante."
+      "description": "Superficies en escala de grises sobria con tu acento."
     },
     "light": {
       "name": "Claro",
       "description": "Superficie clara con contraste suave."
+    },
+    "accentTint": "Tinte de acento",
+    "accentTintDescription": "Pinta botones, resaltados y focos con otro acento. Elige Plata para un gris monocromático.",
+    "tints": {
+      "cyan": "Cian",
+      "teal": "Verde azulado",
+      "blue": "Azul",
+      "violet": "Violeta",
+      "green": "Verde",
+      "amber": "Ámbar",
+      "rose": "Rosa",
+      "silver": "Plata"
     }
   },
   "closeWindow": {

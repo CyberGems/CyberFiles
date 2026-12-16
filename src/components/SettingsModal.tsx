@@ -6,6 +6,7 @@ import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { plural } from '../locales/plural';
 import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
+import { TINTS } from '../themes/tints';
 import { Tooltip } from './Tooltip';
 import { DialogButton } from './DialogButton';
 import { type GroupByField, type HiddenItemStyle, type NewTabActionMode, type NewTabActionPreference, type RecentItemStyle, type SortField, type SortOrder, type TabCloseButtonMode, type TabSizePreferences, type TabWidthMode, type ViewMode } from '../types';
@@ -389,7 +390,7 @@ export function SettingsModal({
       )}
     </div>
   );
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, tint, setTint } = useTheme();
   const recentItemTextColor = recentItemStyle.textColor === 'auto'
     ? RECENT_ITEM_AUTO_COLORS[theme]
     : recentItemStyle.textColor;
@@ -1019,7 +1020,7 @@ export function SettingsModal({
                   onClick={() => setTheme(option)}
                   className={`relative rounded-lg border p-3 text-left transition-colors ${
                     selected
-                      ? 'border-cyan-400 bg-cyan-950/40 shadow-[0_0_0_1px_rgba(34,211,238,0.18)]'
+                      ? 'border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/25'
                       : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500 hover:bg-neutral-800/70'
                   }`}
                 >
@@ -1036,6 +1037,35 @@ export function SettingsModal({
                 </button>
               );
             })}
+          </div>
+
+          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
+                <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
+              </div>
+              <div role="radiogroup" aria-label={t.settings.accentTint} className="flex flex-wrap items-center gap-2">
+                {TINTS.map(item => {
+                  const selected = tint === item.id;
+                  const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={t.settings.tints[item.id]}
+                      onClick={() => setTint(item.id)}
+                      className={`h-7 w-7 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                        selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''
+                      }`}
+                      style={{ backgroundColor: swatch }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">

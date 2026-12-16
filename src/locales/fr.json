@@ -723,11 +723,23 @@
     },
     "gray": {
       "name": "Gris",
-      "description": "Nuances de gris raffinées dans toute l’interface."
+      "description": "Surfaces en nuances de gris raffinées avec votre accent."
     },
     "light": {
       "name": "Clair",
       "description": "Surface claire avec un contraste doux."
+    },
+    "accentTint": "Teinte d'accent",
+    "accentTintDescription": "Colore les boutons, les surbrillances et les contours de focus avec un autre accent. Choisissez Argent pour un gris monochrome.",
+    "tints": {
+      "cyan": "Cyan",
+      "teal": "Bleu-vert",
+      "blue": "Bleu",
+      "violet": "Violet",
+      "green": "Vert",
+      "amber": "Ambre",
+      "rose": "Rose",
+      "silver": "Argent"
     }
   },
   "toolbar": {
