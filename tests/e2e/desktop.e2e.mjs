@@ -95,6 +95,10 @@ function isStale(error) {
   return error instanceof WebDriverError && error.value?.error === 'stale element reference';
 }
 
+function isNoSuchWindow(error) {
+  return error instanceof WebDriverError && error.value?.error === 'no such window';
+}
+
 /**
  * The React tree re-renders between a WebDriver find and the command that uses
  * the element, which invalidates the handle. Every interaction that holds an
@@ -433,18 +437,24 @@ async function quitApp(session) {
   // command refuses while a transfer is running, so the chord is retried a few
   // times instead of assuming the first one landed.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await webdriver.execute('document.activeElement?.blur?.(); document.body.focus();');
-    await webdriver.performActions([{
-      type: 'key',
-      id: 'keyboard',
-      actions: [
-        { type: 'keyDown', value: KEYS.Alt },
-        { type: 'keyDown', value: KEYS.F4 },
-        { type: 'keyUp', value: KEYS.F4 },
-        { type: 'keyUp', value: KEYS.Alt },
-      ],
-    }]);
-    await webdriver.releaseActions();
+    // The window can close between two driver commands, so a closed-window
+    // error means the quit landed; the process check below decides.
+    try {
+      await webdriver.execute('document.activeElement?.blur?.(); document.body.focus();');
+      await webdriver.performActions([{
+        type: 'key',
+        id: 'keyboard',
+        actions: [
+          { type: 'keyDown', value: KEYS.Alt },
+          { type: 'keyDown', value: KEYS.F4 },
+          { type: 'keyUp', value: KEYS.F4 },
+          { type: 'keyUp', value: KEYS.Alt },
+        ],
+      }]);
+      await webdriver.releaseActions();
+    } catch (error) {
+      if (!isNoSuchWindow(error)) throw error;
+    }
     const exited = await waitFor(() => hasExited(), { timeoutMs: 8_000, label: 'the app to quit' }).then(() => true).catch(() => false);
     if (exited) return;
     log(`quit attempt ${attempt} did not close the app; retrying`);
