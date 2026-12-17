@@ -284,6 +284,13 @@ export function SettingsModal({
     folders: t.settings.foldersTab,
     shortcuts: t.settings.shortcutsTab,
   };
+  const settingsTabDescriptions: Record<SettingsTab, string> = {
+    general: t.settings.generalTabDescription,
+    appearance: t.settings.appearanceTabDescription,
+    navigation: t.settings.navigationTabDescription,
+    folders: t.settings.foldersTabDescription,
+    shortcuts: t.settings.shortcutsTabDescription,
+  };
   useEffect(() => {
     if (isOpen) {
       setPreserveSearchPref(readPreserveSearchPreference());
@@ -1004,6 +1011,12 @@ export function SettingsModal({
           <div id="settings-tab-panel" ref={contentRef} role={searchActive ? 'region' : 'tabpanel'} aria-label={searchActive ? t.settings.searchPlaceholder : undefined} aria-labelledby={searchActive ? undefined : 'settings-tab-' + tab} tabIndex={0} className={'min-h-0 min-w-0 flex-1 overflow-y-auto p-5 ' + (searchActive ? 'cyberfiles-settings-search-mode flex flex-col gap-4' : 'space-y-3')}>
             {searchActive && searchResultCount === 0 && (
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/50 px-4 py-8 text-center text-sm text-neutral-400">{t.settings.searchNoResults}</div>
+            )}
+            {!searchActive && (
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-neutral-100">{settingsTabLabels[tab]}</h3>
+                <p className="text-xs leading-snug text-neutral-400">{settingsTabDescriptions[tab]}</p>
+              </div>
             )}
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{t.settings.appearance}</div>
