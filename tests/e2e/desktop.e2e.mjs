@@ -924,7 +924,14 @@ async function runScenario({ profile, drivers }) {
       if (!renameEditor) log(`rename editor did not open on F2 attempt ${attempt}; retrying`);
     }
     if (!renameEditor) fail('the inline rename editor never opened after F2');
-    await typeIntoCss(session, `${SELECTORS.fileItem} form input[type="text"]`, [selectAllKeySequence(), 'e2e-renamed', KEYS.Enter], { label: 'the inline rename editor' });
+    // The Enter that commits the rename destroys the editor mid-command, so the
+    // driver can answer "element not interactable" for a rename that did land.
+    // Type the name, verify it, and commit with a global Enter instead.
+    const renameInput = `${SELECTORS.fileItem} form input[type="text"]`;
+    await typeIntoCss(session, renameInput, [selectAllKeySequence(), 'e2e-renamed'], { label: 'the inline rename editor' });
+    const pendingName = await webdriver.execute(`return document.querySelector('${renameInput}')?.value ?? null;`);
+    if (pendingName !== 'e2e-renamed') fail(`the rename editor holds "${pendingName}" instead of the new name`);
+    await pressKey(session, KEYS.Enter);
     const renamedFolder = path.join(profile.left, 'e2e-renamed');
     await waitForPathOnDisk(renamedFolder);
     await waitForPathGone(createdFolder);
