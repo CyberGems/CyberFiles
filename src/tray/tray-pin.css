@@ -291,8 +291,8 @@ body {
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  background: var(--pin-surface);
-  border: 1px solid rgba(var(--pin-accent-rgb), 0.45);
+  /* No tile or accent border behind the dragged icon: it read as a badge
+     that fought with the icon itself (same fix as the CyberSnap tip). */
   display: flex;
   align-items: center;
   justify-content: center;
