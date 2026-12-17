@@ -23,24 +23,30 @@ function createTarget() {
   return { props, target };
 }
 
-test('cyan is first and default, and silver is included', () => {
+test('cyan is first and default, and silver and coral are included', () => {
   assert.equal(DEFAULT_TINT, 'cyan');
   assert.equal(TINT_IDS[0], 'cyan');
   assert.equal(TINTS[0].id, 'cyan');
+  assert.ok(TINT_IDS.includes('coral'));
   assert.ok(TINT_IDS.includes('silver'));
   assert.equal(TINTS.length, TINT_IDS.length);
 });
 
 test('unknown tint ids fall back to cyan', () => {
-  for (const value of [undefined, null, '', 'magenta', 42, {}]) {
+  for (const value of [undefined, null, '', 'teal', 'magenta', 42, {}]) {
     assert.equal(normalizeTintId(value), 'cyan');
   }
+  assert.equal(normalizeTintId('coral'), 'coral');
   assert.equal(normalizeTintId('violet'), 'violet');
   assert.equal(normalizeTintId('silver'), 'silver');
 });
 
 test('applyAppTint honors tints in gray, clears default cyan on cyberfiles/light, and supports silver', () => {
   const { props, target } = createTarget();
+
+  applyAppTint(target, 'coral', 'cyberfiles');
+  assert.equal(target.dataset.tint, 'coral');
+  assert.ok(props.get('--color-cyan-400')?.includes('34)'));
 
   applyAppTint(target, 'rose', 'cyberfiles');
   assert.equal(target.dataset.tint, 'rose');
