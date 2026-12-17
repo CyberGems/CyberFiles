@@ -40,6 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebDriver, WebDriverError, KEYS, ELEMENT_KEY } from './webdriver.mjs';
+import { extractFromZip } from './zip.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const appExe = process.env.CYBERFILES_E2E_APP ?? path.join(repoRoot, 'src-tauri', 'target', 'debug', 'CyberFiles.exe');
@@ -92,6 +93,10 @@ function isNoSuchElement(error) {
 
 function isStale(error) {
   return error instanceof WebDriverError && error.value?.error === 'stale element reference';
+}
+
+function isNoSuchWindow(error) {
+  return error instanceof WebDriverError && error.value?.error === 'no such window';
 }
 
 /**
@@ -217,26 +222,6 @@ async function responseText(response) {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-async function expandZip(zipPath, destination) {
-  fs.mkdirSync(destination, { recursive: true });
-  execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${destination}' -Force`], { stdio: 'ignore' });
-}
-
-/** The first file with this name anywhere under `directory`. */
-function findFileRecursive(directory, fileName) {
-  if (!fs.existsSync(directory)) return null;
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const full = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      const found = findFileRecursive(full, fileName);
-      if (found) return found;
-    } else if (entry.name.toLowerCase() === fileName.toLowerCase()) {
-      return full;
-    }
-  }
-  return null;
-}
-
 function driverVersion(binary) {
   try {
     return execFileSync(binary, ['--version'], { encoding: 'utf8' }).trim();
@@ -284,14 +269,9 @@ async function ensureMsedgedriver() {
       for (const candidate of candidates) {
         try {
           await download(`https://msedgedriver.microsoft.com/${candidate}/edgedriver_win64.zip`, zipPath);
-          await expandZip(zipPath, path.dirname(cached));
+          const extracted = extractFromZip(zipPath, 'msedgedriver.exe', cached);
           fs.rmSync(zipPath, { force: true });
-          if (!fs.existsSync(cached)) {
-            // Expand-Archive can keep the archive's folder layout; accept it anywhere.
-            const extracted = findFileRecursive(path.dirname(cached), 'msedgedriver.exe');
-            if (extracted && extracted !== cached) fs.copyFileSync(extracted, cached);
-          }
-          if (fs.existsSync(cached)) {
+          if (extracted) {
             log(`msedgedriver version: ${driverVersion(cached)}`);
             return cached;
           }
@@ -311,7 +291,13 @@ async function ensureMsedgedriver() {
   try {
     const found = execFileSync('where', ['msedgedriver.exe'], { encoding: 'utf8' }).split(/\r?\n/)[0]?.trim();
     if (found && fs.existsSync(found)) {
-      log(`msedgedriver version: ${driverVersion(found)}`);
+      const driver = driverVersion(found);
+      const webViewMajor = version?.split('.')[0];
+      const driverMajor = /(\d+)\./.exec(driver)?.[1];
+      if (webViewMajor && driverMajor && driverMajor !== webViewMajor) {
+        log(`warning: msedgedriver ${driver} does not match WebView2 ${version}; session creation may fail`);
+      }
+      log(`msedgedriver version: ${driver}`);
       return found;
     }
   } catch {
@@ -451,18 +437,24 @@ async function quitApp(session) {
   // command refuses while a transfer is running, so the chord is retried a few
   // times instead of assuming the first one landed.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await webdriver.execute('document.activeElement?.blur?.(); document.body.focus();');
-    await webdriver.performActions([{
-      type: 'key',
-      id: 'keyboard',
-      actions: [
-        { type: 'keyDown', value: KEYS.Alt },
-        { type: 'keyDown', value: KEYS.F4 },
-        { type: 'keyUp', value: KEYS.F4 },
-        { type: 'keyUp', value: KEYS.Alt },
-      ],
-    }]);
-    await webdriver.releaseActions();
+    // The window can close between two driver commands, so a closed-window
+    // error means the quit landed; the process check below decides.
+    try {
+      await webdriver.execute('document.activeElement?.blur?.(); document.body.focus();');
+      await webdriver.performActions([{
+        type: 'key',
+        id: 'keyboard',
+        actions: [
+          { type: 'keyDown', value: KEYS.Alt },
+          { type: 'keyDown', value: KEYS.F4 },
+          { type: 'keyUp', value: KEYS.F4 },
+          { type: 'keyUp', value: KEYS.Alt },
+        ],
+      }]);
+      await webdriver.releaseActions();
+    } catch (error) {
+      if (!isNoSuchWindow(error)) throw error;
+    }
     const exited = await waitFor(() => hasExited(), { timeoutMs: 8_000, label: 'the app to quit' }).then(() => true).catch(() => false);
     if (exited) return;
     log(`quit attempt ${attempt} did not close the app; retrying`);

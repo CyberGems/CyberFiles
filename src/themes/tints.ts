@@ -1,6 +1,6 @@
 export const TINT_IDS = [
   'cyan',
-  'teal',
+  'coral',
   'blue',
   'violet',
   'green',
@@ -61,13 +61,13 @@ export const TINTS: readonly TintDefinition[] = [
     lightScale: buildOklchScale(LIGHT_LIGHTNESS_DEFAULT, [0.09, 0.1, 0.12, 0.14, 0.14, 0.13, 0.11, 0.08, 0.06, 0.025], 195),
   },
   {
-    id: 'teal',
-    swatchDark: '#2dd4bf',
-    swatchLight: '#0f766e',
-    trayDark: { accent: '#5eead4', accentRgb: '45, 212, 191', accentLight: '#2dd4bf' },
-    trayLight: { accent: '#0f766e', accentRgb: '15, 118, 110', accentLight: '#115e59' },
-    darkScale: buildOklchScale(DARK_LIGHTNESS, [0.045, 0.08, 0.125, 0.145, 0.135, 0.12, 0.1, 0.08, 0.065, 0.05], 175),
-    lightScale: buildOklchScale(LIGHT_LIGHTNESS_DEFAULT, [0.085, 0.095, 0.115, 0.13, 0.13, 0.12, 0.105, 0.08, 0.06, 0.025], 175),
+    id: 'coral',
+    swatchDark: '#fb7b54',
+    swatchLight: '#c24924',
+    trayDark: { accent: '#fca58a', accentRgb: '251, 123, 84', accentLight: '#fb7b54' },
+    trayLight: { accent: '#c24924', accentRgb: '194, 73, 36', accentLight: '#a93d1c' },
+    darkScale: buildOklchScale(DARK_LIGHTNESS, [0.045, 0.08, 0.125, 0.155, 0.16, 0.145, 0.125, 0.1, 0.08, 0.06], 34),
+    lightScale: buildOklchScale(LIGHT_LIGHTNESS_DEFAULT, [0.09, 0.11, 0.13, 0.15, 0.15, 0.14, 0.12, 0.095, 0.075, 0.025], 34),
   },
   {
     id: 'blue',
