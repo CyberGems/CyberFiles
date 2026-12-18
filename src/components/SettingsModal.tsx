@@ -1123,7 +1123,7 @@ export function SettingsModal({
 
           </div>
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
+          <div data-settings-search-unit className="pt-4">
             <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.language}</div>
             <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
             <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
@@ -1348,7 +1348,7 @@ export function SettingsModal({
           </div>
           </div>
           <div data-settings-tab-content="shortcuts" hidden={!searchActive && tab !== 'shortcuts'} className="space-y-3">
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
+          <div data-settings-search-unit className="pt-4">
             <div className="flex items-start gap-2">
               <Keyboard className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-300" />
               <div>
@@ -1789,7 +1789,7 @@ export function SettingsModal({
 
           </div>
           <div data-settings-tab-content="navigation" hidden={!searchActive && tab !== 'navigation'} className="space-y-3">
-          <div ref={tabSettingsRef} className="border-t border-neutral-800 pt-4">
+          <div ref={tabSettingsRef} className="pt-4">
             <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.navigationSection}</div>
             <div className="space-y-2">
               <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
