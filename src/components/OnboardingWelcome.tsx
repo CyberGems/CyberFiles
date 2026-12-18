@@ -233,7 +233,8 @@ export function OnboardingWelcome({
         aria-modal="true"
         aria-labelledby="welcome-title"
         data-onboarding-step={step}
-        className="flex max-h-[calc(100vh-32px)] w-full max-w-[600px] flex-col overflow-hidden rounded-2xl border border-neutral-700/80 bg-[var(--cyberfiles-dialog-background)] shadow-[0_24px_80px_rgba(0,0,0,0.6)] outline-none"
+        style={{ height: 'min(664px, calc(100vh - 32px))' }}
+        className="flex w-full max-w-[600px] flex-col overflow-hidden rounded-2xl border border-neutral-700/80 bg-[var(--cyberfiles-dialog-background)] shadow-[0_24px_80px_rgba(0,0,0,0.6)] outline-none"
       >
         <header className="flex items-start justify-between gap-3 border-b border-neutral-800 px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
