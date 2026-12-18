@@ -87,6 +87,26 @@ jobs:
       - name: Window state reader
         run: npm run window:state
 
+  installer:
+    name: Installer startup hook (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # The harness compiles the real NSIS hook and drives its page with Win32
+      # messages; it needs only Node and makensis, not an app build.
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
+
+      - name: Test the NSIS startup hook in isolation
+        run: npm run test:installer
+
   # The end-to-end test drives the real desktop app through tauri-driver and
   # msedgedriver, so it needs a Windows desktop session and a debug build of
   # the Tauri binary. It runs in its own job to keep the fast validate job fast,
