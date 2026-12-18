@@ -71,6 +71,7 @@ const SELECTORS = {
 const CONFIG_IDENTIFIER = 'com.cybergems.cyberfiles';
 const WINDOW_STATE_FILE = 'cyberfiles-window.json';
 const RECOVERY_SNAPSHOT_FILE = 'cyberfiles-recovery.json';
+const ONBOARDING_STATE_FILE = 'cyberfiles-onboarding.json';
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
@@ -842,8 +843,8 @@ async function runScenario({ profile, drivers }) {
   try {
     const { webdriver } = session;
 
-    // 0. Onboarding dismissed with Escape, settings seeded (same setup
-    // contract as desktop.e2e.mjs; setup only, asserted flow starts below).
+    // 0. Onboarding arrows work from the step heading, Escape completes the
+    // first run, and the native settings file keeps it closed across reload.
     await waitFor(async () => {
       try {
         return await webdriver.findElement(SELECTORS.onboarding);
@@ -852,6 +853,15 @@ async function runScenario({ profile, drivers }) {
         throw error;
       }
     }, { timeoutMs: 15_000, label: 'the onboarding dialog on first run' });
+    const onboardingInfo = await activeInfo(session);
+    if (!onboardingInfo.inDialog) fail(`initial focus was not inside onboarding: ${JSON.stringify(onboardingInfo)}`);
+    const onboardingStep = () => webdriver.execute(`
+      return document.querySelector('${SELECTORS.onboarding}')?.getAttribute('data-onboarding-step') ?? null;
+    `);
+    await pressKey(session, KEYS.ArrowRight);
+    await waitFor(async () => (await onboardingStep()) === '1', { timeoutMs: 10_000, label: 'ArrowRight to move onboarding to step 2' });
+    await pressKey(session, KEYS.ArrowRight);
+    await waitFor(async () => (await onboardingStep()) === '2', { timeoutMs: 10_000, label: 'ArrowRight to move onboarding to step 3' });
     await pressKey(session, KEYS.Escape);
     await waitFor(async () => {
       try {
@@ -862,8 +872,15 @@ async function runScenario({ profile, drivers }) {
         throw error;
       }
     }, { label: 'onboarding to close' });
+    const onboardingPath = path.join(profile.appdata, CONFIG_IDENTIFIER, ONBOARDING_STATE_FILE);
+    await waitFor(() => {
+      try {
+        return JSON.parse(fs.readFileSync(onboardingPath, 'utf8')).completed === true;
+      } catch {
+        return false;
+      }
+    }, { label: 'the native onboarding completion flag to be saved' });
     await webdriver.execute(`
-      localStorage.setItem('cyberfiles_onboarding_complete', 'true');
       localStorage.setItem('cyberfiles_auto_save_workspace_v1', 'true');
       localStorage.setItem('cyberfiles_startup_behavior_v1', 'home');
     `);
@@ -876,6 +893,15 @@ async function runScenario({ profile, drivers }) {
         throw error;
       }
     }, { timeoutMs: 60_000, label: 'the interface to render after the seed reload' });
+    await waitFor(async () => {
+      try {
+        await webdriver.findElement(SELECTORS.onboarding);
+        return false;
+      } catch (error) {
+        if (isNoSuchElement(error)) return true;
+        throw error;
+      }
+    }, { label: 'onboarding to stay closed after the native completion reload' });
     log('onboarding dismissed and scenario settings seeded');
 
     // 1. Navigate the active pane to the seeded folder (mouse setup: the
@@ -1029,6 +1055,44 @@ async function runScenario({ profile, drivers }) {
       return current.tag !== 'BODY' && current.inActivePane ? current : null;
     }, { timeoutMs: 10_000, label: 'focus to be restored into the active pane after Settings' });
     log('Settings closed with Escape and restored focus into the active pane');
+
+    // 11b. Replay from Settings > General Welcome guide: the row reopens the
+    // wizard without resetting the workspace, arrows move steps, Escape closes.
+    await clickFileRow(session, 'left-seed.txt');
+    await pressChord(session, KB_KEYS.Control, ',');
+    await waitForDialog(session, 'Settings after Ctrl+, for the welcome guide');
+    const replayOpened = await webdriver.execute(`
+      const row = document.querySelector('[data-settings-welcome-guide]');
+      if (!row) return false;
+      row.click();
+      return true;
+    `);
+    if (!replayOpened) fail('Settings > General did not render the welcome guide row');
+    await waitFor(async () => {
+      try {
+        return await webdriver.findElement(SELECTORS.onboarding);
+      } catch (error) {
+        if (isNoSuchElement(error)) return null;
+        throw error;
+      }
+    }, { timeoutMs: 15_000, label: 'the welcome guide replay to open' });
+    await waitFor(async () => (await onboardingStep()) === '0', { timeoutMs: 10_000, label: 'replay to start at step 1' });
+    await pressKey(session, KEYS.ArrowRight);
+    await waitFor(async () => (await onboardingStep()) === '1', { timeoutMs: 10_000, label: 'ArrowRight to move the replay to step 2' });
+    await pressKey(session, KEYS.ArrowRight);
+    await waitFor(async () => (await onboardingStep()) === '2', { timeoutMs: 10_000, label: 'ArrowRight to move the replay to step 3' });
+    await pressKey(session, KEYS.Escape);
+    await waitForNoDialog(session, 'the welcome guide replay to close after Escape');
+    const afterReplay = await webdriver.execute(`
+      return {
+        autoSave: localStorage.getItem('cyberfiles_auto_save_workspace_v1'),
+        pane: Boolean(document.querySelector('[data-active-pane="true"]')),
+      };
+    `);
+    if (afterReplay?.autoSave !== 'true' || !afterReplay.pane) {
+      fail(`replay reset the workspace or settings: ${JSON.stringify(afterReplay)}`);
+    }
+    log('welcome guide reopened from Settings, moved with arrows and closed without resetting the workspace');
 
     // 12. Clean quit with Alt+F4, as in desktop.e2e.mjs.
     await quitApp(session);

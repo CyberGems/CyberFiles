@@ -89,6 +89,7 @@
       "nsis": {
         "installMode": "both",
         "installerHooks": "installer.nsh",
+        "template": "installer.nsi",
         "displayLanguageSelector": true,
         "sidebarImage": "icons/installerSidebar.bmp",
         "headerImage": "icons/installerHeader.bmp",

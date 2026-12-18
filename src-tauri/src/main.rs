@@ -87,6 +87,7 @@ struct GlobalShortcutState {
 
 const APP_IDENTIFIER: &str = "com.cybergems.cyberfiles";
 const INSTANCE_PREFERENCES_FILE: &str = "cyberfiles-instance-preferences.json";
+const ONBOARDING_STATE_FILE: &str = "cyberfiles-onboarding.json";
 const PORTABLE_MODE_MARKER: &str = "portable.mode";
 const PORTABLE_DATA_DIRECTORY: &str = "CyberFiles_Data";
 
@@ -434,6 +435,40 @@ fn save_instance_preferences(path: &Path, preferences: &InstancePreferences) -> 
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let contents = serde_json::to_vec(preferences).map_err(|error| error.to_string())?;
     fs::write(path, contents).map_err(|error| error.to_string())
+}
+
+#[derive(Clone, Deserialize, Serialize, Default)]
+struct OnboardingState {
+    completed: bool,
+}
+
+fn onboarding_state_path() -> Result<PathBuf, String> {
+    resolve_app_config_directory().map(|directory| directory.join(ONBOARDING_STATE_FILE))
+}
+
+fn parse_onboarding_completed(contents: &[u8]) -> bool {
+    serde_json::from_slice::<OnboardingState>(contents)
+        .map(|state| state.completed)
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+fn get_onboarding_completed() -> bool {
+    let Ok(path) = onboarding_state_path() else {
+        return false;
+    };
+    fs::read(path)
+        .map(|contents| parse_onboarding_completed(&contents))
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_onboarding_completed(completed: bool) -> Result<bool, String> {
+    let path = onboarding_state_path()?;
+    let contents = serde_json::to_vec(&OnboardingState { completed })
+        .map_err(|error| error.to_string())?;
+    atomic_write_file(&path, &contents)?;
+    Ok(completed)
 }
 
 fn instance_preferences_status(preferences: &InstancePreferences) -> InstancePreferencesStatus {
@@ -11778,6 +11813,8 @@ fn main() {
             set_global_shortcut_settings,
             get_instance_preferences,
             set_instance_preferences,
+            get_onboarding_completed,
+            set_onboarding_completed,
             write_recovery_snapshot,
             read_recovery_snapshot,
             clear_recovery_snapshot,
@@ -12787,5 +12824,18 @@ mod tray_language_tests {
         let json = serde_json::to_value(&snapshot).expect("the snapshot serializes");
         assert_eq!(json["language"], languages::DEFAULT_LANGUAGE);
         assert!(json.get("english").is_none());
+    }
+}
+
+#[cfg(test)]
+mod onboarding_state_tests {
+    use super::parse_onboarding_completed;
+
+    #[test]
+    fn a_completed_state_round_trips_and_bad_files_read_as_pending() {
+        assert!(parse_onboarding_completed(br#"{"completed":true}"#));
+        assert!(!parse_onboarding_completed(br#"{"completed":false}"#));
+        assert!(!parse_onboarding_completed(b""));
+        assert!(!parse_onboarding_completed(b"not json"));
     }
 }

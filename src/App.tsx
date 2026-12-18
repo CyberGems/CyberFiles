@@ -156,6 +156,7 @@ import { AUTO_CHECK_INTERVAL_MS, checkForUpdate, getAutoCheckUpdates, getNotifie
 import { readStoredLanguage } from './locales/LanguageContext';
 import { resolveLanguage } from './locales/languages';
 import { translations, type Language } from './locales/translations';
+import { loadOnboardingCompleted } from './utils/onboardingState';
 
 const AboutModal = lazyWithRetry(() => import('./components/AboutModal').then(module => ({ default: module.AboutModal })));
 const UpdateModal = lazyWithRetry(() => import('./components/UpdateModal').then(module => ({ default: module.UpdateModal })));
@@ -170,7 +171,6 @@ const SettingsModal = lazyWithRetry(() => import('./components/SettingsModal').t
 const OnboardingWelcome = lazyWithRetry(() => import('./components/OnboardingWelcome').then(module => ({ default: module.OnboardingWelcome })));
 const RecoveryModal = lazyWithRetry(() => import('./components/RecoveryModal').then(module => ({ default: module.RecoveryModal })));
 const FilePane = lazyWithRetry(() => import('./components/FilePane').then(module => ({ default: module.FilePane })));
-const ONBOARDING_STORAGE_KEY = 'cyberfiles_onboarding_complete';
 const CLOSE_BEHAVIOR_STORAGE_KEY = 'cyberfiles_close_behavior';
 // Flat view reads every subfolder recursively, so ask for confirmation once a
 // folder is large enough for an accidental click to be expensive.
@@ -1631,15 +1631,6 @@ export default function App() {
     };
   }, [refreshRecycleBinStatus]);
 
-  const completeOnboarding = useCallback(() => {
-    setIsOnboardingOpen(false);
-    try {
-      window.localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-    } catch {
-      // The welcome flow still works when browser storage is unavailable.
-    }
-  }, []);
-
   // Left Pane State & Tabs
   const [leftTabs, setLeftTabs] = useState<TabState[]>([
     ...restoreSessionTabs(initialSessionSnapshot, 'left', t.sidebar.thisPc, t.sidebar.recycleBinTitle, t.sidebar.recentsTitle, t.sidebar.network, savedFolderStyles),
@@ -1755,13 +1746,24 @@ export default function App() {
      gates everything), then opens the tray-or-quit dialog. The ref bridges the
      onCloseRequested listener to callbacks defined later in the render. */
   const requestCloseDialogGateRef = useRef<() => void>(() => {});
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => {
-    try {
-      return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) !== 'true';
-    } catch {
-      return true;
-    }
-  });
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [onboardingResolved, setOnboardingResolved] = useState(false);
+  const onboardingReplayRef = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    void loadOnboardingCompleted().then(completed => {
+      if (cancelled) return;
+      setIsOnboardingOpen(!completed);
+      setOnboardingResolved(true);
+    }).catch(() => {
+      if (cancelled) return;
+      setIsOnboardingOpen(true);
+      setOnboardingResolved(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [pendingDeleteItems, setPendingDeleteItems] = useState<FileItem[]>([]);
   /* Whether the dialog opens with the permanent checkbox already ticked (Shift+Del). */
   const [pendingDeletePermanent, setPendingDeletePermanent] = useState(false);
@@ -1826,7 +1828,7 @@ export default function App() {
   const shouldMountOnboardingModal = useKeepModalMountedAfterFirstOpen(isOnboardingOpen);
   const trayPinAutoScheduledRef = useRef(false);
   useEffect(() => {
-    if (!isTauriDesktop() || isOnboardingOpen || trayPinAutoScheduledRef.current) return;
+    if (!isTauriDesktop() || !onboardingResolved || isOnboardingOpen || trayPinAutoScheduledRef.current) return;
     let seen = false;
     try {
       seen = window.localStorage.getItem('cyberfiles_tray_pin_tip_seen') === 'true';
@@ -1844,7 +1846,7 @@ export default function App() {
       void invoke('show_tray_pin_tip', { automatic: true }).catch(() => {});
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [isOnboardingOpen]);
+  }, [isOnboardingOpen, onboardingResolved]);
   const shouldMountConfirmActionModal = useKeepModalMountedAfterFirstOpen(
     pendingDeleteItems.length > 0 || isEmptyRecycleBinConfirmOpen || isFlatViewConfirmOpen,
   );
@@ -4760,7 +4762,6 @@ export default function App() {
   }, [folderStyleLocked, savedFolderStyles]);
 
   const activateSystemHome = useCallback(() => {
-    completeOnboarding();
     if (!isTauriDesktop()) return;
 
     systemHomeWorkspace.current = true;
@@ -4775,7 +4776,14 @@ export default function App() {
     setQuickAccess([]);
     openWorkspaceRoot(SYSTEM_HOME_PATH, t.sidebar.thisPc);
     void refreshSystemHome();
-  }, [completeOnboarding, openWorkspaceRoot, refreshSystemHome, t.sidebar.thisPc]);
+  }, [openWorkspaceRoot, refreshSystemHome, t.sidebar.thisPc]);
+
+  const closeOnboarding = useCallback(() => {
+    const replay = onboardingReplayRef.current;
+    onboardingReplayRef.current = false;
+    setIsOnboardingOpen(false);
+    if (!replay) activateSystemHome();
+  }, [activateSystemHome]);
 
   const handleNavigateBack = useCallback((targetPane: 'left' | 'right' = activePane) => {
     const tabs = targetPane === 'left' ? leftTabs : rightTabs;
@@ -9839,6 +9847,7 @@ export default function App() {
             onShowOnboarding={() => {
               setIsSettingsOpen(false);
               setFocusTabSettingsRequest(0);
+              onboardingReplayRef.current = true;
               setIsOnboardingOpen(true);
             }}
           />
@@ -9877,8 +9886,7 @@ export default function App() {
         <Suspense fallback={null}>
           <OnboardingWelcome
             isOpen={isOnboardingOpen}
-            onContinue={activateSystemHome}
-            onSkip={activateSystemHome}
+            onComplete={closeOnboarding}
             folderStyleLocked={folderStyleLocked}
             onFolderStyleLockedChange={handleFolderStyleLockChange}
             startupBehavior={startupBehavior}

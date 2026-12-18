@@ -2401,6 +2401,20 @@ export function SettingsModal({
           {/* The old card here was a paragraph listing every preference; it said nothing a user
               could act on. The space now holds the action the list was standing in for. */}
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.welcomeGuideTitle}</div>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
+              <p className="min-w-0">{t.settings.welcomeGuideDescription}</p>
+              <button
+                type="button"
+                data-settings-welcome-guide
+                onClick={onShowOnboarding}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 py-1.5 text-[11px] text-neutral-200 transition-colors hover:border-cyan-700 hover:text-cyan-200"
+              >
+                {t.settings.showOnboarding}
+              </button>
+            </div>
+          </div>
+          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
             <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.resetSection}</div>
             <div data-settings-search-unit className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <p className="min-w-0">{t.settings.resetDescription}</p>
@@ -2428,9 +2442,6 @@ export function SettingsModal({
                 <Info className="h-3.5 w-3.5" />
                 {t.about.title}
               </button>
-            <button onClick={onShowOnboarding} className="text-xs text-neutral-400 underline-offset-4 transition-colors hover:text-cyan-300 hover:underline">
-            {t.settings.showOnboarding}
-            </button>
           </div>
           <DialogButton size="compact" shortcut="Esc" aria-keyshortcuts="Escape" onClick={onClose}>
             {t.settings.close}

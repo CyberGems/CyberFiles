@@ -61,6 +61,7 @@ const SELECTORS = {
 const CONFIG_IDENTIFIER = 'com.cybergems.cyberfiles';
 const WINDOW_STATE_FILE = 'cyberfiles-window.json';
 const RECOVERY_SNAPSHOT_FILE = 'cyberfiles-recovery.json';
+const ONBOARDING_STATE_FILE = 'cyberfiles-onboarding.json';
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
@@ -762,17 +763,23 @@ async function runScenario({ profile, drivers }) {
         throw error;
       }
     }, { label: 'onboarding to close' });
+    const onboardingPath = path.join(profile.appdata, CONFIG_IDENTIFIER, ONBOARDING_STATE_FILE);
+    await waitFor(() => {
+      try {
+        return JSON.parse(fs.readFileSync(onboardingPath, 'utf8')).completed === true;
+      } catch {
+        return false;
+      }
+    }, { label: 'the native onboarding completion flag to be saved' });
 
     const seeded = await webdriver.execute(`
-      localStorage.setItem('cyberfiles_onboarding_complete', 'true');
       localStorage.setItem('cyberfiles_auto_save_workspace_v1', 'true');
       localStorage.setItem('cyberfiles_startup_behavior_v1', 'home');
       return {
-        onboarding: localStorage.getItem('cyberfiles_onboarding_complete'),
         autoSave: localStorage.getItem('cyberfiles_auto_save_workspace_v1'),
       };
     `);
-    if (seeded?.onboarding !== 'true' || seeded?.autoSave !== 'true') {
+    if (seeded?.autoSave !== 'true') {
       fail(`could not seed the profile settings: ${JSON.stringify(seeded)}`);
     }
     // The React state reads these at mount, so the page is reloaded once.
@@ -785,6 +792,15 @@ async function runScenario({ profile, drivers }) {
         throw error;
       }
     }, { timeoutMs: 60_000, label: 'the interface to render after the seed reload' });
+    await waitFor(async () => {
+      try {
+        await webdriver.findElement(SELECTORS.onboarding);
+        return false;
+      } catch (error) {
+        if (isNoSuchElement(error)) return true;
+        throw error;
+      }
+    }, { label: 'onboarding to stay closed after the native completion reload' });
     log('onboarding dismissed and scenario settings seeded');
 
     // 1. Navigate the active pane to the seeded folder through the address bar.

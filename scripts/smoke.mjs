@@ -508,3 +508,34 @@ if (windowStateSmoke.length) {
   process.exit(1);
 }
 console.log('SMOKE PASS the app and the state reader agree on the file name and fields');
+
+// The installer owns the initial Start with Windows opt-in and writes the
+// same Run value and command as the app (src-tauri/src/main.rs set_autostart).
+const installerSmoke = [];
+const nsisConfig = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8')).bundle?.windows?.nsis ?? {};
+if (nsisConfig.template !== 'installer.nsi') {
+  installerSmoke.push('tauri.conf.json no longer points nsis.template at installer.nsi');
+}
+const installerTemplate = fs.readFileSync('src-tauri/installer.nsi', 'utf8');
+if (!installerTemplate.includes('CYBERFILES_STARTUP_PAGE')) {
+  installerSmoke.push('installer.nsi no longer inserts the CYBERFILES_STARTUP_PAGE hook');
+}
+const installerHook = fs.readFileSync('src-tauri/installer.nsh', 'utf8');
+for (const required of [
+  '!macro CYBERFILES_STARTUP_PAGE',
+  'CYBERFILES_START_WITH_WINDOWS',
+  '!define CYBERFILES_RUN_VALUE "CyberFiles"',
+  'WriteRegStr HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}"',
+  'DeleteRegValue HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}"',
+  '--startup',
+]) {
+  if (!installerHook.includes(required)) {
+    installerSmoke.push(`installer.nsh lost the startup registration piece: ${required}`);
+  }
+}
+if (installerSmoke.length) {
+  console.error('SMOKE FAIL installer startup contract:');
+  for (const problem of installerSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS installer startup page and Run registration wiring');
