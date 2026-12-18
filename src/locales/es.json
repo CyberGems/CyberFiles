@@ -745,7 +745,12 @@
       "amber": "Ámbar",
       "rose": "Rosa",
       "silver": "Plata"
-    }
+    },
+    "languageSectionDescription": "Elige el idioma de la interfaz.",
+    "interfaceSectionDescription": "Avisos de notificación, insignia de operaciones y duración de los avisos.",
+    "instancesSectionDescription": "Si CyberFiles puede ejecutarse como varias ventanas o instancias.",
+    "windowsIntegrationSectionDescription": "Iniciar con Windows e iniciar minimizado.",
+    "deletionSectionDescription": "Confirmación y borrado permanente predeterminados."
   },
   "closeWindow": {
     "title": "Cerrar CyberFiles",

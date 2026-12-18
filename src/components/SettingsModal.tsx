@@ -1125,6 +1125,7 @@ export function SettingsModal({
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{t.settings.language}</div>
+            <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
             <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
               {LANGUAGE_OPTIONS.map(option => (
                 <button key={option.value} onClick={() => setLanguage(option.value)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${language === option.value ? 'bg-cyan-950 text-cyan-200' : 'text-neutral-400 hover:text-neutral-100'}`}>{option.label}</button>
@@ -1242,6 +1243,7 @@ export function SettingsModal({
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
           <div className="border-t border-neutral-800 pt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.interfaceSection}</div>
+            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.interfaceSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -1410,6 +1412,7 @@ export function SettingsModal({
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.instancesSection}</div>
+            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.instancesSectionDescription}</p>
             <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <label className={`flex items-center gap-2 ${instancePreferencesSupported ? 'cursor-pointer text-neutral-200' : 'text-neutral-500'}`}>
                   <input
@@ -1436,6 +1439,7 @@ export function SettingsModal({
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.windowsIntegrationSection}</div>
+            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.windowsIntegrationSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -1747,6 +1751,7 @@ export function SettingsModal({
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.deletionSection}</div>
+            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.deletionSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
                 <label className="flex cursor-pointer items-start gap-2.5">

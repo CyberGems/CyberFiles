@@ -745,7 +745,12 @@
       "amber": "Ambre",
       "rose": "Rose",
       "silver": "Argent"
-    }
+    },
+    "languageSectionDescription": "Choisissez la langue de l’interface.",
+    "interfaceSectionDescription": "Bannières de notification, badge d’opérations et durée d’affichage.",
+    "instancesSectionDescription": "Si CyberFiles peut fonctionner en plusieurs fenêtres ou instances.",
+    "windowsIntegrationSectionDescription": "Démarrer avec Windows et démarrer minimisé.",
+    "deletionSectionDescription": "Confirmation et suppression définitive par défaut."
   },
   "toolbar": {
     "navigation": "Navigation",

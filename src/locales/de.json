@@ -745,7 +745,12 @@
       "amber": "Bernstein",
       "rose": "Rosé",
       "silver": "Silber"
-    }
+    },
+    "languageSectionDescription": "Wähle die Sprache der Oberfläche.",
+    "interfaceSectionDescription": "Benachrichtigungsbanner, Vorgangsanzeige und Anzeigedauer.",
+    "instancesSectionDescription": "Ob CyberFiles als mehrere Fenster oder Instanzen laufen kann.",
+    "windowsIntegrationSectionDescription": "Mit Windows starten und minimiert starten.",
+    "deletionSectionDescription": "Bestätigung und dauerhaftes Löschen als Standard."
   },
   "closeWindow": {
     "title": "CyberFiles schließen",

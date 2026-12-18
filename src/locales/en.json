@@ -745,7 +745,12 @@
       "amber": "Amber",
       "rose": "Rose",
       "silver": "Silver"
-    }
+    },
+    "languageSectionDescription": "Choose the language of the interface.",
+    "interfaceSectionDescription": "Notification banners, operation badge, and toast duration.",
+    "instancesSectionDescription": "Whether CyberFiles can run as several windows or instances.",
+    "windowsIntegrationSectionDescription": "Start with Windows and start minimized.",
+    "deletionSectionDescription": "Confirmation and permanent delete defaults."
   },
   "closeWindow": {
     "title": "Close CyberFiles",
