@@ -240,8 +240,8 @@ test('the summary counts what the narrower checks report', () => {
   assert.equal(summary.shapesCompared, 77);
   assert.equal(summary.shapesSkipped, 21);
   assert.equal(summary.recoveryCommands, 4);
-  assert.equal(summary.eventsEmitted, 16);
-  assert.equal(summary.eventsListened, 17);
+  assert.equal(summary.eventsEmitted, 17);
+  assert.equal(summary.eventsListened, 18);
   assert.deepEqual(summary.eventsUnheard, []);
   assert.equal(summary.responseStructs, 33);
 });

@@ -539,3 +539,29 @@ if (installerSmoke.length) {
   process.exit(1);
 }
 console.log('SMOKE PASS installer startup page and Run registration wiring');
+
+// Tray Help owns a Keyboard shortcuts item that restores the main window and
+// asks the renderer to open the dedicated shortcuts modal. The Rust event and
+// the renderer listener are easy to rename on one side only.
+const trayShortcutSmoke = [];
+const trayMenuSource = fs.readFileSync('src/tray/TrayMenu.tsx', 'utf8');
+const helpFlyoutStart = trayMenuSource.indexOf('id="flyout-help"');
+const helpFlyoutEnd = trayMenuSource.indexOf('id="flyout-suite"', helpFlyoutStart);
+const helpFlyoutSource = helpFlyoutStart >= 0 && helpFlyoutEnd > helpFlyoutStart
+  ? trayMenuSource.slice(helpFlyoutStart, helpFlyoutEnd)
+  : '';
+if (!/runAction\('shortcuts'\)/.test(helpFlyoutSource) || !/\{t\.shortcuts\}/.test(helpFlyoutSource)) {
+  trayShortcutSmoke.push('src/tray/TrayMenu.tsx Help flyout lost the localized shortcuts item');
+}
+if (!/"shortcuts"\s*=>\s*\{\s*reveal_main_window\(&app\);\s*let _ = app\.emit\("tray-open-shortcuts", \(\)\);\s*\}/.test(mainRustSource)) {
+  trayShortcutSmoke.push('src-tauri/src/main.rs no longer handles shortcuts by revealing the window and emitting tray-open-shortcuts');
+}
+if (!/listen\('tray-open-shortcuts', \(\) => setIsShortcutsOpen\(true\)\)/.test(appSource)) {
+  trayShortcutSmoke.push('src/App.tsx no longer opens KeyboardShortcutsModal for tray-open-shortcuts');
+}
+if (trayShortcutSmoke.length) {
+  console.error('SMOKE FAIL tray Help shortcuts wiring:');
+  for (const problem of trayShortcutSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS tray Help opens the keyboard shortcuts modal');

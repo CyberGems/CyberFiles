@@ -5677,6 +5677,10 @@ export default function App() {
       if (cancelled) stop();
       else stops.push(stop);
     });
+    void listen('tray-open-shortcuts', () => setIsShortcutsOpen(true)).then(stop => {
+      if (cancelled) stop();
+      else stops.push(stop);
+    });
     return () => {
       cancelled = true;
       stops.forEach(stop => stop());
