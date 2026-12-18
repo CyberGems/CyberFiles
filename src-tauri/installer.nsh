@@ -14,6 +14,10 @@
 !define CYBERFILES_INSTALLER_NSH
 
 !include LogicLib.nsh
+!include nsDialogs.nsh
+
+!define CYBERFILES_RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define CYBERFILES_RUN_VALUE "CyberFiles"
 
 ; Localized installer texts. NSIS language IDs: 1033 = English, 1034 = Spanish,
 ; 1031 = German, 1036 = French, 1040 = Italian, 1046 = Portuguese (Brazil).
@@ -38,6 +42,74 @@ LangString CYBERFILES_LANGDLL_INFO 1036 "Choisissez la langue de l'installateur.
 LangString CYBERFILES_LANGDLL_INFO 1040 "Scegli la lingua del programma di installazione.$\r$\nVale solo per il programma di installazione."
 LangString CYBERFILES_LANGDLL_INFO 1046 "Selecione o idioma do instalador.$\r$\nAplica-se apenas ao instalador."
 !define MUI_LANGDLL_INFO "$(CYBERFILES_LANGDLL_INFO)"
+
+LangString CYBERFILES_STARTUP_TITLE 1033 "Startup options"
+LangString CYBERFILES_STARTUP_TITLE 1034 "Opciones de inicio"
+LangString CYBERFILES_STARTUP_TITLE 1031 "Startoptionen"
+LangString CYBERFILES_STARTUP_TITLE 1036 "Options de démarrage"
+LangString CYBERFILES_STARTUP_TITLE 1040 "Opzioni di avvio"
+LangString CYBERFILES_STARTUP_TITLE 1046 "Opções de inicialização"
+
+LangString CYBERFILES_STARTUP_SUBTITLE 1033 "Choose how CyberFiles starts"
+LangString CYBERFILES_STARTUP_SUBTITLE 1034 "Elige cómo se inicia CyberFiles"
+LangString CYBERFILES_STARTUP_SUBTITLE 1031 "Wähle, wie CyberFiles startet"
+LangString CYBERFILES_STARTUP_SUBTITLE 1036 "Choisissez le démarrage de CyberFiles"
+LangString CYBERFILES_STARTUP_SUBTITLE 1040 "Scegli come avviare CyberFiles"
+LangString CYBERFILES_STARTUP_SUBTITLE 1046 "Escolha como o CyberFiles inicia"
+
+LangString CYBERFILES_START_WITH_WINDOWS 1033 "Start CyberFiles with Windows"
+LangString CYBERFILES_START_WITH_WINDOWS 1034 "Iniciar CyberFiles con Windows"
+LangString CYBERFILES_START_WITH_WINDOWS 1031 "CyberFiles mit Windows starten"
+LangString CYBERFILES_START_WITH_WINDOWS 1036 "Lancer CyberFiles avec Windows"
+LangString CYBERFILES_START_WITH_WINDOWS 1040 "Avvia CyberFiles con Windows"
+LangString CYBERFILES_START_WITH_WINDOWS 1046 "Iniciar o CyberFiles com o Windows"
+
+LangString CYBERFILES_START_WITH_WINDOWS_DESC 1033 "Launch CyberFiles in the background when you sign in to Windows. You can change this later in Settings."
+LangString CYBERFILES_START_WITH_WINDOWS_DESC 1034 "Abre CyberFiles en segundo plano al iniciar sesión en Windows. Puedes cambiar esto más adelante en Configuración."
+LangString CYBERFILES_START_WITH_WINDOWS_DESC 1031 "Startet CyberFiles im Hintergrund, wenn du dich bei Windows anmeldest. Du kannst dies später in den Einstellungen ändern."
+LangString CYBERFILES_START_WITH_WINDOWS_DESC 1036 "Lance CyberFiles en arrière-plan à l'ouverture de votre session Windows. Vous pourrez modifier ce choix plus tard dans Paramètres."
+LangString CYBERFILES_START_WITH_WINDOWS_DESC 1040 "Avvia CyberFiles in background quando accedi a Windows. Puoi modificare questa scelta più tardi in Impostazioni."
+LangString CYBERFILES_START_WITH_WINDOWS_DESC 1046 "Inicia o CyberFiles em segundo plano quando você entra no Windows. Você pode alterar isso mais tarde em Configurações."
+
+; The installer owns the initial Start with Windows opt-in. The page mirrors
+; an existing Run entry on an in-place upgrade, is skipped for passive/update
+; installs so updates preserve the current state, and writes the same command
+; the app writes in set_autostart. Uninstall removes the entry in
+; NSIS_HOOK_POSTUNINSTALL. Inserted by src-tauri/installer.nsi.
+!macro CYBERFILES_STARTUP_PAGE
+  Var CyberFilesStartWithWindowsCheckbox
+  Var CyberFilesStartWithWindowsState
+  Var CyberFilesStartupPageShown
+  Page custom CyberFilesStartupPage CyberFilesStartupLeave
+
+  Function CyberFilesStartupPage
+    StrCpy $CyberFilesStartupPageShown 0
+    ${If} $PassiveMode = 1
+    ${OrIf} $UpdateMode = 1
+      Abort
+    ${EndIf}
+    StrCpy $CyberFilesStartupPageShown 1
+    !insertmacro MUI_HEADER_TEXT "$(CYBERFILES_STARTUP_TITLE)" "$(CYBERFILES_STARTUP_SUBTITLE)"
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+      Abort
+    ${EndIf}
+    ReadRegStr $1 HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}"
+    ${NSD_CreateCheckbox} 0 0 100% 12u "$(CYBERFILES_START_WITH_WINDOWS)"
+    Pop $CyberFilesStartWithWindowsCheckbox
+    ${If} $1 != ""
+      ${NSD_Check} $CyberFilesStartWithWindowsCheckbox
+    ${EndIf}
+    ${NSD_CreateLabel} 0 18u 100% 48u "$(CYBERFILES_START_WITH_WINDOWS_DESC)"
+    Pop $0
+    nsDialogs::Show
+  FunctionEnd
+
+  Function CyberFilesStartupLeave
+    ${NSD_GetState} $CyberFilesStartWithWindowsCheckbox $CyberFilesStartWithWindowsState
+  FunctionEnd
+!macroend
 
 ; Keep the header layout unchanged (text left, artwork right) now that a
 ; branded header bitmap replaces the default NSIS header icon control, which
@@ -75,7 +147,7 @@ LangString CYBERFILES_LANGDLL_INFO 1046 "Selecione o idioma do instalador.$\r$\n
     DeleteRegKey HKCU "Software\Classes\Directory\shell\OpenInCyberFiles"
     DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\OpenInCyberFiles"
     ; Matches AUTOSTART_RUN_VALUE in src-tauri/src/main.rs ("CyberFiles").
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CyberFiles"
+    DeleteRegValue HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}"
   ${EndIf}
 !macroend
 
@@ -83,6 +155,13 @@ LangString CYBERFILES_LANGDLL_INFO 1046 "Selecione o idioma do instalador.$\r$\n
 ; Keep this line in sync with description in package.json.
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "${UNINSTKEY}" "Comments" "A dual-pane file manager for Windows built for keyboard-first file work."
+  ${If} $CyberFilesStartupPageShown = 1
+    ${If} $CyberFilesStartWithWindowsState = 1
+      WriteRegStr HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" --startup"
+    ${Else}
+      DeleteRegValue HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}"
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 !endif ; CYBERFILES_INSTALLER_NSH

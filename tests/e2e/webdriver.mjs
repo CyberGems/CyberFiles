@@ -171,6 +171,8 @@ export const KEYS = {
   Alt: '\uE00A',
   End: '\uE010',
   Home: '\uE011',
+  ArrowLeft: '\uE012',
+  ArrowRight: '\uE014',
   F2: '\uE032',
   F4: '\uE034',
   F5: '\uE035',
