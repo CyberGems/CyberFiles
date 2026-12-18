@@ -750,7 +750,8 @@
     "interfaceSectionDescription": "Banner di notifica, badge operazioni e durata degli avvisi.",
     "instancesSectionDescription": "Se CyberFiles può essere eseguito come più finestre o istanze.",
     "windowsIntegrationSectionDescription": "Avvia con Windows e avvia ridotto a icona.",
-    "deletionSectionDescription": "Conferma ed eliminazione definitiva predefinite."
+    "deletionSectionDescription": "Conferma ed eliminazione definitiva predefinite.",
+    "themeSection": "Tema"
   },
   "closeWindow": {
     "title": "Chiudi CyberFiles",

@@ -379,7 +379,7 @@ export function SettingsModal({
           </span>
         </label>
         <label className="min-w-[14rem] lg:max-w-[18rem]">
-          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{t.settings.newTabAction}</span>
+          <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.newTabAction}</span>
           <select
             value={preference.mode}
             onChange={event => onPreferenceChange({ ...preference, mode: event.target.value as NewTabActionMode })}
@@ -860,7 +860,7 @@ export function SettingsModal({
       units.forEach(unit => {
         let group = unit;
         while (group.parentElement && group.parentElement !== section) group = group.parentElement;
-        const heading = group === unit ? '' : group.querySelector<HTMLElement>('[class*="uppercase"]')?.textContent ?? '';
+        const heading = group === unit ? '' : group.querySelector<HTMLElement>('[data-settings-group-label]')?.textContent ?? '';
         const accessibleLabels = Array.from(unit.querySelectorAll<HTMLElement>('[aria-label]'), control => control.getAttribute('aria-label') ?? '');
         const corpus = normalizeSettingsSearch([settingsTabLabels[tabName], heading, unit.textContent, ...accessibleLabels].join(' '));
         const matches = searchActive && tokens.length > 0 && tokens.every(token => corpus.includes(token));
@@ -1000,7 +1000,7 @@ export function SettingsModal({
                     selectTab(settingsTabs[nextIndex]);
                     document.getElementById('settings-tab-' + settingsTabs[nextIndex])?.focus();
                   }}
-                  className={'flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide transition-colors sm:w-full ' + (tab === item.id ? 'border-cyan-600/60 bg-cyan-950/45 text-cyan-200' : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100')}
+                  className={'flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors sm:w-full ' + (tab === item.id ? 'border-cyan-600/60 bg-cyan-950/45 text-cyan-200' : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100')}
                 >
                   {item.icon}
                   {item.label}
@@ -1013,14 +1013,14 @@ export function SettingsModal({
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/50 px-4 py-8 text-center text-sm text-neutral-400">{t.settings.searchNoResults}</div>
             )}
             {!searchActive && (
-              <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-neutral-100">{settingsTabLabels[tab]}</h3>
-                <p className="text-xs leading-snug text-neutral-400">{settingsTabDescriptions[tab]}</p>
+              <div className="space-y-1.5 border-b border-neutral-800 pb-3">
+                <h3 className="text-base font-semibold text-neutral-100">{settingsTabLabels[tab]}</h3>
+                <p className="text-[13px] leading-snug text-neutral-400">{settingsTabDescriptions[tab]}</p>
               </div>
             )}
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{t.settings.appearance}</div>
-          <div data-settings-search-unit role="radiogroup" aria-label={t.settings.appearance} className="grid gap-2.5 sm:grid-cols-3">
+          <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.themeSection}</div>
+          <div data-settings-search-unit role="radiogroup" aria-label={t.settings.themeSection} className="grid gap-2.5 sm:grid-cols-3">
             {themes.map(option => {
               const copy = themeCopy[option];
               const selected = theme === option;
@@ -1124,7 +1124,7 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{t.settings.language}</div>
+            <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.language}</div>
             <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
             <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
               {LANGUAGE_OPTIONS.map(option => (
@@ -1153,9 +1153,9 @@ export function SettingsModal({
                     className={`min-w-0 rounded-md border px-2.5 py-2 text-left transition-colors ${dateFormat === option.id ? 'border-cyan-500/70 bg-cyan-950/30 text-cyan-100' : 'border-neutral-700 bg-neutral-900/60 text-neutral-300 hover:border-neutral-600 hover:bg-neutral-800/70'}`}
                   >
                     <span className="block text-[11px] font-semibold">{option.label}</span>
-                    <span className="mt-1 block truncate text-[9px] text-neutral-500">{t.settings.dateFormatRecentPreview}</span>
+                    <span className="mt-1 block truncate text-[10px] text-neutral-500">{t.settings.dateFormatRecentPreview}</span>
                     <span className="block truncate font-sans text-[10px] tabular-nums text-neutral-300">{formatDateTimeForDisplay(Date.now(), undefined, option.id, language)}</span>
-                    <span className="mt-1 block truncate text-[9px] text-neutral-500">{t.settings.dateFormatOlderPreview}</span>
+                    <span className="mt-1 block truncate text-[10px] text-neutral-500">{t.settings.dateFormatOlderPreview}</span>
                     <span className="block truncate font-sans text-[10px] tabular-nums text-neutral-300">{formatDateTimeForDisplay(new Date(2021, 11, 31, 14, 30).getTime(), undefined, option.id, language)}</span>
                   </button>
                 </Tooltip>
@@ -1198,7 +1198,7 @@ export function SettingsModal({
           </div>
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.startupSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.startupSection}</div>
             <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.startupDescription}</p>
             <div role="radiogroup" aria-label={t.settings.startupSection} className="space-y-2">
               {([
@@ -1242,7 +1242,7 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
           <div className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.interfaceSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.interfaceSection}</div>
             <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.interfaceSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
@@ -1352,7 +1352,7 @@ export function SettingsModal({
             <div className="flex items-start gap-2">
               <Keyboard className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-300" />
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.hotkeySection}</div>
+                <div data-settings-group-label className="text-xs font-semibold text-neutral-300">{t.settings.hotkeySection}</div>
                 <p className="mt-1 text-xs leading-relaxed text-neutral-400">{t.settings.hotkeyDescription}</p>
               </div>
             </div>
@@ -1411,7 +1411,7 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.instancesSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.instancesSection}</div>
             <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.instancesSectionDescription}</p>
             <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <label className={`flex items-center gap-2 ${instancePreferencesSupported ? 'cursor-pointer text-neutral-200' : 'text-neutral-500'}`}>
@@ -1438,7 +1438,7 @@ export function SettingsModal({
           </div>
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.windowsIntegrationSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.windowsIntegrationSection}</div>
             <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.windowsIntegrationSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
@@ -1750,7 +1750,7 @@ export function SettingsModal({
           </div>
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.deletionSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.deletionSection}</div>
             <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.deletionSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
@@ -1790,7 +1790,7 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="navigation" hidden={!searchActive && tab !== 'navigation'} className="space-y-3">
           <div ref={tabSettingsRef} className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.navigationSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.navigationSection}</div>
             <div className="space-y-2">
               <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
                 <legend className="px-1 font-medium text-neutral-200">{t.settings.tabStripPosition}</legend>
@@ -1864,7 +1864,7 @@ export function SettingsModal({
                 <div className={`mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 ${tabSizePreferences.horizontalMode === 'automatic' && !tabSizePreferences.horizontalShrinkToFit ? 'opacity-45' : ''}`}>
                   {tabSizePreferences.horizontalMode === 'fixed' ? (
                     <label className="text-neutral-300">
-                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{t.settings.tabFixedWidth}</span>
+                      <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabFixedWidth}</span>
                       <span className="flex items-center gap-2">
                         <input type="number" min={80} max={360} value={tabSizePreferences.horizontalFixedWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalFixedWidth: Math.min(360, Math.max(80, event.currentTarget.valueAsNumber || 80)) })} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none" />
                         <span>{t.settings.pixels}</span>
@@ -1873,14 +1873,14 @@ export function SettingsModal({
                   ) : (
                     <>
                       <label className="text-neutral-300">
-                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{t.settings.tabMinimumWidth}</span>
+                        <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabMinimumWidth}</span>
                         <span className="flex items-center gap-2">
                           <input type="number" min={80} max={240} disabled={!tabSizePreferences.horizontalShrinkToFit} value={tabSizePreferences.horizontalMinWidth} onChange={event => { const value = Math.min(240, Math.max(80, event.currentTarget.valueAsNumber || 80)); onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMinWidth: value, horizontalMaxWidth: Math.max(value, tabSizePreferences.horizontalMaxWidth) }); }} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed" />
                           <span>{t.settings.pixels}</span>
                         </span>
                       </label>
                       <label className="text-neutral-300">
-                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{t.settings.tabMaximumWidth}</span>
+                        <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabMaximumWidth}</span>
                         <span className="flex items-center gap-2">
                           <input type="number" min={80} max={360} disabled={!tabSizePreferences.horizontalShrinkToFit} value={tabSizePreferences.horizontalMaxWidth} onChange={event => { const value = Math.min(360, Math.max(80, event.currentTarget.valueAsNumber || 80)); onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMaxWidth: value, horizontalMinWidth: Math.min(value, tabSizePreferences.horizontalMinWidth) }); }} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed" />
                           <span>{t.settings.pixels}</span>
@@ -1910,7 +1910,7 @@ export function SettingsModal({
                     ))}
                     {tabSizePreferences.verticalMode === 'fixed' && (
                       <label className="ml-1 text-neutral-300">
-                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{t.settings.tabVerticalWidth}</span>
+                        <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabVerticalWidth}</span>
                         <span className="flex items-center gap-2">
                           <input type="number" min={100} max={360} value={tabSizePreferences.verticalWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, verticalWidth: Math.min(360, Math.max(100, event.currentTarget.valueAsNumber || 100)) })} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none" />
                           <span>{t.settings.pixels}</span>
@@ -2401,7 +2401,7 @@ export function SettingsModal({
           {/* The old card here was a paragraph listing every preference; it said nothing a user
               could act on. The space now holds the action the list was standing in for. */}
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-300">{t.settings.resetSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.resetSection}</div>
             <div data-settings-search-unit className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <p className="min-w-0">{t.settings.resetDescription}</p>
               <button
