@@ -16,8 +16,20 @@
 !include LogicLib.nsh
 !include nsDialogs.nsh
 
+; Test harnesses may predefine these keys to keep their registry writes
+; isolated; the defaults are the real HKCU Run entry and Explorer menu keys.
+!ifndef CYBERFILES_RUN_KEY
 !define CYBERFILES_RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!endif
+!ifndef CYBERFILES_RUN_VALUE
 !define CYBERFILES_RUN_VALUE "CyberFiles"
+!endif
+!ifndef CYBERFILES_DIRECTORY_SHELL_KEY
+!define CYBERFILES_DIRECTORY_SHELL_KEY "Software\Classes\Directory\shell\OpenInCyberFiles"
+!endif
+!ifndef CYBERFILES_BACKGROUND_SHELL_KEY
+!define CYBERFILES_BACKGROUND_SHELL_KEY "Software\Classes\Directory\Background\shell\OpenInCyberFiles"
+!endif
 
 ; Localized installer texts. NSIS language IDs: 1033 = English, 1034 = Spanish,
 ; 1031 = German, 1036 = French, 1040 = Italian, 1046 = Portuguese (Brazil).
@@ -144,8 +156,8 @@ LangString CYBERFILES_START_WITH_WINDOWS_DESC 1046 "Inicia o CyberFiles em segun
     ; explicit keeps the uninstall correct no matter what the NSIS template's
     ; own cleanup happens to cover. Updates keep everything, matching the
     ; template's own app-data guard.
-    DeleteRegKey HKCU "Software\Classes\Directory\shell\OpenInCyberFiles"
-    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\OpenInCyberFiles"
+    DeleteRegKey HKCU "${CYBERFILES_DIRECTORY_SHELL_KEY}"
+    DeleteRegKey HKCU "${CYBERFILES_BACKGROUND_SHELL_KEY}"
     ; Matches AUTOSTART_RUN_VALUE in src-tauri/src/main.rs ("CyberFiles").
     DeleteRegValue HKCU "${CYBERFILES_RUN_KEY}" "${CYBERFILES_RUN_VALUE}"
   ${EndIf}
