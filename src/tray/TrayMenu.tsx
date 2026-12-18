@@ -18,6 +18,7 @@ import {
   Heart,
   HelpCircle,
   Info,
+  Keyboard,
   Network,
   Pin,
   Power,
@@ -765,6 +766,10 @@ export function TrayMenu() {
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('pin-tray')}>
                 <span className="tray-item-icon"><Pin size={14} /></span>
                 <span className="tray-item-label">{t.pinTray}</span>
+              </button>
+              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('shortcuts')}>
+                <span className="tray-item-icon"><Keyboard size={14} /></span>
+                <span className="tray-item-label">{t.shortcuts}</span>
               </button>
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('about')}>
                 <span className="tray-item-icon"><Info size={14} /></span>

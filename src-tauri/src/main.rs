@@ -7389,6 +7389,10 @@ fn tray_menu_action(app: tauri::AppHandle, action: String) {
             reveal_main_window(&app);
             let _ = app.emit("tray-open-about", ());
         }
+        "shortcuts" => {
+            reveal_main_window(&app);
+            let _ = app.emit("tray-open-shortcuts", ());
+        }
         "pin-tray" => {
             show_tray_pin_tip_window(&app, false);
         }
