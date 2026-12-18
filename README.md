@@ -251,6 +251,19 @@ See [How Do You Use CyberFiles?](https://github.com/CyberGems/CyberFiles/wiki/Ho
 
 ## 🛠️ Tech Stack & Architecture
 
+
+### System Requirements
+
+| Requirement | Minimum |
+|---|---|
+| **Operating system** | Windows 10 or Windows 11, 64-bit |
+| **Architecture** | x64 |
+| **Processor** | Dual-core 2 GHz or equivalent |
+| **Memory** | 4 GB |
+| **Disk space** | ~150 MB |
+| **Runtime** | WebView2 Evergreen Runtime |
+| **Privileges** | Standard user (system-wide install may require Administrator) |
+
 - **Platform:** Windows 10 and 11 (x64)
 - **Desktop shell:** Tauri 2 with Rust
 - **Interface:** React 19, TypeScript, Vite and Tailwind CSS 4
