@@ -750,7 +750,8 @@
     "interfaceSectionDescription": "Benachrichtigungsbanner, Vorgangsanzeige und Anzeigedauer.",
     "instancesSectionDescription": "Ob CyberFiles als mehrere Fenster oder Instanzen laufen kann.",
     "windowsIntegrationSectionDescription": "Mit Windows starten und minimiert starten.",
-    "deletionSectionDescription": "Bestätigung und dauerhaftes Löschen als Standard."
+    "deletionSectionDescription": "Bestätigung und dauerhaftes Löschen als Standard.",
+    "themeSection": "Design"
   },
   "closeWindow": {
     "title": "CyberFiles schließen",

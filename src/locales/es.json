@@ -750,7 +750,8 @@
     "interfaceSectionDescription": "Avisos de notificación, insignia de operaciones y duración de los avisos.",
     "instancesSectionDescription": "Si CyberFiles puede ejecutarse como varias ventanas o instancias.",
     "windowsIntegrationSectionDescription": "Iniciar con Windows e iniciar minimizado.",
-    "deletionSectionDescription": "Confirmación y borrado permanente predeterminados."
+    "deletionSectionDescription": "Confirmación y borrado permanente predeterminados.",
+    "themeSection": "Tema"
   },
   "closeWindow": {
     "title": "Cerrar CyberFiles",

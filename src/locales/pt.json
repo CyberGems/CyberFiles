@@ -750,7 +750,8 @@
     "interfaceSectionDescription": "Banners de notificação, selo de operações e duração dos avisos.",
     "instancesSectionDescription": "Se o CyberFiles pode rodar como várias janelas ou instâncias.",
     "windowsIntegrationSectionDescription": "Iniciar com o Windows e iniciar minimizado.",
-    "deletionSectionDescription": "Confirmação e exclusão permanente padrão."
+    "deletionSectionDescription": "Confirmação e exclusão permanente padrão.",
+    "themeSection": "Tema"
   },
   "closeWindow": {
     "title": "Fechar CyberFiles",

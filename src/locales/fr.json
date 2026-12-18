@@ -750,7 +750,8 @@
     "interfaceSectionDescription": "Bannières de notification, badge d’opérations et durée d’affichage.",
     "instancesSectionDescription": "Si CyberFiles peut fonctionner en plusieurs fenêtres ou instances.",
     "windowsIntegrationSectionDescription": "Démarrer avec Windows et démarrer minimisé.",
-    "deletionSectionDescription": "Confirmation et suppression définitive par défaut."
+    "deletionSectionDescription": "Confirmation et suppression définitive par défaut.",
+    "themeSection": "Thème"
   },
   "toolbar": {
     "navigation": "Navigation",
