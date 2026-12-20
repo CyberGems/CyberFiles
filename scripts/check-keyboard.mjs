@@ -151,6 +151,10 @@ const createItemModal = read('src/components/CreateItemModal.tsx');
 for (const anchor of ['nameRef.current?.focus()', "event.key === 'Escape'", 'useDialogFocusTrap(panelRef, true)']) {
   if (!createItemModal.includes(anchor)) problems.push(`CreateItemModal lost its focus/Escape anchor ${JSON.stringify(anchor)}`);
 }
+const filePane = read('src/components/FilePane.tsx');
+if (!filePane.includes("if (event.key === '?') return;")) {
+  problems.push("src/components/FilePane.tsx no longer lets '?' reach the window shortcuts guide handler");
+}
 const palette = read('src/components/CommandPalette.tsx');
 for (const anchor of ['function trapTab', 'inputRef.current?.focus()', "event.key === 'Escape'", 'useDialogFocusTrap(dialogRef, true)']) {
   if (!palette.includes(anchor)) problems.push(`CommandPalette lost its focus/trap anchor ${JSON.stringify(anchor)}`);
@@ -163,6 +167,44 @@ try {
   read('src/hooks/useDialogFocusTrap.ts');
 } catch {
   problems.push('src/hooks/useDialogFocusTrap.ts is missing (shared dialog focus trap)');
+}
+
+// Shortcuts sheet: the modal owns search, grouped rendering and Escape
+// layering, and the shared data table must keep every documented chord.
+const shortcutsSheet = read('src/utils/shortcutsSheet.ts');
+const sheetChords = [
+  '?', 'Alt+M', 'Ctrl+,', 'F1', 'Esc', 'Win+↑', 'Win+↓', 'Alt+F4',
+  'Tab', 'Backspace', 'Enter', 'Ctrl+F', 'Ctrl+K', 'Ctrl+L', 'Ctrl+J',
+  'Alt+W', 'Alt+1', 'Alt+2', 'Alt+3', 'Ctrl+T', 'Ctrl+W',
+  'Ctrl+A', '@space', '@letters', '@arrows', '@shiftArrows', '@shiftHomeEnd',
+  'Shift+F10', '@menu', 'F3', 'Ctrl+1', 'Ctrl+2', 'Ctrl+3', 'Ctrl+4',
+  'Ctrl+=', 'Ctrl+-', 'Ctrl+H', 'Ctrl+E', 'Ctrl+B', 'Ctrl+G',
+  'Ctrl+C', 'Ctrl+X', 'Ctrl+V', 'F5', 'F6', 'F2', 'Alt+C', 'Ctrl+R',
+  'Ctrl+Enter', 'Alt+Enter', 'F7', '@delete', '@shiftDelete', 'Ctrl+Z',
+  'Alt+Shift+F',
+];
+for (const chord of sheetChords) {
+  if (!shortcutsSheet.includes(`'${chord}'`)) {
+    problems.push(`src/utils/shortcutsSheet.ts no longer lists the ${chord} shortcut`);
+  }
+}
+const shortcutsModal = read('src/components/KeyboardShortcutsModal.tsx');
+for (const anchor of [
+  'type="search"',
+  'placeholder={sheet.searchPlaceholder}',
+  'aria-label={sheet.searchLabel}',
+  'aria-label={sheet.clearSearch}',
+  '{sheet.noResults}',
+  'useDialogFocusTrap(panelRef, isOpen, handleEscape)',
+  'filterShortcutGroups(localizedGroups, query)',
+  'if (queryRef.current) {',
+  'localized.items[entry.id]',
+  'resolveShortcutChord(chord, localized.keys)',
+  'onCloseRef.current();',
+]) {
+  if (!shortcutsModal.includes(anchor)) {
+    problems.push(`src/components/KeyboardShortcutsModal.tsx lost the shortcuts sheet anchor ${JSON.stringify(anchor)}`);
+  }
 }
 
 if (problems.length > 0) {

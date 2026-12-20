@@ -1056,6 +1056,106 @@ async function runScenario({ profile, drivers }) {
     }, { timeoutMs: 10_000, label: 'focus to be restored into the active pane after Settings' });
     log('Settings closed with Escape and restored focus into the active pane');
 
+    // 11a. Shortcuts sheet: the status bar trigger opens it with focus in the
+    // search field. The query filters rows across groups, Escape clears it
+    // before closing, an unknown query shows the empty state, and the shared
+    // text context menu acts on the new search field.
+    await clickFileRow(session, 'left-seed.txt');
+    const sheetState = () => webdriver.execute(`
+      const sheet = document.querySelector('[data-shortcuts-sheet]');
+      const input = sheet?.querySelector('input[type="search"]');
+      const empty = sheet?.querySelector('[role="status"]');
+      return {
+        open: Boolean(sheet),
+        query: input?.value ?? null,
+        focusedInput: document.activeElement === input,
+        rows: sheet?.querySelectorAll('dl > div').length ?? 0,
+        groups: sheet?.querySelectorAll('section').length ?? 0,
+        emptyText: empty?.textContent ?? '',
+        selectionStart: input?.selectionStart ?? null,
+        selectionEnd: input?.selectionEnd ?? null,
+      };
+    `);
+    const opened = await webdriver.execute(`
+      const button = document.querySelector('[data-open-shortcuts="true"]');
+      if (!button) return false;
+      button.click();
+      return true;
+    `);
+    if (!opened) fail('the status bar did not render the keyboard shortcuts button');
+    const initialSheet = await waitFor(async () => {
+      const state = await sheetState();
+      return state.open && state.focusedInput ? state : null;
+    }, { timeoutMs: 15_000, label: 'the shortcuts sheet after clicking its trigger' });
+    if (initialSheet.groups < 5 || initialSheet.rows < 40) {
+      fail(`the shortcuts sheet opened with too few entries: ${JSON.stringify(initialSheet)}`);
+    }
+    const sheetSearch = await webdriver.findElement('[data-shortcuts-sheet] input[type="search"]');
+    await webdriver.sendKeys(sheetSearch, 'Alt+W');
+    await waitFor(async () => {
+      const state = await sheetState();
+      return state.rows === 1 && state.groups === 1 ? state : null;
+    }, { timeoutMs: 10_000, label: 'the shortcut search to filter to the workspace hotkey' });
+    await pressKey(session, KEYS.Escape);
+    await waitFor(async () => {
+      const state = await sheetState();
+      return state.open && state.query === '' && state.focusedInput && state.rows >= 40
+        ? state
+        : null;
+    }, { timeoutMs: 10_000, label: 'Escape to clear the shortcut search before closing' });
+    await typeIntoFocused(session, 'no-such-shortcut');
+    await waitFor(async () => {
+      const state = await sheetState();
+      return state.open && state.rows === 0 && state.emptyText.trim().length > 0 ? state : null;
+    }, { timeoutMs: 10_000, label: 'the shortcut sheet empty state' });
+
+    const sheetInput = await webdriver.findElement('[data-shortcuts-sheet] input[type="search"]');
+    await rightClickElement(session, sheetInput);
+    await waitFor(async () => {
+      try {
+        return await webdriver.findElement(SELECTORS.menu);
+      } catch (error) {
+        if (isNoSuchElement(error)) return null;
+        throw error;
+      }
+    }, { label: 'the text field context menu on the shortcut search' });
+    const sheetMenuItems = await retryStale(async () => {
+      const menu = await webdriver.findElement(SELECTORS.menu);
+      return webdriver.findElementsFrom(menu, SELECTORS.menuItem);
+    }, { label: 'reading the shortcut search context menu items' });
+    if (sheetMenuItems.length < 6) {
+      fail(`the shortcut search context menu offers only ${sheetMenuItems.length} entries`);
+    }
+    for (const item of sheetMenuItems) {
+      if (!(await webdriver.text(item)).trim()) {
+        fail('the shortcut search context menu has an entry without a label');
+      }
+    }
+    const selectAllItem = sheetMenuItems.at(-2);
+    if (await webdriver.attribute(selectAllItem, 'disabled') !== null) {
+      fail('the Select all entry is disabled for a non-empty shortcut search field');
+    }
+    await clickElement(session, selectAllItem);
+    await waitFor(async () => {
+      const state = await sheetState();
+      return state.open && state.selectionStart === 0 && state.selectionEnd === state.query.length && state.query.length > 0
+        ? state
+        : null;
+    }, { timeoutMs: 10_000, label: 'Select all in the shortcut search context menu to select the query' });
+
+    await pressKey(session, KEYS.Escape);
+    await waitFor(async () => {
+      const state = await sheetState();
+      return state.open && state.query === '' && state.rows >= 40 ? state : null;
+    }, { timeoutMs: 10_000, label: 'Escape to clear the searched shortcut field' });
+    await pressKey(session, KEYS.Escape);
+    await waitForNoDialog(session, 'the shortcuts sheet to close after the second Escape');
+    await waitFor(async () => {
+      const current = await activeInfo(session);
+      return current.tag !== 'BODY' && current.inActivePane ? current : null;
+    }, { timeoutMs: 10_000, label: 'focus to be restored into the active pane after the shortcuts sheet' });
+    log('shortcuts sheet opened, filtered, cleared before closing and used the shared text menu');
+
     // 11b. Replay from Settings > General Welcome guide: the row reopens the
     // wizard without resetting the workspace, arrows move steps, Escape closes.
     await clickFileRow(session, 'left-seed.txt');

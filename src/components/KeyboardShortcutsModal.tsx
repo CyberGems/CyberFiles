@@ -1,113 +1,252 @@
-import React, { useEffect } from 'react';
-import { X, Keyboard } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Keyboard, Search, X } from 'lucide-react';
+import { useLanguage } from '../locales/LanguageContext';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
+import {
+  SHORTCUTS_SHEET,
+  filterShortcutGroups,
+  resolveShortcutChord,
+  type ShortcutSheetGroup,
+} from '../utils/shortcutsSheet';
 import { DialogButton } from './DialogButton';
 import { KeyboardShortcutContent } from './KeyboardShortcut';
-import { useLanguage } from '../locales/LanguageContext';
+import { Tooltip } from './Tooltip';
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+function KeyChips({ chord }: { chord: string }) {
+  const parts = chord
+    .split('+')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      {parts.map((part, partIndex) => (
+        <span key={`${part}-${partIndex}`} className="inline-flex items-center gap-1">
+          {partIndex > 0 && (
+            <span className="text-[10px] text-neutral-500" aria-hidden="true">
+              +
+            </span>
+          )}
+          {part.split('/').map((alternative, alternativeIndex) => {
+            const key = alternative.trim();
+            if (!key) return null;
+            return (
+              <span key={`${key}-${alternativeIndex}`} className="inline-flex items-center gap-1">
+                {alternativeIndex > 0 && (
+                  <span className="text-[10px] text-neutral-500" aria-hidden="true">
+                    /
+                  </span>
+                )}
+                <kbd
+                  aria-label={key === 'Enter' ? 'Enter' : undefined}
+                  className="inline-flex h-5 min-w-[22px] items-center justify-center rounded border border-neutral-700 bg-neutral-800/80 px-1.5 font-mono text-[10px] font-semibold leading-none text-neutral-100 shadow-sm"
+                >
+                  <KeyboardShortcutContent shortcut={key} />
+                </kbd>
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { t } = useLanguage();
+  const sheet = t.shortcutsSheet;
+  const [query, setQuery] = useState('');
+  const titleId = useId();
+  const subtitleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const queryRef = useRef(query);
+  queryRef.current = query;
+
+  // Escape clears the search first and closes the sheet only when the field is
+  // empty. Keep the callback stable so the shared focus trap does not re-run
+  // while the query changes and lose the element that opened the sheet.
+  const handleEscape = useCallback(() => {
+    if (queryRef.current) {
+      setQuery('');
+      searchInputRef.current?.focus();
+      return;
+    }
+    onCloseRef.current();
+  }, []);
+
+  useDialogFocusTrap(panelRef, isOpen, handleEscape);
+
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    setQuery('');
+    searchInputRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
 
-  const { t } = useLanguage();
+  const localizedGroups = useMemo<ShortcutSheetGroup[]>(() => {
+    const localized = t.shortcutsSheet;
+    return SHORTCUTS_SHEET.map((group) => ({
+      id: group.id,
+      label: localized.groups[group.id],
+      entries: group.entries.map((entry) => ({
+        id: entry.id,
+        label: localized.items[entry.id],
+        chords: entry.chords.map((chord) => resolveShortcutChord(chord, localized.keys)),
+      })),
+    }));
+  }, [t]);
+
+  const groups = useMemo(
+    () => filterShortcutGroups(localizedGroups, query),
+    [localizedGroups, query],
+  );
 
   if (!isOpen) return null;
 
-  const shortcuts = [
-    { key: 'Tab', desc: t.keyboardShortcuts.desc01 },
-    { key: 'F5', desc: t.keyboardShortcuts.desc02 },
-    { key: 'F6', desc: t.keyboardShortcuts.desc03 },
-    { key: 'Ctrl + C', desc: t.keyboardShortcuts.desc04 },
-    { key: 'Ctrl + X', desc: t.keyboardShortcuts.desc05 },
-    { key: 'Ctrl + V', desc: t.keyboardShortcuts.desc06 },
-    { key: 'F2', desc: t.keyboardShortcuts.desc07 },
-    { key: 'Ctrl + Shift + C', desc: t.keyboardShortcuts.desc08 },
-    { key: 'Ctrl + R', desc: t.keyboardShortcuts.desc09 },
-    { key: 'Ctrl + Enter', desc: t.keyboardShortcuts.desc10 },
-    { key: 'Alt + Enter', desc: t.keyboardShortcuts.desc11 },
-    { key: 'F3', desc: t.keyboardShortcuts.desc12 },
-    { key: 'Ctrl + L', desc: t.keyboardShortcuts.desc13 },
-    { key: 'Ctrl + J', desc: t.keyboardShortcuts.desc14 },
-    { key: 'F7', desc: t.keyboardShortcuts.desc15 },
-    { key: 'Ctrl + F', desc: t.keyboardShortcuts.desc16 },
-    { key: 'Ctrl + K', desc: t.keyboardShortcuts.desc17 },
-    { key: 'Ctrl + A', desc: t.keyboardShortcuts.desc18 },
-    { key: t.keyboardShortcuts.keySpace, desc: t.keyboardShortcuts.desc19 },
-    { key: t.keyboardShortcuts.keyLetters, desc: t.keyboardShortcuts.desc20 },
-    { key: t.keyboardShortcuts.keyArrows, desc: t.keyboardShortcuts.desc21 },
-    { key: t.keyboardShortcuts.keyShiftArrows, desc: t.keyboardShortcuts.desc22 },
-    { key: t.keyboardShortcuts.keyShiftHomeEnd, desc: t.keyboardShortcuts.desc23 },
-    { key: 'Ctrl + T', desc: t.keyboardShortcuts.desc24 },
-    { key: 'Ctrl + W', desc: t.keyboardShortcuts.desc25 },
-    { key: 'Backspace', desc: t.keyboardShortcuts.desc26 },
-    { key: 'Enter', desc: t.keyboardShortcuts.desc27 },
-    { key: 'Supr / Delete', desc: t.keyboardShortcuts.desc28 },
-    { key: 'Esc', desc: t.keyboardShortcuts.desc29 },
-  ];
-
   return (
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 select-none animate-in fade-in duration-150"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCloseRef.current();
+      }}
     >
       <div
-        onClick={event => event.stopPropagation()}
-        onMouseDown={event => event.stopPropagation()}
-        className="w-full max-w-xl bg-neutral-900 border border-neutral-800 rounded-xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={subtitleId}
+        tabIndex={-1}
+        data-shortcuts-sheet="true"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-100 shadow-2xl outline-none"
+        onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="px-5 py-3.5 border-b border-neutral-800 flex items-center justify-between bg-neutral-950/70">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-md bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-              <Keyboard className="w-4 h-4" />
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-neutral-800 bg-neutral-950/70 px-4 py-3.5 sm:px-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10 text-cyan-400">
+              <Keyboard className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="font-semibold text-neutral-100 text-sm">{t.keyboardShortcuts.title}</h3>
-              <p className="text-[11px] text-neutral-400">{t.keyboardShortcuts.subtitle}</p>
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-base font-semibold tracking-tight text-neutral-100">
+                {sheet.title}
+              </h2>
+              <p id={subtitleId} className="mt-0.5 text-xs leading-relaxed text-neutral-400">
+                {sheet.subtitle}
+              </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-4 overflow-y-auto space-y-2">
-          {shortcuts.map((s, idx) => (
-            <div
-              key={idx}
-              className="flex items-center justify-between p-2 rounded-lg bg-neutral-950/50 border border-neutral-800/80 text-xs"
+          <Tooltip label={sheet.close} shortcut="Esc" placement="bottom">
+            <button
+              type="button"
+              onClick={() => onCloseRef.current()}
+              aria-label={sheet.close}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
-              <span className="text-neutral-300 text-[11.5px]">{s.desc}</span>
-              <kbd className="keyboard-hint text-cyan-300">
-                <KeyboardShortcutContent shortcut={s.key} />
-              </kbd>
-            </div>
-          ))}
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </header>
+
+        <div
+          role="search"
+          className="flex shrink-0 items-center gap-2 border-b border-neutral-800 bg-neutral-950/40 px-4 py-2.5 sm:px-5"
+        >
+          <Search className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={sheet.searchPlaceholder}
+            aria-label={sheet.searchLabel}
+            autoComplete="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 bg-transparent text-sm text-neutral-100 outline-none placeholder:text-neutral-500"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                searchInputRef.current?.focus();
+              }}
+              aria-label={sheet.clearSearch}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <div className="p-3 border-t border-neutral-800 bg-neutral-950 flex justify-end">
-          <DialogButton size="compact" shortcut="Esc" aria-keyshortcuts="Escape" onClick={onClose}>
-            {t.keyboardShortcuts.close}
-          </DialogButton>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
+          {groups.length === 0 ? (
+            <p role="status" className="py-10 text-center text-sm text-neutral-400">
+              {sheet.noResults}
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {groups.map((group) => (
+                <section key={group.id} aria-label={group.label}>
+                  <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-400">
+                    {group.label}
+                  </h3>
+                  <dl className="divide-y divide-neutral-800/70 rounded-lg border border-neutral-800/80 bg-neutral-950/40">
+                    {group.entries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-start justify-between gap-4 px-3 py-2"
+                      >
+                        <dt className="min-w-0 text-[13px] font-medium leading-snug text-neutral-200">
+                          {entry.label}
+                        </dt>
+                        <dd className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                          {entry.chords.map((chord, index) => (
+                            <span
+                              key={`${chord}-${index}`}
+                              className="inline-flex items-center gap-1.5"
+                            >
+                              {index > 0 && (
+                                <span
+                                  className="text-[10px] text-neutral-500"
+                                  aria-hidden="true"
+                                >
+                                  /
+                                </span>
+                              )}
+                              <KeyChips chord={chord} />
+                            </span>
+                          ))}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
+
+        <footer className="flex shrink-0 items-center justify-end border-t border-neutral-800 bg-neutral-950/70 px-4 py-3 sm:px-5">
+          <DialogButton
+            size="compact"
+            shortcut="Esc"
+            aria-keyshortcuts="Escape"
+            onClick={() => onCloseRef.current()}
+          >
+            {sheet.close}
+          </DialogButton>
+        </footer>
       </div>
     </div>
   );

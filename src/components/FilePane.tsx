@@ -3241,6 +3241,9 @@ export const FilePane: React.FC<FilePaneProps> = ({
        on that button, and the next letter still belongs to the list, not to the button. */
     if (isTextEntryTarget(target)) return;
     if (!/[^\s]/u.test(event.key)) return;
+    /* `?` opens the keyboard shortcuts guide in the window handler. Windows
+       forbids it in file names, so it must not be consumed as a filter letter. */
+    if (event.key === '?') return;
     /* Typing feeds the filter instead of jumping to a name. A search is a fresh action, so it
        also drops the selection: the row then shows the real filter field, which can be typed
        into without the row swapping states (and unmounting the caret) mid-word. */
