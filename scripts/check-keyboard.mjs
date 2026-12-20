@@ -152,8 +152,10 @@ for (const anchor of ['nameRef.current?.focus()', "event.key === 'Escape'", 'use
   if (!createItemModal.includes(anchor)) problems.push(`CreateItemModal lost its focus/Escape anchor ${JSON.stringify(anchor)}`);
 }
 const filePane = read('src/components/FilePane.tsx');
-if (!filePane.includes("if (event.key === '?') return;")) {
-  problems.push("src/components/FilePane.tsx no longer lets '?' reach the window shortcuts guide handler");
+for (const anchor of ["const SHORTCUTS_GUIDE_KEY = '?';", 'if (event.key === SHORTCUTS_GUIDE_KEY) return;']) {
+  if (!filePane.includes(anchor)) {
+    problems.push(`src/components/FilePane.tsx no longer lets '?' reach the window shortcuts guide handler (missing ${JSON.stringify(anchor)})`);
+  }
 }
 const palette = read('src/components/CommandPalette.tsx');
 for (const anchor of ['function trapTab', 'inputRef.current?.focus()', "event.key === 'Escape'", 'useDialogFocusTrap(dialogRef, true)']) {
