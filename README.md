@@ -400,10 +400,10 @@ The RAR support includes UnRAR source code. Its license terms are reproduced in 
 |---|---|
 | `Tab` | Switch between the left and right pane |
 | `F1` | Open About |
-| `?` | Open the keyboard shortcuts cheat sheet |
+| `?` | Open the searchable keyboard shortcuts guide |
 | `F2` | Rename the selected item |
 | `Alt+C` | Copy the path of the selection, or of the folder when nothing is selected |
-| `F3` | Show or hide the properties panel |
+| `F3` | Show or hide the preview |
 | `Space` | Select or deselect the focused item |
 | `Ctrl+L` | Show or hide the locations panel |
 | `F5` | Copy the selection to the opposite pane |
@@ -427,6 +427,8 @@ The RAR support includes UnRAR source code. Its license terms are reproduced in 
 | `Delete` | Send the selection to the Recycle Bin, or delete permanently with `Shift+Delete` |
 | `Esc` | Close dialogs and leave the filter |
 | `Alt+Shift+F` | Show or hide CyberFiles (global, configurable) |
+
+Press `?` or pick **Keyboard shortcuts** from the title bar More menu or the tray Help menu to open the searchable shortcuts guide. It groups every shortcut and filters rows by action, key or group as you type, ignoring case and accents; Esc clears the query before closing.
 
 With the file list focused, typing letters fills the filter by default, or jumps to a matching name when that option is turned off in Settings › Navigation; in the jump mode, repeating the letter cycles through matches. In Manual Quick Access ordering, Alt+Up and Alt+Down move the focused shortcut. Context menus and tab menus are fully keyboard navigable: arrow keys move between items and bands, Enter or Space activates the focused item, and submenus open as anchored flyouts next to their trigger. In the Large Icons and Tiles views, holding Ctrl while spinning the mouse wheel steps the preview cells through the same four sizes as the Ctrl+= and Ctrl+- shortcuts, including pinch gestures on precision touchpads.
 

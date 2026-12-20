@@ -400,10 +400,10 @@ La compatibilidad con RAR incluye código fuente de UnRAR. Sus términos de lice
 |---|---|
 | `Tab` | Cambiar entre el panel izquierdo y el derecho |
 | `F1` | Abrir Acerca de |
-| `?` | Abrir la chuleta de atajos de teclado |
+| `?` | Abrir la guía buscable de atajos de teclado |
 | `F2` | Renombrar el elemento seleccionado |
 | `Alt+C` | Copiar la ruta de la selección, o la de la carpeta si no hay selección |
-| `F3` | Mostrar u ocultar el panel de propiedades |
+| `F3` | Mostrar u ocultar la previsualización |
 | `Espacio` | Seleccionar o quitar el elemento enfocado |
 | `Ctrl+L` | Mostrar u ocultar el panel de ubicaciones |
 | `F5` | Copiar la selección al panel opuesto |
@@ -427,6 +427,8 @@ La compatibilidad con RAR incluye código fuente de UnRAR. Sus términos de lice
 | `Supr` | Enviar la selección a la Papelera de reciclaje, o borrar permanentemente con `Shift+Supr` |
 | `Esc` | Cerrar diálogos y salir del filtro |
 | `Alt+Shift+F` | Mostrar u ocultar CyberFiles (global, configurable) |
+
+Pulsa `?` o elige **Atajos de teclado** en el menú Más de la barra de título o en el menú Ayuda de la bandeja para abrir la guía buscable de atajos. Agrupa todos los atajos y filtra las filas por acción, tecla o grupo mientras escribes, sin distinguir mayúsculas ni acentos; Esc limpia la consulta antes de cerrar.
 
 Con la lista de archivos enfocada, escribir letras rellena el filtro de forma predeterminada, o salta a un nombre coincidente si desactivas esa opción en Configuración › Navegación; en el modo de salto, repetir la letra recorre las coincidencias. Con el orden manual del Acceso rápido, Alt+Arriba y Alt+Abajo mueven el acceso enfocado. Los menús contextuales y de pestañas se navegan por completo con el teclado: las flechas mueven entre elementos y bandas, Enter o Espacio activan el elemento enfocado y los submenús se abren como ventanas ancladas junto a su origen. En las vistas Iconos grandes y Mosaicos, mantener Ctrl mientras giras la rueda del ratón recorre las celdas de vista previa por los mismos cuatro tamaños que los atajos Ctrl+= y Ctrl+- , incluidos los gestos de pellizco en touchpads de precisión.
 

@@ -392,6 +392,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
           <Tooltip label={shortcutsTooltip} placement="top">
             <button
               type="button"
+              data-open-shortcuts="true"
               onClick={onOpenShortcuts}
               aria-label={t.statusBar.quickShortcuts}
               className="flex items-center justify-center rounded border border-neutral-800 bg-neutral-950 px-1.5 py-0.5 text-neutral-400 transition-colors hover:border-neutral-700 hover:bg-neutral-900 hover:text-neutral-200"
@@ -617,6 +618,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
         <Tooltip label={shortcutsTooltip} placement="top">
           <button
             type="button"
+            data-open-shortcuts="true"
             onClick={onOpenShortcuts}
             aria-label={t.statusBar.quickShortcuts}
             className="flex items-center justify-center rounded border border-neutral-800 bg-neutral-950 px-1.5 py-0.5 text-neutral-400 transition-colors hover:border-neutral-700 hover:bg-neutral-900 hover:text-neutral-200"

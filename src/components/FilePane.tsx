@@ -284,6 +284,9 @@ const COLLAPSED_SYSTEM_HOME_SECTIONS_KEY = 'cyberfiles_system_home_collapsed_sec
 const FILE_COLUMNS: FileColumn[] = ['extension', 'name', 'type', 'size', 'created', 'modified', 'attributes'];
 const MIN_NAME_COLUMN_WIDTH = 100;
 const RECENT_ITEM_WINDOW_MS = 24 * 60 * 60 * 1000;
+/* Windows forbids `?` in file names, so the lister leaves it for the window
+   handler that opens the keyboard shortcuts guide instead of filtering on it. */
+const SHORTCUTS_GUIDE_KEY = '?';
 /* Rendered widths of the breadcrumb's fixed pieces, used by the fit calculation so it never
    charges space that is not there (or forgets space that is). */
 const BREADCRUMB_MORE_WIDTH = 24;
@@ -3241,6 +3244,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
        on that button, and the next letter still belongs to the list, not to the button. */
     if (isTextEntryTarget(target)) return;
     if (!/[^\s]/u.test(event.key)) return;
+    if (event.key === SHORTCUTS_GUIDE_KEY) return;
     /* Typing feeds the filter instead of jumping to a name. A search is a fresh action, so it
        also drops the selection: the row then shows the real filter field, which can be typed
        into without the row swapping states (and unmounting the caret) mid-word. */
