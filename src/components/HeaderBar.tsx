@@ -36,8 +36,6 @@ import { ToolbarOverflowMenu, type ToolbarOverflowGroup } from './ToolbarOverflo
 import { CommandBarDropdown, CommandBarDropdownHeading, CommandBarDropdownItem } from './CommandBarDropdown';
 import {
   CommandBarButton,
-  CommandBarGroup,
-  CommandBarSegment,
   CommandBarSplit,
   ToolbarDensityContext,
   type ToolbarLabelPosition,
@@ -152,9 +150,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const disabled = selectedCount === 0;
-  const [openToolbarMenu, setOpenToolbarMenu] = React.useState<'terminal' | 'view' | null>(null);
+  const [openToolbarMenu, setOpenToolbarMenu] = React.useState<'terminal' | 'view' | 'layout' | null>(null);
   const terminalControlRef = React.useRef<HTMLDivElement>(null);
   const viewControlRef = React.useRef<HTMLDivElement>(null);
+  const layoutControlRef = React.useRef<HTMLDivElement>(null);
   const menuRootRef = React.useRef<HTMLDivElement>(null);
   const barRef = React.useRef<HTMLElement>(null);
   const [collapsedGroups, setCollapsedGroups] = React.useState<string[]>([]);
@@ -169,6 +168,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const viewTriggerName = viewModesLocked ? t.header.layoutModes : t.toolbar.viewModes;
   const viewTriggerLabel = viewModesLocked ? t.header.layoutModes : viewMode === 'details' ? labels.details : viewMode === 'compact' ? labels.compact : labels.icons;
   const viewTriggerIcon = viewModesLocked ? <Columns2 /> : viewMode === 'details' ? <List /> : viewMode === 'compact' ? <StretchHorizontal /> : <LayoutGrid />;
+  const layoutTriggerLabel = layoutLabel(t.header, layout);
+  const LayoutTriggerIcon = LAYOUT_COMMANDS.find(command => command.layout === layout)?.Icon ?? Columns2;
   const terminalLabels: Record<WindowsTerminalOption, string> = {
     cmd: t.toolbar.commandPromptHere,
     'cmd-admin': t.toolbar.commandPromptAdminHere,
@@ -302,11 +303,15 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   React.useEffect(() => {
     if (!openToolbarMenu) return;
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
+      const target = event.target as Node | null;
       // Portalled menus live in document.body, outside menuRootRef; pressing
       // inside them must not close them (or the click never lands).
-      if (target?.closest('[data-command-bar-portal]')) return;
-      if (!menuRootRef.current?.contains(event.target as Node)) setOpenToolbarMenu(null);
+      if (target && (target as HTMLElement).closest?.('[data-command-bar-portal]')) return;
+      const insideAnchor = menuRootRef.current?.contains(target)
+        || viewControlRef.current?.contains(target)
+        || layoutControlRef.current?.contains(target)
+        || terminalControlRef.current?.contains(target);
+      if (!insideAnchor) setOpenToolbarMenu(null);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpenToolbarMenu(null);
@@ -631,21 +636,38 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
         {!isCompactWindow && (
           <div data-overflow-group="layout-menu" aria-hidden={isCollapsedGroup('layout-menu') || undefined} className={groupClass('layout-menu')}>
-            <CommandBarGroup label={t.header.layoutModes} className="pane-layout-group">
-              {LAYOUT_COMMANDS.map(({ layout: layoutMode, shortcut, Icon }) => (
-                <CommandBarSegment
-                  key={layoutMode}
-                  label={layoutLabel(t.header, layoutMode)}
-                  labelPosition="none"
-                  icon={<Icon className="h-4 w-4" />}
-                  tooltip={layoutLabel(t.header, layoutMode)}
-                  tooltipShortcut={shortcut}
-                  pressed={layout === layoutMode}
-                  ariaLabel={layoutLabel(t.header, layoutMode)}
-                  onClick={() => onLayoutChange(layoutMode)}
-                />
-              ))}
-            </CommandBarGroup>
+            <div ref={layoutControlRef} className="relative flex items-center">
+              <CommandBarSplit
+                label={layoutTriggerLabel}
+                labelPosition={toolbarLabelPosition}
+                icon={<LayoutTriggerIcon />}
+                onClick={() => setOpenToolbarMenu(openToolbarMenu === 'layout' ? null : 'layout')}
+                tooltip={t.header.layoutModes}
+                ariaLabel={t.header.layoutModes}
+                caretLabel={t.header.layoutModes}
+                caretExpanded={openToolbarMenu === 'layout'}
+                onCaretClick={() => setOpenToolbarMenu(openToolbarMenu === 'layout' ? null : 'layout')}
+              />
+              <CommandBarDropdown
+                open={openToolbarMenu === 'layout' && Boolean(layoutControlRef.current)}
+                onClose={() => setOpenToolbarMenu(null)}
+                anchorRef={layoutControlRef}
+                label={t.header.layoutModes}
+                className="w-56"
+              >
+                <CommandBarDropdownHeading label={t.header.layoutModes} />
+                {LAYOUT_COMMANDS.map(({ layout: layoutMode, shortcut, Icon }) => (
+                  <CommandBarDropdownItem
+                    key={layoutMode}
+                    label={layoutLabel(t.header, layoutMode)}
+                    icon={<Icon className="h-4 w-4" />}
+                    shortcut={shortcut}
+                    checked={layout === layoutMode}
+                    onSelect={() => { setOpenToolbarMenu(null); onLayoutChange(layoutMode); }}
+                  />
+                ))}
+              </CommandBarDropdown>
+            </div>
           </div>
         )}
       </div>

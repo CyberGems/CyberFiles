@@ -413,12 +413,6 @@ html:not([data-theme='light']):not([data-theme='gray']) .cyberfiles-command-bar 
   color: var(--color-neutral-100);
 }
 
-/* The pane layout toggle is icon-only: keep each segment a comfortable click
-   target instead of letting it shrink to the icon width. */
-.command-group.pane-layout-group > .command-segment {
-  min-width: 28px;
-}
-
 /* Split controls: primary action and its caret share the same frame. Both
    halves highlight together on one shared hover; the divider between them only
    exists while hovered/expanded, in a light tone as the anchor point. */
