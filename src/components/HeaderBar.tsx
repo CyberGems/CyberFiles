@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   Columns2,
-  Rows2,
-  Square,
   FolderPlus,
   Info,
   LayoutGrid,
@@ -38,11 +36,13 @@ import { ToolbarOverflowMenu, type ToolbarOverflowGroup } from './ToolbarOverflo
 import { CommandBarDropdown, CommandBarDropdownHeading, CommandBarDropdownItem } from './CommandBarDropdown';
 import {
   CommandBarButton,
+  CommandBarGroup,
+  CommandBarSegment,
   CommandBarSplit,
   ToolbarDensityContext,
   type ToolbarLabelPosition,
 } from './CommandBarControl';
-import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from './viewCommands';
+import { ICON_ZOOM_COMMANDS, LAYOUT_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, layoutLabel, viewModeLabel } from './viewCommands';
 
 interface HeaderBarProps {
   layout: ViewLayout;
@@ -194,6 +194,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     'workspace-manager',
     'locations-panel',
     'properties-panel',
+    'layout-menu',
     'view-menu',
     'primary-actions',
     'undo-history',
@@ -232,7 +233,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     ].join('|');
     if (lastFitKeyRef.current === key) return;
     lastFitKeyRef.current = key;
-    const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
+    /* The overflow trigger only mounts after the state commits, so a pass that
+       measures without it can accept a layout that overflows the moment the
+       button appears. Reserve its width whenever the decision leaves a group
+       folded (or is about to fold the first one). */
+    const triggerWidth = bar.querySelector<HTMLElement>('.toolbar-overflow-root button')?.getBoundingClientRect().width ?? 34;
+    const fits = (withTrigger = false) =>
+      bar.scrollWidth + (withTrigger && !bar.querySelector('.toolbar-overflow-root button') ? triggerWidth : 0) <= bar.clientWidth + 1;
+    const anyCollapsed = () => Boolean(bar.querySelector('[data-overflow-group].command-bar-collapsed'));
     const group = (id: string) => bar.querySelector<HTMLElement>(`[data-overflow-group="${id}"]`);
     const isCollapsed = (id: string) => Boolean(group(id)?.classList.contains('command-bar-collapsed'));
     const setCollapsed = (id: string, collapsed: boolean) => group(id)?.classList.toggle('command-bar-collapsed', collapsed);
@@ -249,7 +257,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       for (const id of OVERFLOW_COLLAPSE_ORDER) {
         if (!group(id) || isCollapsed(id)) continue;
         setCollapsed(id, true);
-        if (fits()) break;
+        if (fits(true)) break;
       }
     }
 
@@ -258,14 +266,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     for (const id of [...OVERFLOW_COLLAPSE_ORDER].reverse()) {
       if (!isCollapsed(id)) continue;
       setCollapsed(id, false);
-      if (!fits()) setCollapsed(id, true);
+      if (!fits(anyCollapsed())) setCollapsed(id, true);
     }
 
     // Labels come back last, and only when every restored action still fits
     // with them: a full bar of buttons beats a sparse bar with labels.
     if (bar.classList.contains('command-bar-dense')) {
       bar.classList.remove('command-bar-dense');
-      if (!fits()) bar.classList.add('command-bar-dense');
+      if (!fits(anyCollapsed())) bar.classList.add('command-bar-dense');
     }
 
     // The DOM now encodes the desired state; mirror it into React, but only
@@ -423,17 +431,24 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               }))
             : []),
         ] : []),
-        ...(!isCompactWindow ? [
-          { id: 'layout-dual-vertical', label: t.header.layoutDualVertical, shortcut: 'Alt+1', icon: <Columns2 className="h-4 w-4" />, pressed: layout === 'dual-vertical', onSelect: () => onLayoutChange('dual-vertical') },
-          { id: 'layout-dual-horizontal', label: t.header.layoutDualHorizontal, shortcut: 'Alt+2', icon: <Rows2 className="h-4 w-4" />, pressed: layout === 'dual-horizontal', onSelect: () => onLayoutChange('dual-horizontal') },
-          { id: 'layout-single', label: t.header.layoutSingle, shortcut: 'Alt+3', icon: <Square className="h-4 w-4" />, pressed: layout === 'single', onSelect: () => onLayoutChange('single') },
-        ] : []),
         { id: 'toggle-hidden', label: t.toolbar.showHiddenFiles, shortcut: 'Ctrl+H', icon: showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />, pressed: showHiddenFiles, onSelect: onToggleShowHiddenFiles },
         { id: 'toggle-extensions', label: t.toolbar.showFileExtensions, shortcut: 'Ctrl+E', icon: <FileText className="h-4 w-4" />, pressed: showFileExtensions, onSelect: onToggleShowFileExtensions },
         { id: 'toggle-graphs', label: t.toolbar.relativeGraphs, shortcut: 'Ctrl+G', icon: <BarChart3 className="h-4 w-4" />, pressed: relativeGraphsEnabled, onSelect: onToggleRelativeGraphs },
         { id: 'toggle-flat-view', label: t.toolbar.flatView, shortcut: 'Ctrl+B', icon: <ListTree className="h-4 w-4" />, disabled: !flatViewAvailable, pressed: flatView, onSelect: onToggleFlatView },
       ],
     },
+    ...(!isCompactWindow ? [{
+      id: 'layout-menu',
+      label: t.header.layoutModes,
+      entries: LAYOUT_COMMANDS.map(({ layout: layoutMode, shortcut, Icon }) => ({
+        id: `layout-${layoutMode}`,
+        label: layoutLabel(t.header, layoutMode),
+        shortcut,
+        icon: <Icon className="h-4 w-4" />,
+        pressed: layout === layoutMode,
+        onSelect: () => onLayoutChange(layoutMode),
+      })),
+    }] : []),
   ];
   const isCollapsedGroup = (id: string) => collapsedGroups.includes(id);
   const groupClass = (id: string) => `flex shrink-0 items-center gap-1.5 ${isCollapsedGroup(id) ? 'command-bar-collapsed' : ''}`;
@@ -531,106 +546,108 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
       </div>
 
-      <div data-overflow-group="view-menu" aria-hidden={isCollapsedGroup('view-menu') || undefined} className={groupClass('view-menu')}>
-        <div ref={viewControlRef} className="relative flex items-center">
-          <CommandBarSplit
-            label={viewTriggerLabel}
-            labelPosition={toolbarLabelPosition}
-            icon={viewTriggerIcon}
-            onClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
-            tooltip={viewTriggerName}
-            ariaLabel={viewTriggerName}
-            caretLabel={viewTriggerName}
-            caretExpanded={openToolbarMenu === 'view'}
-            onCaretClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
-          />
-          <CommandBarDropdown
-            open={openToolbarMenu === 'view' && Boolean(viewControlRef.current)}
-            onClose={() => setOpenToolbarMenu(null)}
-            anchorRef={viewControlRef}
-            label={viewTriggerName}
-            className="w-64"
-          >
-            {!viewModesLocked && (
-              <>
-                <CommandBarDropdownHeading label={t.toolbar.viewModes} />
-                {VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => (
-                  <CommandBarDropdownItem
-                    key={mode}
-                    label={viewModeLabel(t.toolbar, mode)}
-                    icon={<Icon className="h-4 w-4" />}
-                    shortcut={shortcut}
-                    checked={viewMode === mode}
-                    onSelect={() => { setOpenToolbarMenu(null); onViewModeChange(mode); }}
-                  />
-                ))}
-                {(viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange && (
-                  <>
-                    <CommandBarDropdownHeading label={t.toolbar.iconSize} />
-                    {ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => (
-                      <CommandBarDropdownItem
-                        key={zoom}
-                        label={iconZoomLabel(t.toolbar, zoom)}
-                        icon={<Icon className="h-4 w-4" />}
-                        checked={(iconZoom ?? 'medium') === zoom}
-                        onSelect={() => { setOpenToolbarMenu(null); onIconZoomChange(zoom); }}
-                      />
-                    ))}
-                  </>
-                )}
-              </>
-            )}
-            {!isCompactWindow && (
-              <>
-                <CommandBarDropdownHeading label={t.header.layoutModes} />
-                {([
-                  ['dual-vertical', t.header.layoutDualVertical, t.header.layoutDualVertical, 'Alt+1', <Columns2 className="h-4 w-4" />],
-                  ['dual-horizontal', t.header.layoutDualHorizontal, t.header.layoutDualHorizontal, 'Alt+2', <Rows2 className="h-4 w-4" />],
-                  ['single', t.header.layoutSingle, t.header.layoutSingle, 'Alt+3', <Square className="h-4 w-4" />],
-                ] as [ViewLayout, string, string, string, React.ReactNode][]).map(([layoutMode, label, ariaLabel, shortcut, icon]) => (
-                  <CommandBarDropdownItem
-                    key={layoutMode}
-                    label={label}
-                    icon={icon}
-                    shortcut={shortcut}
-                    checked={layout === layoutMode}
-                    onSelect={() => { setOpenToolbarMenu(null); onLayoutChange(layoutMode); }}
-                  />
-                ))}
-              </>
-            )}
-            <CommandBarDropdownHeading label={t.toolbar.viewToggles} />
-            <CommandBarDropdownItem
-              label={t.toolbar.showHiddenFiles}
-              icon={showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              shortcut="Ctrl+H"
-              checked={showHiddenFiles}
-              onSelect={() => { setOpenToolbarMenu(null); onToggleShowHiddenFiles(); }}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <div data-overflow-group="view-menu" aria-hidden={isCollapsedGroup('view-menu') || undefined} className={groupClass('view-menu')}>
+          <div ref={viewControlRef} className="relative flex items-center">
+            <CommandBarSplit
+              label={viewTriggerLabel}
+              labelPosition={toolbarLabelPosition}
+              icon={viewTriggerIcon}
+              onClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
+              tooltip={viewTriggerName}
+              ariaLabel={viewTriggerName}
+              caretLabel={viewTriggerName}
+              caretExpanded={openToolbarMenu === 'view'}
+              onCaretClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
             />
-            <CommandBarDropdownItem
-              label={t.toolbar.showFileExtensions}
-              icon={<FileText className="h-4 w-4" />}
-              shortcut="Ctrl+E"
-              checked={showFileExtensions}
-              onSelect={() => { setOpenToolbarMenu(null); onToggleShowFileExtensions(); }}
-            />
-            <CommandBarDropdownItem
-              label={t.toolbar.relativeGraphs}
-              icon={<BarChart3 className="h-4 w-4" />}
-              shortcut="Ctrl+G"
-              checked={relativeGraphsEnabled}
-              onSelect={() => { setOpenToolbarMenu(null); onToggleRelativeGraphs(); }}
-            />
-            <CommandBarDropdownItem
-              label={t.toolbar.flatView}
-              icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
-              shortcut="Ctrl+B"
-              checked={flatView}
-              disabled={!flatViewAvailable}
-              onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
-            />
-          </CommandBarDropdown>
+            <CommandBarDropdown
+              open={openToolbarMenu === 'view' && Boolean(viewControlRef.current)}
+              onClose={() => setOpenToolbarMenu(null)}
+              anchorRef={viewControlRef}
+              label={viewTriggerName}
+              className="w-64"
+            >
+              {!viewModesLocked && (
+                <>
+                  <CommandBarDropdownHeading label={t.toolbar.viewModes} />
+                  {VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => (
+                    <CommandBarDropdownItem
+                      key={mode}
+                      label={viewModeLabel(t.toolbar, mode)}
+                      icon={<Icon className="h-4 w-4" />}
+                      shortcut={shortcut}
+                      checked={viewMode === mode}
+                      onSelect={() => { setOpenToolbarMenu(null); onViewModeChange(mode); }}
+                    />
+                  ))}
+                  {(viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange && (
+                    <>
+                      <CommandBarDropdownHeading label={t.toolbar.iconSize} />
+                      {ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => (
+                        <CommandBarDropdownItem
+                          key={zoom}
+                          label={iconZoomLabel(t.toolbar, zoom)}
+                          icon={<Icon className="h-4 w-4" />}
+                          checked={(iconZoom ?? 'medium') === zoom}
+                          onSelect={() => { setOpenToolbarMenu(null); onIconZoomChange(zoom); }}
+                        />
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+              <CommandBarDropdownHeading label={t.toolbar.viewToggles} />
+              <CommandBarDropdownItem
+                label={t.toolbar.showHiddenFiles}
+                icon={showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                shortcut="Ctrl+H"
+                checked={showHiddenFiles}
+                onSelect={() => { setOpenToolbarMenu(null); onToggleShowHiddenFiles(); }}
+              />
+              <CommandBarDropdownItem
+                label={t.toolbar.showFileExtensions}
+                icon={<FileText className="h-4 w-4" />}
+                shortcut="Ctrl+E"
+                checked={showFileExtensions}
+                onSelect={() => { setOpenToolbarMenu(null); onToggleShowFileExtensions(); }}
+              />
+              <CommandBarDropdownItem
+                label={t.toolbar.relativeGraphs}
+                icon={<BarChart3 className="h-4 w-4" />}
+                shortcut="Ctrl+G"
+                checked={relativeGraphsEnabled}
+                onSelect={() => { setOpenToolbarMenu(null); onToggleRelativeGraphs(); }}
+              />
+              <CommandBarDropdownItem
+                label={t.toolbar.flatView}
+                icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
+                shortcut="Ctrl+B"
+                checked={flatView}
+                disabled={!flatViewAvailable}
+                onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
+              />
+            </CommandBarDropdown>
+          </div>
         </div>
+        {!isCompactWindow && (
+          <div data-overflow-group="layout-menu" aria-hidden={isCollapsedGroup('layout-menu') || undefined} className={groupClass('layout-menu')}>
+            <CommandBarGroup label={t.header.layoutModes} className="pane-layout-group">
+              {LAYOUT_COMMANDS.map(({ layout: layoutMode, shortcut, Icon }) => (
+                <CommandBarSegment
+                  key={layoutMode}
+                  label={layoutLabel(t.header, layoutMode)}
+                  labelPosition="none"
+                  icon={<Icon className="h-4 w-4" />}
+                  tooltip={layoutLabel(t.header, layoutMode)}
+                  tooltipShortcut={shortcut}
+                  pressed={layout === layoutMode}
+                  ariaLabel={layoutLabel(t.header, layoutMode)}
+                  onClick={() => onLayoutChange(layoutMode)}
+                />
+              ))}
+            </CommandBarGroup>
+          </div>
+        )}
       </div>
 
       <div ref={menuRootRef} className="command-bar-actions flex items-center gap-1.5 flex-shrink-0">
