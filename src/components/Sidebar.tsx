@@ -466,8 +466,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           : t.sidebar.recycleBinContents
             .replace('{count}', new Intl.NumberFormat(intlLocale(language)).format(recycleBinStatus.itemCount))
             .replace('{size}', formatFileSize(recycleBinStatus.totalBytes));
-  /* The hover label stays short: the count made it wide enough to eat the
-     title's click area, and the confirm dialog already states it. */
+  /* Shown inside the Empty action: the count made the label wide enough to eat
+     the title's click area, and the confirm dialog already states it. */
   const recycleBinSizeLabel = recycleBinStatus ? formatFileSize(recycleBinStatus.totalBytes) : '';
 
   /* Right-click menus: every sidebar element builds its own action list, mirroring the
@@ -989,23 +989,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </button>
                 </Tooltip>
                 {canEmptyRecycleBin && (
-                  <>
-                    {/* The size used to live in the row tooltip; it sits next to
-                        the action now, revealed together with it. */}
-                    <span className="hidden min-w-0 max-w-[4rem] shrink truncate whitespace-nowrap text-[9px] tabular-nums text-neutral-500 group-hover:inline-block group-focus-within:inline-block">
-                      {recycleBinSizeLabel}
-                    </span>
-                    <Tooltip label={t.sidebar.emptyRecycleBinAction} placement="right">
-                      <button
-                        type="button"
-                        onClick={onRequestEmptyRecycleBin}
-                        aria-label={t.sidebar.emptyRecycleBinAction}
-                        className="flex-shrink-0 rounded-md border border-neutral-800 bg-neutral-900/70 px-2 py-1 text-[9px] text-neutral-400 opacity-0 transition hover:border-rose-800/70 hover:bg-rose-950/30 hover:text-rose-200 group-hover:opacity-100 group-focus-within:opacity-100"
-                      >
-                        {t.sidebar.emptyRecycleBinButton}
-                      </button>
-                    </Tooltip>
-                  </>
+                  <Tooltip label={t.sidebar.emptyRecycleBinAction} placement="right">
+                    <button
+                      type="button"
+                      onClick={onRequestEmptyRecycleBin}
+                      aria-label={t.sidebar.emptyRecycleBinAction}
+                      className="flex flex-shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[10px] font-semibold text-neutral-100 opacity-0 transition hover:border-rose-800/70 hover:bg-rose-950/30 hover:text-rose-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                    >
+                      <span>{t.sidebar.emptyRecycleBinButton}</span>
+                      <span className="font-medium tabular-nums text-neutral-300">{recycleBinSizeLabel}</span>
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             </div>}
