@@ -25,6 +25,7 @@ import {
   LockKeyhole,
   UnlockKeyhole,
   Undo2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { ViewLayout, ViewMode, type IconZoomLevel } from '../types';
 import { isPortableDeviceRoot, isPortablePath } from '../utils/fileSystem';
@@ -165,9 +166,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const labels = t.toolbar.buttonLabels;
   /* The view trigger names the active mode; on a location with a dedicated layout there is
      no mode to announce, so it names the section its dropdown still offers: the layouts. */
-  const viewTriggerName = viewModesLocked ? t.header.layoutModes : t.toolbar.viewModes;
-  const viewTriggerLabel = viewModesLocked ? t.header.layoutModes : viewMode === 'details' ? labels.details : viewMode === 'compact' ? labels.compact : labels.icons;
-  const viewTriggerIcon = viewModesLocked ? <Columns2 /> : viewMode === 'details' ? <List /> : viewMode === 'compact' ? <StretchHorizontal /> : <LayoutGrid />;
+  /* On a location with a dedicated layout there are no view modes to name, and
+     the layouts have their own control, so this trigger becomes an icon-only
+     entry to the remaining view options. Naming it "Panel layout" here made the
+     already-tight bar overflow and flip to icon-only mode on every pane switch. */
+  const viewTriggerName = viewModesLocked ? t.toolbar.viewToggles : t.toolbar.viewModes;
+  const viewTriggerLabel = viewModesLocked ? t.toolbar.viewToggles : viewMode === 'details' ? labels.details : viewMode === 'compact' ? labels.compact : labels.icons;
+  const viewTriggerIcon = viewModesLocked ? <SlidersHorizontal /> : viewMode === 'details' ? <List /> : viewMode === 'compact' ? <StretchHorizontal /> : <LayoutGrid />;
   const layoutTriggerLabel = layoutLabel(t.header, layout);
   const LayoutTriggerIcon = LAYOUT_COMMANDS.find(command => command.layout === layout)?.Icon ?? Columns2;
   const terminalLabels: Record<WindowsTerminalOption, string> = {
@@ -556,7 +561,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <div ref={viewControlRef} className="relative flex items-center">
             <CommandBarSplit
               label={viewTriggerLabel}
-              labelPosition={toolbarLabelPosition}
+              labelPosition={viewModesLocked ? 'none' : toolbarLabelPosition}
               icon={viewTriggerIcon}
               onClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
               tooltip={viewTriggerName}
