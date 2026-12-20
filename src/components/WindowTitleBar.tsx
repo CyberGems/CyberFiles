@@ -30,7 +30,10 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
   const moreRegionRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const shortcutsItemRef = useRef<HTMLButtonElement>(null);
-  const dragStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const dragStartRef = useRef<{ pointerId: number; x: number; y: number; fromInteractive: boolean } | null>(null);
+  /* Set when a drag begins over a button: its click must not fire on release.
+     Cleared by that click or by the next pointerdown, whichever comes first. */
+  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     if (!showWindowControls) {
@@ -153,6 +156,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
 
       dragStartRef.current = null;
       dismissAllTooltips();
+      if (pending.fromInteractive) suppressClickRef.current = true;
       void appWindow.startDragging().catch(error => {
         console.error('CyberFiles window command failed:', 'start dragging', error);
         onWindowControlError();
@@ -173,6 +177,15 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
 
   const isInteractiveTitlebarTarget = (target: EventTarget | null) =>
     target instanceof Element && Boolean(target.closest('button, [data-titlebar-no-drag]'));
+
+  /* Buttons stay click-only unless they opt in with data-titlebar-drag: the
+     window controls and the menus must never start a drag. */
+  const isTitlebarDragAllowed = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return false;
+    if (target.closest('[data-titlebar-no-drag]')) return false;
+    const control = target.closest('button, [role="button"]');
+    return !control || Boolean(control.closest('[data-titlebar-drag]'));
+  };
 
   const handleMinimize = () => {
     if (!appWindow) return;
@@ -203,7 +216,10 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
 
   const handleTitlebarPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (!appWindow || event.button !== 0) return;
-    if (isInteractiveTitlebarTarget(event.target)) {
+    // A new press starts a new gesture: any pending click suppression belongs
+    // to the previous drag and must not swallow this one.
+    suppressClickRef.current = false;
+    if (!isTitlebarDragAllowed(event.target)) {
       dragStartRef.current = null;
       return;
     }
@@ -215,7 +231,17 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      fromInteractive: isInteractiveTitlebarTarget(event.target),
     };
+  };
+
+  /* Capture phase: runs before the button's own onClick, so a drag that began
+     over a button never also triggers that button. */
+  const handleTitlebarClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const toggleFromTitlebarDoubleClick = (event: ReactMouseEvent<HTMLElement>) => {
@@ -235,12 +261,13 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
       className="cyberfiles-title-bar relative z-40 flex h-12 min-h-12 shrink-0 select-none items-center border-b border-neutral-800 bg-neutral-950 text-neutral-200"
       onPointerDown={handleTitlebarPointerDown}
       onDoubleClick={toggleFromTitlebarDoubleClick}
+      onClickCapture={handleTitlebarClickCapture}
     >
       <div className="flex h-full min-w-0 flex-1 items-center">
         <Tooltip label={t.windowTitleBar.about_cyberfiles} shortcut="F1" placement="bottom">
           <button
             type="button"
-            data-titlebar-no-drag=""
+            data-titlebar-drag=""
             aria-label={t.windowTitleBar.about_cyberfiles}
             onClick={onOpenAbout}
             className="ml-3 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-neutral-300 transition-colors hover:bg-neutral-800/80 hover:text-neutral-100"
@@ -254,14 +281,14 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
 
       {/* The middle block yields to the fixed-width side blocks: the search label
           truncates instead of letting the window controls paint over the chips. */}
-      <div className="flex h-full w-[min(23rem,40vw)] min-w-0 shrink items-center gap-1.5" data-titlebar-no-drag="">
-        <button type="button" onClick={onOpenSearch} aria-label={t.findFiles.title} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-cyan-900/80 bg-neutral-900 px-2.5 text-left text-xs text-neutral-400 transition-colors hover:border-cyan-700 hover:bg-neutral-800 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70">
+      <div className="flex h-full w-[min(23rem,40vw)] min-w-0 shrink items-center gap-1.5">
+        <button type="button" data-titlebar-drag="" onClick={onOpenSearch} aria-label={t.findFiles.title} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-cyan-900/80 bg-neutral-900 px-2.5 text-left text-xs text-neutral-400 transition-colors hover:border-cyan-700 hover:bg-neutral-800 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70">
           <Search className="h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{t.windowTitleBar.search_files_and_content}</span>
           <kbd className="keyboard-hint hidden shrink-0 sm:inline">Ctrl+F</kbd>
         </button>
         <Tooltip label={t.commandPalette.openTooltip} shortcut="Ctrl+K" placement="bottom">
-          <button type="button" aria-label={t.commandPalette.open} onClick={onOpenCommandPalette} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-900 px-2 text-neutral-300 transition-colors hover:border-cyan-700 hover:bg-neutral-800 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70">
+          <button type="button" data-titlebar-drag="" aria-label={t.commandPalette.open} onClick={onOpenCommandPalette} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-900 px-2 text-neutral-300 transition-colors hover:border-cyan-700 hover:bg-neutral-800 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70">
             <Keyboard className="h-4 w-4" aria-hidden="true" />
             <kbd className="keyboard-hint hidden sm:inline">Ctrl+K</kbd>
           </button>
@@ -271,7 +298,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
       {/* Fixed-width right side: the window controls must keep their natural size,
           so this block never shrinks and can never be squeezed out by the middle. */}
       <div className="flex h-full shrink-0 items-center justify-end">
-        <div className="flex h-full shrink-0 items-center gap-1 pr-2" data-titlebar-no-drag="">
+        <div className="flex h-full shrink-0 items-center gap-1 pr-2">
           <Tooltip label={t.settings.openTooltip} shortcut="Ctrl+," placement="bottom">
             <button
               type="button"

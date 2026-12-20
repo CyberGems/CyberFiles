@@ -1,6 +1,6 @@
-import { LayoutDashboard, LayoutGrid, List, Scaling, StretchHorizontal } from 'lucide-react';
+import { Columns2, LayoutDashboard, LayoutGrid, List, Rows2, Scaling, Square, StretchHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { IconZoomLevel, ViewMode } from '../types';
+import type { IconZoomLevel, ViewLayout, ViewMode } from '../types';
 
 /* UI command metadata, kept in the components tree: the suite shortcut checker
    reads announcement surfaces from the .tsx files under src, so the chords stay
@@ -68,5 +68,33 @@ export function iconZoomLabel(texts: ViewCommandTexts, zoom: IconZoomLevel): str
     case 'medium': return texts.iconZoomMedium;
     case 'large': return texts.iconZoomLarge;
     case 'xlarge': return texts.iconZoomXlarge;
+  }
+}
+
+/* The three pane layouts, shared by the segmented control, the header overflow
+   menu and the view dropdown that used to embed them. */
+export interface LayoutTexts {
+  layoutDualVertical: string;
+  layoutDualHorizontal: string;
+  layoutSingle: string;
+}
+
+export interface LayoutCommand {
+  layout: ViewLayout;
+  shortcut: string;
+  Icon: LucideIcon;
+}
+
+export const LAYOUT_COMMANDS: readonly LayoutCommand[] = [
+  { layout: 'dual-vertical', shortcut: 'Alt+1', Icon: Columns2 },
+  { layout: 'dual-horizontal', shortcut: 'Alt+2', Icon: Rows2 },
+  { layout: 'single', shortcut: 'Alt+3', Icon: Square },
+];
+
+export function layoutLabel(texts: LayoutTexts, layout: ViewLayout): string {
+  switch (layout) {
+    case 'dual-vertical': return texts.layoutDualVertical;
+    case 'dual-horizontal': return texts.layoutDualHorizontal;
+    case 'single': return texts.layoutSingle;
   }
 }

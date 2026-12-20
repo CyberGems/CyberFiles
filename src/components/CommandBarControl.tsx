@@ -139,11 +139,12 @@ export const CommandBarSegment: React.FC<CommandBarSegmentProps> = ({
 
 interface CommandBarGroupProps {
   label: string;
+  className?: string;
   children: React.ReactNode;
 }
 
-export const CommandBarGroup: React.FC<CommandBarGroupProps> = ({ label, children }) => (
-  <div role="group" aria-label={label} className="view-choice-group command-group">
+export const CommandBarGroup: React.FC<CommandBarGroupProps> = ({ label, className, children }) => (
+  <div role="group" aria-label={label} className={`view-choice-group command-group${className ? ` ${className}` : ''}`}>
     {children}
   </div>
 );
