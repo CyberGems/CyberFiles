@@ -4,6 +4,7 @@ import { Check, ChevronsRight } from 'lucide-react';
 import { KeyboardShortcutContent } from './KeyboardShortcut';
 import { Tooltip } from './Tooltip';
 import { usePortalMenuPlacement } from '../hooks/usePortalMenuPlacement';
+import { isMenuNavigationKey, nextMenuIndex } from '../utils/menuKeyboard';
 
 export interface ToolbarOverflowEntry {
   id: string;
@@ -99,17 +100,12 @@ export const ToolbarOverflowMenu: React.FC<ToolbarOverflowMenuProps> = ({
         triggerRef.current?.focus({ preventScroll: true });
         return;
       }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || !menuRef.current) return;
+      if (!isMenuNavigationKey(event.key) || !menuRef.current) return;
       const items = Array.from(menuRef.current.querySelectorAll<HTMLButtonElement>('button[role^="menuitem"]:not(:disabled)'));
       if (items.length === 0) return;
       event.preventDefault();
       const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
-      const nextIndex = event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      items[nextIndex]?.focus({ preventScroll: true });
+      items[nextMenuIndex(currentIndex, items.length, event.key)]?.focus({ preventScroll: true });
     };
     const onWindowResize = () => setOpen(false);
     document.addEventListener('pointerdown', onPointerDown);
