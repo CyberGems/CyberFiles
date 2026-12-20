@@ -531,6 +531,108 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
       </div>
 
+      <div data-overflow-group="view-menu" aria-hidden={isCollapsedGroup('view-menu') || undefined} className={groupClass('view-menu')}>
+        <div ref={viewControlRef} className="relative flex items-center">
+          <CommandBarSplit
+            label={viewTriggerLabel}
+            labelPosition={toolbarLabelPosition}
+            icon={viewTriggerIcon}
+            onClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
+            tooltip={viewTriggerName}
+            ariaLabel={viewTriggerName}
+            caretLabel={viewTriggerName}
+            caretExpanded={openToolbarMenu === 'view'}
+            onCaretClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
+          />
+          <CommandBarDropdown
+            open={openToolbarMenu === 'view' && Boolean(viewControlRef.current)}
+            onClose={() => setOpenToolbarMenu(null)}
+            anchorRef={viewControlRef}
+            label={viewTriggerName}
+            className="w-64"
+          >
+            {!viewModesLocked && (
+              <>
+                <CommandBarDropdownHeading label={t.toolbar.viewModes} />
+                {VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => (
+                  <CommandBarDropdownItem
+                    key={mode}
+                    label={viewModeLabel(t.toolbar, mode)}
+                    icon={<Icon className="h-4 w-4" />}
+                    shortcut={shortcut}
+                    checked={viewMode === mode}
+                    onSelect={() => { setOpenToolbarMenu(null); onViewModeChange(mode); }}
+                  />
+                ))}
+                {(viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange && (
+                  <>
+                    <CommandBarDropdownHeading label={t.toolbar.iconSize} />
+                    {ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => (
+                      <CommandBarDropdownItem
+                        key={zoom}
+                        label={iconZoomLabel(t.toolbar, zoom)}
+                        icon={<Icon className="h-4 w-4" />}
+                        checked={(iconZoom ?? 'medium') === zoom}
+                        onSelect={() => { setOpenToolbarMenu(null); onIconZoomChange(zoom); }}
+                      />
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+            {!isCompactWindow && (
+              <>
+                <CommandBarDropdownHeading label={t.header.layoutModes} />
+                {([
+                  ['dual-vertical', t.header.layoutDualVertical, t.header.layoutDualVertical, 'Alt+1', <Columns2 className="h-4 w-4" />],
+                  ['dual-horizontal', t.header.layoutDualHorizontal, t.header.layoutDualHorizontal, 'Alt+2', <Rows2 className="h-4 w-4" />],
+                  ['single', t.header.layoutSingle, t.header.layoutSingle, 'Alt+3', <Square className="h-4 w-4" />],
+                ] as [ViewLayout, string, string, string, React.ReactNode][]).map(([layoutMode, label, ariaLabel, shortcut, icon]) => (
+                  <CommandBarDropdownItem
+                    key={layoutMode}
+                    label={label}
+                    icon={icon}
+                    shortcut={shortcut}
+                    checked={layout === layoutMode}
+                    onSelect={() => { setOpenToolbarMenu(null); onLayoutChange(layoutMode); }}
+                  />
+                ))}
+              </>
+            )}
+            <CommandBarDropdownHeading label={t.toolbar.viewToggles} />
+            <CommandBarDropdownItem
+              label={t.toolbar.showHiddenFiles}
+              icon={showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              shortcut="Ctrl+H"
+              checked={showHiddenFiles}
+              onSelect={() => { setOpenToolbarMenu(null); onToggleShowHiddenFiles(); }}
+            />
+            <CommandBarDropdownItem
+              label={t.toolbar.showFileExtensions}
+              icon={<FileText className="h-4 w-4" />}
+              shortcut="Ctrl+E"
+              checked={showFileExtensions}
+              onSelect={() => { setOpenToolbarMenu(null); onToggleShowFileExtensions(); }}
+            />
+            <CommandBarDropdownItem
+              label={t.toolbar.relativeGraphs}
+              icon={<BarChart3 className="h-4 w-4" />}
+              shortcut="Ctrl+G"
+              checked={relativeGraphsEnabled}
+              onSelect={() => { setOpenToolbarMenu(null); onToggleRelativeGraphs(); }}
+            />
+            <CommandBarDropdownItem
+              label={t.toolbar.flatView}
+              icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
+              shortcut="Ctrl+B"
+              checked={flatView}
+              disabled={!flatViewAvailable}
+              onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
+            />
+          </CommandBarDropdown>
+        </div>
+      </div>
+
       <div ref={menuRootRef} className="command-bar-actions flex items-center gap-1.5 flex-shrink-0">
         {windowsActionsAvailable && (
           <>
@@ -581,107 +683,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </>
         )}
 
-        <div data-overflow-group="view-menu" aria-hidden={isCollapsedGroup('view-menu') || undefined} className={groupClass('view-menu')}>
-          <div ref={viewControlRef} className="relative flex items-center">
-            <CommandBarSplit
-              label={viewTriggerLabel}
-              labelPosition={toolbarLabelPosition}
-              icon={viewTriggerIcon}
-              onClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
-              tooltip={viewTriggerName}
-              ariaLabel={viewTriggerName}
-              caretLabel={viewTriggerName}
-              caretExpanded={openToolbarMenu === 'view'}
-              onCaretClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
-            />
-            <CommandBarDropdown
-              open={openToolbarMenu === 'view' && Boolean(viewControlRef.current)}
-              onClose={() => setOpenToolbarMenu(null)}
-              anchorRef={viewControlRef}
-              label={viewTriggerName}
-              className="w-64"
-            >
-              {!viewModesLocked && (
-                <>
-                  <CommandBarDropdownHeading label={t.toolbar.viewModes} />
-                  {VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => (
-                    <CommandBarDropdownItem
-                      key={mode}
-                      label={viewModeLabel(t.toolbar, mode)}
-                      icon={<Icon className="h-4 w-4" />}
-                      shortcut={shortcut}
-                      checked={viewMode === mode}
-                      onSelect={() => { setOpenToolbarMenu(null); onViewModeChange(mode); }}
-                    />
-                  ))}
-                  {(viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange && (
-                    <>
-                      <CommandBarDropdownHeading label={t.toolbar.iconSize} />
-                      {ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => (
-                        <CommandBarDropdownItem
-                          key={zoom}
-                          label={iconZoomLabel(t.toolbar, zoom)}
-                          icon={<Icon className="h-4 w-4" />}
-                          checked={(iconZoom ?? 'medium') === zoom}
-                          onSelect={() => { setOpenToolbarMenu(null); onIconZoomChange(zoom); }}
-                        />
-                      ))}
-                    </>
-                  )}
-                </>
-              )}
-              {!isCompactWindow && (
-                <>
-                  <CommandBarDropdownHeading label={t.header.layoutModes} />
-                  {([
-                    ['dual-vertical', t.header.layoutDualVertical, t.header.layoutDualVertical, 'Alt+1', <Columns2 className="h-4 w-4" />],
-                    ['dual-horizontal', t.header.layoutDualHorizontal, t.header.layoutDualHorizontal, 'Alt+2', <Rows2 className="h-4 w-4" />],
-                    ['single', t.header.layoutSingle, t.header.layoutSingle, 'Alt+3', <Square className="h-4 w-4" />],
-                  ] as [ViewLayout, string, string, string, React.ReactNode][]).map(([layoutMode, label, ariaLabel, shortcut, icon]) => (
-                    <CommandBarDropdownItem
-                      key={layoutMode}
-                      label={label}
-                      icon={icon}
-                      shortcut={shortcut}
-                      checked={layout === layoutMode}
-                      onSelect={() => { setOpenToolbarMenu(null); onLayoutChange(layoutMode); }}
-                    />
-                  ))}
-                </>
-              )}
-              <CommandBarDropdownHeading label={t.toolbar.viewToggles} />
-              <CommandBarDropdownItem
-                label={t.toolbar.showHiddenFiles}
-                icon={showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                shortcut="Ctrl+H"
-                checked={showHiddenFiles}
-                onSelect={() => { setOpenToolbarMenu(null); onToggleShowHiddenFiles(); }}
-              />
-              <CommandBarDropdownItem
-                label={t.toolbar.showFileExtensions}
-                icon={<FileText className="h-4 w-4" />}
-                shortcut="Ctrl+E"
-                checked={showFileExtensions}
-                onSelect={() => { setOpenToolbarMenu(null); onToggleShowFileExtensions(); }}
-              />
-              <CommandBarDropdownItem
-                label={t.toolbar.relativeGraphs}
-                icon={<BarChart3 className="h-4 w-4" />}
-                shortcut="Ctrl+G"
-                checked={relativeGraphsEnabled}
-                onSelect={() => { setOpenToolbarMenu(null); onToggleRelativeGraphs(); }}
-              />
-              <CommandBarDropdownItem
-                label={t.toolbar.flatView}
-                icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
-                shortcut="Ctrl+B"
-                checked={flatView}
-                disabled={!flatViewAvailable}
-                onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
-              />
-            </CommandBarDropdown>
-          </div>
-        </div>
 
         <span className="command-bar-separator" aria-hidden="true" />
 
