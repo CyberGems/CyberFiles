@@ -466,6 +466,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           : t.sidebar.recycleBinContents
             .replace('{count}', new Intl.NumberFormat(intlLocale(language)).format(recycleBinStatus.itemCount))
             .replace('{size}', formatFileSize(recycleBinStatus.totalBytes));
+  /* The hover label stays short: the count made it wide enough to eat the
+     title's click area, and the confirm dialog already states it. */
+  const recycleBinSizeLabel = recycleBinStatus ? formatFileSize(recycleBinStatus.totalBytes) : '';
 
   /* Right-click menus: every sidebar element builds its own action list, mirroring the
      inline affordances each row already offers. */
@@ -987,10 +990,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </Tooltip>
                 {canEmptyRecycleBin && (
                   <>
-                    {/* The count and size used to live in the row tooltip; they sit
-                        next to the action now, revealed together with it. */}
-                    <span className="hidden min-w-0 max-w-[7rem] shrink truncate whitespace-nowrap text-[9px] tabular-nums text-neutral-500 group-hover:inline-block group-focus-within:inline-block">
-                      {recycleBinStateLabel}
+                    {/* The size used to live in the row tooltip; it sits next to
+                        the action now, revealed together with it. */}
+                    <span className="hidden min-w-0 max-w-[4rem] shrink truncate whitespace-nowrap text-[9px] tabular-nums text-neutral-500 group-hover:inline-block group-focus-within:inline-block">
+                      {recycleBinSizeLabel}
                     </span>
                     <Tooltip label={t.sidebar.emptyRecycleBinAction} placement="right">
                       <button
