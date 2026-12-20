@@ -7251,7 +7251,7 @@ struct TrayPinTipStatePayload {
 }
 
 fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
-    let clamped_h = logical_height.clamp(240.0, 440.0);
+    let clamped_h = logical_height.clamp(120.0, 440.0);
     let logical_w = 380.0;
     let monitor = window
         .primary_monitor()
@@ -7263,10 +7263,10 @@ fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
         let area = monitor.work_area();
         let w_px = (logical_w * scale).round() as i32;
         let h_px = (clamped_h * scale).round() as i32;
-        let margin_x = (12.0 * scale).round() as i32;
-        let margin_y = (8.0 * scale).round() as i32;
-        let x = area.position.x + area.size.width as i32 - w_px - margin_x;
-        let y = area.position.y + area.size.height as i32 - h_px - margin_y;
+        /* No extra margin: the card already keeps 12 px of transparent padding
+           inside the window, so the visible edge lands next to the taskbar. */
+        let x = area.position.x + area.size.width as i32 - w_px;
+        let y = area.position.y + area.size.height as i32 - h_px;
         let _ = window.set_size(PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32));
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }

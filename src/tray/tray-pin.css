@@ -67,7 +67,14 @@ body {
   -webkit-user-select: none;
 }
 
+/* The card hugs the bottom of its window: the window is anchored just above
+   the taskbar, so any slack left by the height clamp has to stay above the
+   card instead of pushing it away from the tray. */
 .pin-root {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  height: 100vh;
   padding: 12px;
   background: transparent;
 }
