@@ -994,7 +994,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       type="button"
                       onClick={onRequestEmptyRecycleBin}
                       aria-label={t.sidebar.emptyRecycleBinAction}
-                      className="flex flex-shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[10px] font-semibold text-neutral-100 opacity-0 transition hover:border-rose-800/70 hover:bg-rose-950/30 hover:text-rose-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                      /* Zero width until hover or focus: the hidden action used to
+                         reserve space and truncate the row title all the time. */
+                      className="-ml-1 flex max-w-0 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border-0 bg-neutral-900 px-0 py-0 text-[10px] font-semibold text-neutral-100 opacity-0 transition-all duration-150 hover:border-rose-800/70 hover:bg-rose-950/30 hover:text-rose-100 group-hover:ml-0 group-hover:max-w-[12rem] group-hover:border group-hover:px-2 group-hover:py-1 group-hover:opacity-100 group-focus-within:ml-0 group-focus-within:max-w-[12rem] group-focus-within:border group-focus-within:px-2 group-focus-within:py-1 group-focus-within:opacity-100"
                     >
                       <span>{t.sidebar.emptyRecycleBinButton}</span>
                       <span className="font-medium tabular-nums text-neutral-300">{recycleBinSizeLabel}</span>
