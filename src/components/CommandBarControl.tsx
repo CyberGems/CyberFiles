@@ -18,6 +18,13 @@ export function normalizeToolbarLabelPosition(value: unknown): ToolbarLabelPosit
     : DEFAULT_TOOLBAR_LABEL_POSITION;
 }
 
+/**
+ * True while the command bar is running in icon-only mode because the window
+ * no longer fits the visible labels. Controls read it to decide whether a
+ * tooltip still adds information or would only repeat a visible label.
+ */
+export const ToolbarDensityContext = React.createContext(false);
+
 interface CommandBarLabelProps {
   label?: string;
 }
@@ -65,6 +72,7 @@ export const CommandBarButton: React.FC<CommandBarButtonProps> = ({
   ariaLabel,
   badge,
 }) => {
+  const dense = React.useContext(ToolbarDensityContext);
   const button = (
     <button
       type="button"
@@ -80,7 +88,12 @@ export const CommandBarButton: React.FC<CommandBarButtonProps> = ({
       {badge && <span aria-hidden="true" className="command-control-badge" />}
     </button>
   );
-  if (!tooltip) return button;
+  /* A tooltip that repeats the visible label is noise; it earns its place only
+     when the label is hidden (dense bar), when it carries a shortcut or when it
+     explains more than the label says. */
+  const labelVisible = labelPosition !== 'none' && !dense;
+  const tooltipAddsValue = Boolean(tooltip) && (!labelVisible || Boolean(tooltipShortcut) || tooltip !== label);
+  if (!tooltip || !tooltipAddsValue) return button;
   // A disabled button swallows pointer events, so the tooltip needs a focusable wrapper.
   if (disabled) {
     return (

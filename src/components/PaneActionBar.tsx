@@ -16,17 +16,12 @@ import {
   FolderOpen,
   History,
   Info,
-  LayoutDashboard,
-  LayoutGrid,
-  List,
   MoreHorizontal,
   Palette,
   Pencil,
   Pin,
   RefreshCw,
   RotateCcw,
-  Rows3,
-  Scaling,
   Search,
   SlidersHorizontal,
   Square,
@@ -34,11 +29,11 @@ import {
   X,
 } from 'lucide-react';
 import { ArchiveExtractionMode, FileItem, ViewMode, type IconZoomLevel } from '../types';
-import { KeyboardShortcutContent } from './KeyboardShortcut';
 import { useLanguage } from '../locales/LanguageContext';
 import { plural } from '../locales/plural';
 import { Tooltip } from './Tooltip';
-import { usePortalMenuPlacement } from '../hooks/usePortalMenuPlacement';
+import { ToolbarOverflowMenu, type ToolbarOverflowGroup } from './ToolbarOverflowMenu';
+import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from '../utils/viewCommands';
 import {
   addFilterHistoryEntry,
   clearFilterHistory,
@@ -156,10 +151,6 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
   actions,
 }) => {
   const { t, language } = useLanguage();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRootRef = useRef<HTMLDivElement>(null);
-  const menuTriggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const localFilterInputRef = useRef<HTMLInputElement | null>(null);
   const filterContainerRef = useRef<HTMLDivElement>(null);
   const filterHistoryRef = useRef<HTMLDivElement>(null);
@@ -243,38 +234,6 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       window.removeEventListener('scroll', handleReposition, true);
     };
   }, [isFilterHistoryOpen, measureFilterHistoryRect]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnOutsidePointer = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menuRootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
-      setMenuOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePointer);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [menuOpen]);
-
-  /* The menu is portalled to document.body with fixed positioning: the pane and
-     app shells clip their own overflow, so an inline menu gets cut off at the
-     pane bottom on short windows. */
-  const { placement: menuPlacement, armPlacement } = usePortalMenuPlacement({ open: menuOpen, triggerRef: menuTriggerRef, menuRef });
-
-  const toggleMoreActionsMenu = () => {
-    if (menuOpen) {
-      setMenuOpen(false);
-      return;
-    }
-    armPlacement();
-    setMenuOpen(true);
-  };
 
   const hasSelection = selectedItems.length > 0;
   const singleItem = selectedItems.length === 1 ? selectedItems[0] : null;
@@ -391,50 +350,23 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
      harmless no-op that tells you where you are. Declared before both menus because the folder
      menu is a literal. Locations with a dedicated layout have no view modes, so the group is
      emptied there and the menus skip it. */
-  const viewMenuGroup: ActionEntry[] = viewModesLocked ? [] : [
-    {
-      key: 'view-details',
-      label: t.toolbar.viewDetails,
-      icon: <List className="h-3.5 w-3.5 text-cyan-300" />,
-      shortcut: 'Ctrl+1',
-      checked: viewMode === 'details',
-      onSelect: () => onChangeViewMode('details'),
-    },
-    {
-      key: 'view-compact',
-      label: t.toolbar.viewCompact,
-      icon: <Rows3 className="h-3.5 w-3.5 text-cyan-300" />,
-      shortcut: 'Ctrl+2',
-      checked: viewMode === 'compact',
-      onSelect: () => onChangeViewMode('compact'),
-    },
-    {
-      key: 'view-icons',
-      label: t.toolbar.viewIcons,
-      icon: <LayoutGrid className="h-3.5 w-3.5 text-cyan-300" />,
-      shortcut: 'Ctrl+3',
-      checked: viewMode === 'icons',
-      onSelect: () => onChangeViewMode('icons'),
-    },
-    {
-      key: 'view-tiles',
-      label: t.toolbar.viewTiles,
-      icon: <LayoutDashboard className="h-3.5 w-3.5 text-cyan-300" />,
-      shortcut: 'Ctrl+4',
-      checked: viewMode === 'tiles',
-      onSelect: () => onChangeViewMode('tiles'),
-    },
-  ];
+  const viewMenuGroup: ActionEntry[] = viewModesLocked ? [] : VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => ({
+    key: `view-${mode}`,
+    label: viewModeLabel(t.toolbar, mode),
+    icon: <Icon className="h-3.5 w-3.5 text-cyan-300" />,
+    shortcut,
+    checked: viewMode === mode,
+    onSelect: () => onChangeViewMode(mode),
+  }));
 
   /* Grid preview zoom radios, mirroring the Ctrl+wheel shortcut; only offered while a grid
      (icons or tiles) view is active, since the row views do not read the zoom level. */
   const iconZoomMenuGroup: ActionEntry[] = !viewModesLocked && (viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange
-    ? ([['small', t.toolbar.iconZoomSmall], ['medium', t.toolbar.iconZoomMedium], ['large', t.toolbar.iconZoomLarge], ['xlarge', t.toolbar.iconZoomXlarge]] as [IconZoomLevel, string][])
-      .map(([zoom, label]) => ({
+    ? ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => ({
         key: `icon-zoom-${zoom}`,
-        label,
+        label: iconZoomLabel(t.toolbar, zoom),
         tooltip: t.toolbar.iconSize,
-        icon: <Scaling className="h-3.5 w-3.5 text-cyan-300" />,
+        icon: <Icon className="h-3.5 w-3.5 text-cyan-300" />,
         checked: (iconZoom ?? 'medium') === zoom,
         onSelect: () => onIconZoomChange(zoom),
       }))
@@ -591,10 +523,22 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
   ];
 
   const menuGroups = hasSelection ? selectionMenuGroups : folderMenuGroups;
-  const runAndClose = (entry: ActionEntry) => {
-    setMenuOpen(false);
-    entry.onSelect();
-  };
+  /* The pane menu reuses the command bar overflow: same portal placement,
+     keyboard navigation and focus return, one implementation to maintain. */
+  const overflowGroups: ToolbarOverflowGroup[] = menuGroups.map((group, index) => ({
+    id: `pane-group-${index}`,
+    label: '',
+    entries: group.map(entry => ({
+      id: entry.key,
+      label: entry.label,
+      icon: entry.icon,
+      shortcut: entry.shortcut,
+      disabled: entry.disabled,
+      checked: entry.checked,
+      danger: entry.danger,
+      onSelect: entry.onSelect,
+    })),
+  }));
 
   return (
     <div className="cyberfiles-pane-filter pane-action-bar flex h-9 flex-shrink-0 items-center gap-1.5 border-b border-neutral-800/80 bg-neutral-950/60 px-2 text-xs">
@@ -611,7 +555,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
               the active filter and offers a way to clear it without losing the selection. */}
           {filterQuery && (
             <Tooltip label={t.pane.filterActive} placement="bottom">
-              <span className="flex h-6 max-w-[9rem] flex-shrink-0 items-center gap-1 rounded-md border border-amber-700/60 bg-amber-950/30 px-1.5 text-[11px] text-amber-200">
+              <span className="pane-filter-chip flex h-6 flex-shrink-0 items-center gap-1 rounded-md border border-amber-700/60 bg-amber-950/30 px-1.5 text-[11px] text-amber-200">
                 <Search className="h-3 w-3 flex-shrink-0" />
                 <span className="truncate">{filterQuery}</span>
                 <button
@@ -944,67 +888,17 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
         </>
       )}
 
-      <div className="pane-action-count shrink-0 whitespace-nowrap font-sans text-[10px] text-neutral-400">{itemCountLabel}</div>
+      <div className="pane-action-count min-w-0 max-w-[8rem] shrink truncate whitespace-nowrap font-sans text-[10px] text-neutral-400">{itemCountLabel}</div>
 
-      <div ref={menuRootRef} className="relative shrink-0">
-        {/* Disabled while the menu is open: the pointer is still on the button, and a card
-            floating over the menu it just opened is pure noise. */}
-        <Tooltip label={t.toolbar.moreActions} placement="bottom" disabled={menuOpen}>
-          <button
-            ref={menuTriggerRef}
-            type="button"
-            aria-label={t.toolbar.moreActions}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={toggleMoreActionsMenu}
-            className={`flex h-6 w-6 items-center justify-center rounded-md border transition-colors ${menuOpen ? 'border-cyan-700/70 bg-cyan-950/60 text-cyan-200' : 'border-neutral-800 bg-neutral-900/70 text-neutral-400 hover:border-cyan-800/70 hover:bg-neutral-800 hover:text-cyan-200'}`}
-          >
-            <MoreHorizontal className="h-3.5 w-3.5" />
-          </button>
-        </Tooltip>
-        {menuOpen && menuPlacement && createPortal(
-          <div
-            ref={menuRef}
-            role="menu"
-            aria-label={t.toolbar.moreActions}
-            style={{ position: 'fixed', top: menuPlacement.top, right: menuPlacement.right, maxHeight: menuPlacement.maxHeight }}
-            className="z-[90] min-w-56 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-2xl"
-          >
-            {menuGroups.map((group, groupIndex) => (
-              <React.Fragment key={groupIndex}>
-                {groupIndex > 0 && <div className="my-1 h-px bg-neutral-800" />}
-                {group.map(entry => (
-                  <button
-                    key={entry.key}
-                    type="button"
-                    role="menuitem"
-                    disabled={entry.disabled}
-                    onClick={() => runAndClose(entry)}
-                    className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${entry.danger ? 'text-rose-300 hover:bg-rose-950/40' : 'text-neutral-200 hover:bg-neutral-800'}`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">{entry.icon}<span className="truncate">{entry.label}</span></span>
-                    {entry.checked
-                      ? <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                      : entry.shortcut && <kbd className="keyboard-hint shrink-0"><KeyboardShortcutContent shortcut={entry.shortcut} /></kbd>}
-                  </button>
-                ))}
-              </React.Fragment>
-            ))}
-          </div>,
-          document.body,
-        )}
-      </div>
-
-      <style>{`
-        .pane-action-bar { container-type: inline-size; container-name: paneactions; }
-        @container paneactions (max-width: 520px) {
-          .pane-action-label { display: none; }
-          .pane-action-btn { padding-left: .3rem; padding-right: .3rem; }
-        }
-        @container paneactions (max-width: 320px) {
-          .pane-action-count { display: none; }
-        }
-      `}</style>
+      <ToolbarOverflowMenu
+        label={t.toolbar.moreActions}
+        groups={overflowGroups}
+        triggerTooltip={t.toolbar.moreActions}
+        triggerIcon={<MoreHorizontal className="h-3.5 w-3.5" />}
+        triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900/70 text-neutral-400 transition-colors hover:border-cyan-800/70 hover:bg-neutral-800 hover:text-cyan-200"
+        triggerOpenClassName="border-cyan-700/70 bg-cyan-950/60 text-cyan-200"
+        menuClassName="min-w-56 max-w-[min(20rem,calc(100vw-1rem))] bg-neutral-900 text-[11px]"
+      />
     </div>
   );
 };

@@ -26,7 +26,7 @@ interface UndoHistoryMenuProps {
   labelPosition: ToolbarLabelPosition;
 }
 
-function actionLabel(item: UndoHistoryItem, language: string, translations: ReturnType<typeof useLanguage>['t']['toolbar']): string {
+export function undoActionLabel(item: UndoHistoryItem, language: string, translations: ReturnType<typeof useLanguage>['t']['toolbar']): string {
   const name = item.name || translations.itemsFallback;
   const count = item.count;
   const labels = translations.undoActions;
@@ -139,7 +139,7 @@ export const UndoHistoryMenu: React.FC<UndoHistoryMenuProps> = ({ items, disable
                     {item.canUndo ? <Undo2 className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-neutral-200">{actionLabel(item, language, t.toolbar)}</span>
+                    <span className="block truncate text-xs font-medium text-neutral-200">{undoActionLabel(item, language, t.toolbar)}</span>
                     {item.blockedReason && <span className="mt-0.5 block text-[11px] leading-snug text-amber-300/80">{item.blockedReason}</span>}
                     {!item.blockedReason && index > 0 && <span className="mt-0.5 block text-[11px] text-neutral-500">{t.toolbar.undoAvailable}</span>}
                   </span>

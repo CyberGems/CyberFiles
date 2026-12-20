@@ -241,6 +241,27 @@ html:not([data-theme='light']):not([data-theme='gray']) .cyberfiles-command-bar 
   --command-control-height: 51px;
 }
 
+/* Narrow command bar: labels are the first thing to go, so every action stays
+   reachable as an icon instead of folding a whole group into the overflow
+   menu. The fit pass in HeaderBar toggles this class from real measurements. */
+.cyberfiles-command-bar.command-bar-dense {
+  --command-control-height: 34px;
+}
+
+.cyberfiles-command-bar.command-bar-dense .command-control-label {
+  display: none;
+}
+
+.cyberfiles-command-bar.command-bar-dense :is(.command-control, .command-segment)[data-label] {
+  padding: 0;
+}
+
+.cyberfiles-command-bar.command-bar-dense .command-split > .command-split-main[data-label] {
+  flex-direction: row;
+  gap: 0;
+  padding: 0 7px;
+}
+
 /* A group folded into the overflow menu stays in the DOM so the fit pass can
    still measure its natural width, but it leaves the layout flow and ignores
    the pointer while hidden. Anchored to the right edge so it can never poke
@@ -648,6 +669,39 @@ html:not([data-theme='light']):not([data-theme='gray']) .cyberfiles-pane-filter 
   border-bottom-color: #1d4055;
   background: #07131d;
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Pane action bar: one row that keeps every action reachable as the pane
+   narrows. Labels go first, then the filter chip and the item count; the
+   more-actions menu always stays. */
+.pane-action-bar {
+  container-type: inline-size;
+  container-name: paneactions;
+}
+
+.pane-filter-chip {
+  max-width: 9rem;
+}
+
+@container paneactions (max-width: 520px) {
+  .pane-action-label { display: none; }
+  .pane-action-btn { padding-left: .3rem; padding-right: .3rem; }
+}
+
+@container paneactions (max-width: 420px) {
+  .pane-filter-chip { max-width: 5rem; }
+}
+
+@container paneactions (max-width: 320px) {
+  .pane-action-count { display: none; }
+}
+
+/* Keyboard focus must stay visible in both action bars: the dark chrome hides
+   the browser default and several controls reset their own outline. */
+.cyberfiles-command-bar :is(button, [tabindex]):focus-visible,
+.pane-action-bar :is(button, [tabindex]):focus-visible {
+  outline: 2px solid var(--cyberfiles-brand-accent);
+  outline-offset: -2px;
 }
 
 html:not([data-theme='light']):not([data-theme='gray']) .cyberfiles-pane-filter input {
