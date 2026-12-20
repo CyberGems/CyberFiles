@@ -33,7 +33,7 @@ import { useLanguage } from '../locales/LanguageContext';
 import { plural } from '../locales/plural';
 import { Tooltip } from './Tooltip';
 import { ToolbarOverflowMenu, type ToolbarOverflowGroup } from './ToolbarOverflowMenu';
-import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from '../utils/viewCommands';
+import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from './viewCommands';
 import {
   addFilterHistoryEntry,
   clearFilterHistory,

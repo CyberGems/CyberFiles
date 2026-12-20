@@ -2,6 +2,10 @@ import { LayoutDashboard, LayoutGrid, List, Scaling, StretchHorizontal } from 'l
 import type { LucideIcon } from 'lucide-react';
 import type { IconZoomLevel, ViewMode } from '../types';
 
+/* UI command metadata, kept in the components tree: the suite shortcut checker
+   reads announcement surfaces from the .tsx files under src, so the chords stay
+   visible to it here instead of being duplicated as literals in every menu. */
+
 /**
  * Labels the view commands read from `t.toolbar`.
  *

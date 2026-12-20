@@ -42,7 +42,7 @@ import {
   ToolbarDensityContext,
   type ToolbarLabelPosition,
 } from './CommandBarControl';
-import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from '../utils/viewCommands';
+import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from './viewCommands';
 
 interface HeaderBarProps {
   layout: ViewLayout;
