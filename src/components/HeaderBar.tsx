@@ -5,10 +5,8 @@ import {
   Square,
   FolderPlus,
   Info,
-  LayoutDashboard,
   LayoutGrid,
   List,
-  Scaling,
   StretchHorizontal,
   ListTree,
   LoaderCircle,
@@ -28,20 +26,23 @@ import {
   Save,
   LockKeyhole,
   UnlockKeyhole,
+  Undo2,
 } from 'lucide-react';
 import { ViewLayout, ViewMode, type IconZoomLevel } from '../types';
 import { isPortableDeviceRoot, isPortablePath } from '../utils/fileSystem';
 import { useLanguage } from '../locales/LanguageContext';
 import { Tooltip } from './Tooltip';
 import type { WindowsTerminalOption } from '../utils/nativeFileSystem';
-import { UndoHistoryMenu, type UndoHistoryItem } from './UndoHistoryMenu';
+import { UndoHistoryMenu, undoActionLabel, type UndoHistoryItem } from './UndoHistoryMenu';
 import { ToolbarOverflowMenu, type ToolbarOverflowGroup } from './ToolbarOverflowMenu';
 import { CommandBarDropdown, CommandBarDropdownHeading, CommandBarDropdownItem } from './CommandBarDropdown';
 import {
   CommandBarButton,
   CommandBarSplit,
+  ToolbarDensityContext,
   type ToolbarLabelPosition,
 } from './CommandBarControl';
+import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from './viewCommands';
 
 interface HeaderBarProps {
   layout: ViewLayout;
@@ -149,7 +150,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   styleLocked,
   onToggleStyleLock,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const disabled = selectedCount === 0;
   const [openToolbarMenu, setOpenToolbarMenu] = React.useState<'terminal' | 'view' | null>(null);
   const terminalControlRef = React.useRef<HTMLDivElement>(null);
@@ -157,6 +158,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const menuRootRef = React.useRef<HTMLDivElement>(null);
   const barRef = React.useRef<HTMLElement>(null);
   const [collapsedGroups, setCollapsedGroups] = React.useState<string[]>([]);
+  const [denseToolbar, setDenseToolbar] = React.useState(false);
   const hasDriveRoot = /^[a-z]:/i.test(currentFolderPath) && (currentFolderPath[2] === '\\' || currentFolderPath[2] === '/');
   const canOpenInExplorer = windowsActionsAvailable && !currentFolderPath.startsWith('::') && (hasDriveRoot || currentFolderPath.startsWith('\\\\') || isPortablePath(currentFolderPath));
   const canOpenTerminal = windowsActionsAvailable && !currentFolderPath.startsWith('::') && (hasDriveRoot || currentFolderPath.startsWith('\\\\'));
@@ -180,11 +182,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     : styleLocked ? t.pane.folderStyleLocked : t.pane.folderStyleUnlocked;
 
   /* Groups fold into the overflow menu only when the bar actually runs out of
-     room. Each pass derives the desired collapsed set from the live layout
-     instead of trusting width estimates: it toggles the collapse class in the
-     DOM, measures the real result and commits the final state to React once.
-     This replaced the old fixed container-query breakpoints, which clipped
-     visibly whenever label length, language or zoom changed. */
+     room, and labels are the first thing to go: an icon-only bar keeps more
+     actions visible than folding a whole group does. Each pass derives the
+     desired state from the live layout instead of trusting width estimates:
+     it toggles classes in the DOM, measures the real result and commits the
+     final state to React once. This replaced the old fixed container-query
+     breakpoints, which clipped visibly whenever label length, language or
+     zoom changed. */
   const OVERFLOW_COLLAPSE_ORDER = [
     'windows-actions',
     'workspace-manager',
@@ -192,36 +196,84 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     'properties-panel',
     'view-menu',
     'primary-actions',
+    'undo-history',
   ];
+
+  /* Everything that changes the natural width of the bar. The fit pass caches its
+     last decision under this signature plus the measured width, so a pass that
+     would reach the same result does not touch the DOM again: mutating classes
+     re-fires the ResizeObserver, and an unconditional reset loop would peg the
+     main thread. */
+  const fitSignatureRef = React.useRef('');
+  fitSignatureRef.current = [
+    toolbarLabelPosition,
+    language,
+    isCompactWindow ? 'compact' : 'full',
+    windowsActionsAvailable ? 'win' : 'nowin',
+    viewModesLocked ? 'locked' : 'modes',
+    undoHistory.length,
+    selectedCount > 0 ? 'sel' : 'nosel',
+    locationsPanelOpen ? 'loc' : 'noloc',
+    propertiesPanelOpen ? 'props' : 'noprops',
+    viewMode,
+    iconZoom ?? 'medium',
+    flatView ? 'flat' : 'nflat',
+  ].join('|');
+  const lastFitKeyRef = React.useRef('');
 
   const fitToolbar = React.useCallback(() => {
     const bar = barRef.current;
     if (!bar) return;
+    const key = [
+      bar.clientWidth,
+      fitSignatureRef.current,
+      bar.querySelector('[data-overflow-group].command-bar-collapsed') ? 'overflow' : 'full',
+      bar.classList.contains('command-bar-dense') ? 'dense' : 'labels',
+    ].join('|');
+    if (lastFitKeyRef.current === key) return;
+    lastFitKeyRef.current = key;
     const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
+    const group = (id: string) => bar.querySelector<HTMLElement>(`[data-overflow-group="${id}"]`);
+    const isCollapsed = (id: string) => Boolean(group(id)?.classList.contains('command-bar-collapsed'));
+    const setCollapsed = (id: string, collapsed: boolean) => group(id)?.classList.toggle('command-bar-collapsed', collapsed);
+    const canDropLabels = bar.getAttribute('data-label-position') !== 'none';
+
+    // Start from the richest layout, then trade labels for actions: dropping
+    // them is less destructive than hiding a whole group.
+    OVERFLOW_COLLAPSE_ORDER.forEach(id => setCollapsed(id, false));
+    bar.classList.remove('command-bar-dense');
+    if (canDropLabels && !fits()) bar.classList.add('command-bar-dense');
 
     // Out of room: fold groups from the least essential until it really fits.
     if (!fits()) {
       for (const id of OVERFLOW_COLLAPSE_ORDER) {
-        const el = bar.querySelector(`[data-overflow-group="${id}"]`);
-        if (!el || el.classList.contains('command-bar-collapsed')) continue;
-        el.classList.add('command-bar-collapsed');
+        if (!group(id) || isCollapsed(id)) continue;
+        setCollapsed(id, true);
         if (fits()) break;
       }
     }
+
     // Spare room: bring back collapsed groups from the most essential downward,
     // keeping only the ones that still leave the bar fitting when restored.
-    if (fits()) {
-      for (const id of [...OVERFLOW_COLLAPSE_ORDER].reverse()) {
-        const el = bar.querySelector(`[data-overflow-group="${id}"]`);
-        if (!el || !el.classList.contains('command-bar-collapsed')) continue;
-        el.classList.remove('command-bar-collapsed');
-        if (!fits()) el.classList.add('command-bar-collapsed');
-      }
+    for (const id of [...OVERFLOW_COLLAPSE_ORDER].reverse()) {
+      if (!isCollapsed(id)) continue;
+      setCollapsed(id, false);
+      if (!fits()) setCollapsed(id, true);
     }
+
+    // Labels come back last, and only when every restored action still fits
+    // with them: a full bar of buttons beats a sparse bar with labels.
+    if (bar.classList.contains('command-bar-dense')) {
+      bar.classList.remove('command-bar-dense');
+      if (!fits()) bar.classList.add('command-bar-dense');
+    }
+
     // The DOM now encodes the desired state; mirror it into React, but only
     // when it differs, so an unchanged layout never triggers a new render.
-    const desired = OVERFLOW_COLLAPSE_ORDER.filter(id => bar.querySelector(`[data-overflow-group="${id}"]`)?.classList.contains('command-bar-collapsed'));
+    const desired = OVERFLOW_COLLAPSE_ORDER.filter(isCollapsed);
+    const desiredDense = bar.classList.contains('command-bar-dense');
     setCollapsedGroups(prev => (prev.length === desired.length && prev.every(id => desired.includes(id)) ? prev : desired));
+    setDenseToolbar(prev => (prev === desiredDense ? prev : desiredDense));
   }, []);
 
   React.useLayoutEffect(() => {
@@ -260,6 +312,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   }, [openToolbarMenu]);
 
   const overflowGroups: ToolbarOverflowGroup[] = [
+    ...(undoHistory.length > 0 ? [{
+      id: 'undo-history',
+      label: t.toolbar.undoHistory,
+      entries: undoHistory.slice(0, 6).map(item => ({
+        id: `undo-${item.id}`,
+        label: undoActionLabel(item, language, t.toolbar),
+        icon: <Undo2 className="h-4 w-4" />,
+        disabled: undoBusy || !item.canUndo,
+        onSelect: () => onUndoAction(item.id),
+      })),
+    }] : []),
     {
       id: 'primary-actions',
       label: t.toolbar.fileActions,
@@ -342,16 +405,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       label: viewTriggerName,
       entries: [
         ...(!viewModesLocked ? [
-          { id: 'view-details', label: t.toolbar.viewDetails, shortcut: 'Ctrl+1', icon: <List className="h-4 w-4" />, pressed: viewMode === 'details', onSelect: () => onViewModeChange('details') },
-          { id: 'view-compact', label: t.toolbar.viewCompact, shortcut: 'Ctrl+2', icon: <StretchHorizontal className="h-4 w-4" />, pressed: viewMode === 'compact', onSelect: () => onViewModeChange('compact') },
-          { id: 'view-icons', label: t.toolbar.viewIcons, shortcut: 'Ctrl+3', icon: <LayoutGrid className="h-4 w-4" />, pressed: viewMode === 'icons', onSelect: () => onViewModeChange('icons') },
-          { id: 'view-tiles', label: t.toolbar.viewTiles, shortcut: 'Ctrl+4', icon: <LayoutDashboard className="h-4 w-4" />, pressed: viewMode === 'tiles', onSelect: () => onViewModeChange('tiles') },
-          ...((viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange ? [
-            { id: 'zoom-small', label: t.toolbar.iconZoomSmall, icon: <Scaling className="h-4 w-4" />, pressed: (iconZoom ?? 'medium') === 'small', onSelect: () => onIconZoomChange('small') },
-            { id: 'zoom-medium', label: t.toolbar.iconZoomMedium, icon: <Scaling className="h-4 w-4" />, pressed: (iconZoom ?? 'medium') === 'medium', onSelect: () => onIconZoomChange('medium') },
-            { id: 'zoom-large', label: t.toolbar.iconZoomLarge, icon: <Scaling className="h-4 w-4" />, pressed: (iconZoom ?? 'medium') === 'large', onSelect: () => onIconZoomChange('large') },
-            { id: 'zoom-xlarge', label: t.toolbar.iconZoomXlarge, icon: <Scaling className="h-4 w-4" />, pressed: (iconZoom ?? 'medium') === 'xlarge', onSelect: () => onIconZoomChange('xlarge') },
-          ] : []),
+          ...VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => ({
+            id: `view-${mode}`,
+            label: viewModeLabel(t.toolbar, mode),
+            shortcut,
+            icon: <Icon className="h-4 w-4" />,
+            pressed: viewMode === mode,
+            onSelect: () => onViewModeChange(mode),
+          })),
+          ...((viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange
+            ? ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => ({
+                id: `zoom-${zoom}`,
+                label: iconZoomLabel(t.toolbar, zoom),
+                icon: <Icon className="h-4 w-4" />,
+                pressed: (iconZoom ?? 'medium') === zoom,
+                onSelect: () => onIconZoomChange(zoom),
+              }))
+            : []),
         ] : []),
         ...(!isCompactWindow ? [
           { id: 'layout-dual-vertical', label: t.header.layoutDualVertical, shortcut: 'Alt+1', icon: <Columns2 className="h-4 w-4" />, pressed: layout === 'dual-vertical', onSelect: () => onLayoutChange('dual-vertical') },
@@ -368,10 +438,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const isCollapsedGroup = (id: string) => collapsedGroups.includes(id);
   const groupClass = (id: string) => `flex shrink-0 items-center gap-1.5 ${isCollapsedGroup(id) ? 'command-bar-collapsed' : ''}`;
   return (
+    <ToolbarDensityContext.Provider value={denseToolbar}>
     <header
       ref={barRef}
       data-label-position={toolbarLabelPosition}
-      data-labels={toolbarLabelPosition === 'none' ? 'false' : 'true'}
       className="cyberfiles-command-bar relative flex items-center justify-between gap-3 overflow-hidden bg-neutral-900/95 border-b border-neutral-800 px-3 select-none z-20 backdrop-blur-md"
     >
       {/* Never squeezable: an overflow the bar cannot see (hidden inside this block)
@@ -400,13 +470,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         )}
 
         <div className="command-bar-primary flex shrink-0 items-center gap-1.5">
-          <UndoHistoryMenu
-            items={undoHistory}
-            onUndo={onUndoAction}
-            disabled={undoBusy}
-            label={labels.undo}
-            labelPosition={toolbarLabelPosition}
-          />
+          <div
+            data-overflow-group="undo-history"
+            aria-hidden={isCollapsedGroup('undo-history') || undefined}
+            className={groupClass('undo-history')}
+          >
+            <UndoHistoryMenu
+              items={undoHistory}
+              onUndo={onUndoAction}
+              disabled={undoBusy}
+              label={labels.undo}
+              labelPosition={toolbarLabelPosition}
+            />
+          </div>
           <div
             data-overflow-group="primary-actions"
             aria-hidden={isCollapsedGroup('primary-actions') || undefined}
@@ -528,16 +604,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               {!viewModesLocked && (
                 <>
                   <CommandBarDropdownHeading label={t.toolbar.viewModes} />
-                  {([
-                    ['details', t.toolbar.viewDetails, t.toolbar.viewDetails, 'Ctrl+1', <List className="h-4 w-4" />],
-                    ['compact', t.toolbar.viewCompact, t.toolbar.viewCompact, 'Ctrl+2', <StretchHorizontal className="h-4 w-4" />],
-                    ['icons', t.toolbar.viewIcons, t.toolbar.viewIcons, 'Ctrl+3', <LayoutGrid className="h-4 w-4" />],
-                    ['tiles', t.toolbar.viewTiles, t.toolbar.viewTiles, 'Ctrl+4', <LayoutDashboard className="h-4 w-4" />],
-                  ] as [ViewMode, string, string, string, React.ReactNode][]).map(([mode, label, ariaLabel, shortcut, icon]) => (
+                  {VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => (
                     <CommandBarDropdownItem
                       key={mode}
-                      label={label}
-                      icon={icon}
+                      label={viewModeLabel(t.toolbar, mode)}
+                      icon={<Icon className="h-4 w-4" />}
                       shortcut={shortcut}
                       checked={viewMode === mode}
                       onSelect={() => { setOpenToolbarMenu(null); onViewModeChange(mode); }}
@@ -546,11 +617,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   {(viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange && (
                     <>
                       <CommandBarDropdownHeading label={t.toolbar.iconSize} />
-                      {([['small', t.toolbar.iconZoomSmall], ['medium', t.toolbar.iconZoomMedium], ['large', t.toolbar.iconZoomLarge], ['xlarge', t.toolbar.iconZoomXlarge]] as [IconZoomLevel, string][]).map(([zoom, label]) => (
+                      {ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => (
                         <CommandBarDropdownItem
                           key={zoom}
-                          label={label}
-                          icon={<Scaling className="h-4 w-4" />}
+                          label={iconZoomLabel(t.toolbar, zoom)}
+                          icon={<Icon className="h-4 w-4" />}
                           checked={(iconZoom ?? 'medium') === zoom}
                           onSelect={() => { setOpenToolbarMenu(null); onIconZoomChange(zoom); }}
                         />
@@ -674,8 +745,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           />
         </div>
 
-        <ToolbarOverflowMenu label={t.toolbar.moreActions} groups={overflowGroups} collapsedIds={collapsedGroups} />
+        <ToolbarOverflowMenu
+          label={t.toolbar.moreActions}
+          groups={overflowGroups}
+          collapsedIds={collapsedGroups}
+          triggerTooltip={t.toolbar.moreActions}
+          placementMinHeight={200}
+          placementFlip={false}
+        />
       </div>
     </header>
+    </ToolbarDensityContext.Provider>
   );
 };
