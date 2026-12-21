@@ -151,9 +151,9 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 - **Vista previa de comprimidos**: lista el contenido de archivos ZIP y RAR, con petición de contraseña en los protegidos
 - **Extracción**: extrae aquí o en una carpeta con el nombre del archivo, rechazando rutas no seguras
 - **Crear ZIP**: comprime la selección o la carpeta actual en un archivo nuevo
-- **Panel de propiedades**: vistas previas de texto, código, Markdown, HTML, imágenes y PDF, además de codificación, número de líneas y metadatos completos (incluidas las insignias de atributos `R`, `H` y `S`); los archivos de audio y vídeo se reproducen directamente en el panel con controles de reproducción, transmitiendo desde el disco sin copiar el archivo, y los formatos que el reproductor no puede manejar ofrecen abrir el archivo con su aplicación; al seleccionar una carpeta se añade un bloque de contenido con sus archivos, carpetas, tipo de contenido y tamaño total
+- **Panel de propiedades**: vistas previas de texto, código, Markdown, HTML, imágenes y PDF, además de tamaño, fecha de modificación, ruta completa e insignias de atributos `R`, `H` y `S`; los archivos de audio y vídeo se reproducen directamente en el panel con controles de reproducción, transmitiendo desde el disco sin copiar el archivo, y los formatos que el reproductor no puede manejar ofrecen abrir el archivo con su aplicación; al seleccionar una carpeta se añade un bloque de contenido con sus archivos, carpetas, tipo de contenido y tamaño total
 - **Vistas previas de imagen**: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO y SVG en el panel, con la misma miniatura en el tooltip del archivo y en las vistas de elementos
-- **Acciones rápidas**: copiar el contenido del archivo, copiar la ruta completa o abrir el diálogo de propiedades original de Windows
+- **Acciones rápidas**: copiar la ruta completa o abrir el diálogo de propiedades original de Windows
 
 ### 🔎 Búsqueda y herramientas
 - **Paleta de comandos (Ctrl+K)**: salta a comandos y ubicaciones sin dejar el teclado

@@ -151,9 +151,9 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Archive preview**: list the contents of ZIP and RAR files, with a password prompt for protected archives
 - **Extract**: extract here or into a folder named after the archive, with unsafe paths rejected
 - **Create ZIP**: compress the selection or the current folder into a new archive
-- **Properties panel**: text, code, Markdown, HTML, image and PDF previews, plus encoding, line count and full metadata (including `R`, `H` and `S` attribute flags); audio and video files play right in the panel with player controls, streaming from disk without copying the file, and formats the player cannot handle offer to open the file with its application; selecting a folder adds a contents block with its files, folders, content type and total size
+- **Properties panel**: text, code, Markdown, HTML, image and PDF previews, plus file size, modification date, full path and `R`, `H` and `S` attribute flags; audio and video files play right in the panel with player controls, streaming from disk without copying the file, and formats the player cannot handle offer to open the file with its application; selecting a folder adds a contents block with its files, folders, content type and total size
 - **Image previews**: PNG, JPEG, GIF, WebP, BMP, TIFF, ICO and SVG in the panel, with the same thumbnail in the file tooltip and in the item views
-- **Quick actions**: copy file content, copy the full path, or open the original Windows properties dialog
+- **Quick actions**: copy the full path or open the original Windows properties dialog
 
 ### 🔎 Search & Tools
 - **Command palette (Ctrl+K)**: jump to commands and locations without leaving the keyboard
