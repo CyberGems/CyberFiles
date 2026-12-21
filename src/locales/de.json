@@ -735,8 +735,8 @@
       "name": "Hell",
       "description": "Helle Oberfläche mit sanftem Kontrast."
     },
-    "accentTint": "Akzentfarbe",
-    "accentTintDescription": "Färbt Schaltflächen, Hervorhebungen und Fokusrahmen in einer anderen Akzentfarbe. Wähle Silber für monochromes Grau.",
+    "accentTint": "Akzentfarbe des Themes",
+    "accentTintDescription": "Wähle die Hauptfarbe, die den Gesamtton bestimmt",
     "tints": {
       "cyan": "Türkis",
       "coral": "Koralle",
@@ -754,7 +754,8 @@
     "instancesSectionDescription": "Ob CyberFiles als mehrere Fenster oder Instanzen laufen kann.",
     "windowsIntegrationSectionDescription": "Mit Windows starten und minimiert starten.",
     "deletionSectionDescription": "Bestätigung und dauerhaftes Löschen als Standard.",
-    "themeSection": "Design",
+    "themeSection": "Oberflächenthema",
+    "themeSectionDescription": "Wechselt zwischen CyberFiles, Grau und Hell",
     "welcomeGuideTitle": "Willkommensleitfaden",
     "welcomeGuideDescription": "Öffne die Einführung erneut, um Sprache, Aussehen, Start, Ordnerstil und Explorer-Optionen zu prüfen."
   },

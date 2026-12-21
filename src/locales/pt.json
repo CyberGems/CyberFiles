@@ -735,8 +735,8 @@
       "name": "Claro",
       "description": "Superfície clara com contraste suave."
     },
-    "accentTint": "Tom de destaque",
-    "accentTintDescription": "Pinta botões, destaques e focos com outro tom. Escolha Prata para um cinza monocromático.",
+    "accentTint": "Cor de destaque do tema",
+    "accentTintDescription": "Escolha a cor principal que define o tom geral",
     "tints": {
       "cyan": "Ciano",
       "coral": "Coral",
@@ -754,7 +754,8 @@
     "instancesSectionDescription": "Se o CyberFiles pode rodar como várias janelas ou instâncias.",
     "windowsIntegrationSectionDescription": "Iniciar com o Windows e iniciar minimizado.",
     "deletionSectionDescription": "Confirmação e exclusão permanente padrão.",
-    "themeSection": "Tema",
+    "themeSection": "Tema da interface",
+    "themeSectionDescription": "Alterne entre CyberFiles, Cinza e Claro",
     "welcomeGuideTitle": "Guia de boas-vindas",
     "welcomeGuideDescription": "Reabra a introdução para revisar idioma, aparência, inicialização, estilo de pastas e opções do Explorador de Arquivos."
   },

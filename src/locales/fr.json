@@ -735,8 +735,8 @@
       "name": "Clair",
       "description": "Surface claire avec un contraste doux."
     },
-    "accentTint": "Teinte d'accent",
-    "accentTintDescription": "Colore les boutons, les surbrillances et les contours de focus avec un autre accent. Choisissez Argent pour un gris monochrome.",
+    "accentTint": "Couleur d'accent du thème",
+    "accentTintDescription": "Choisissez la couleur principale qui définit le ton général",
     "tints": {
       "cyan": "Cyan",
       "coral": "Corail",
@@ -754,7 +754,8 @@
     "instancesSectionDescription": "Si CyberFiles peut fonctionner en plusieurs fenêtres ou instances.",
     "windowsIntegrationSectionDescription": "Démarrer avec Windows et démarrer minimisé.",
     "deletionSectionDescription": "Confirmation et suppression définitive par défaut.",
-    "themeSection": "Thème",
+    "themeSection": "Thème de l'interface",
+    "themeSectionDescription": "Basculez entre CyberFiles, Gris et Clair",
     "welcomeGuideTitle": "Guide de bienvenue",
     "welcomeGuideDescription": "Rouvrez l’introduction pour revoir la langue, l’apparence, le démarrage, le style des dossiers et les options de l’Explorateur."
   },

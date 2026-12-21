@@ -1020,6 +1020,7 @@ export function SettingsModal({
             )}
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
           <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.themeSection}</div>
+          <p className="-mt-1.5 text-[11px] leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
           <div data-settings-search-unit role="radiogroup" aria-label={t.settings.themeSection} className="grid gap-2.5 sm:grid-cols-3">
             {themes.map(option => {
               const copy = themeCopy[option];
@@ -1046,7 +1047,6 @@ export function SettingsModal({
                     <span className="text-xs font-semibold text-neutral-100">{copy.name}</span>
                     {selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-neutral-400">{copy.description}</p>
                 </button>
               );
             })}

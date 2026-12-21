@@ -735,8 +735,8 @@
       "name": "Light",
       "description": "Light surface with gentle contrast."
     },
-    "accentTint": "Accent tint",
-    "accentTintDescription": "Paint buttons, highlights, and focus rings in a different accent. Pick Silver for monochrome gray.",
+    "accentTint": "Theme accent color",
+    "accentTintDescription": "Choose the main color that defines the overall tone",
     "tints": {
       "cyan": "Cyan",
       "coral": "Coral",
@@ -754,7 +754,8 @@
     "instancesSectionDescription": "Whether CyberFiles can run as several windows or instances.",
     "windowsIntegrationSectionDescription": "Start with Windows and start minimized.",
     "deletionSectionDescription": "Confirmation and permanent delete defaults.",
-    "themeSection": "Theme",
+    "themeSection": "Interface Theme",
+    "themeSectionDescription": "Toggle between CyberFiles, Gray and Light Theme",
     "welcomeGuideTitle": "Welcome guide",
     "welcomeGuideDescription": "Replay the introduction to review language, appearance, startup, folder style and Explorer options."
   },
