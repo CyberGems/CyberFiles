@@ -735,8 +735,8 @@
       "name": "Luce",
       "description": "Superficie leggera con contrasto delicato."
     },
-    "accentTint": "Tinta di accento",
-    "accentTintDescription": "Colora pulsanti, evidenziazioni e bordi di messa a fuoco con un altro accento. Scegli Argento per un grigio monocromatico.",
+    "accentTint": "Colore d'accento del tema",
+    "accentTintDescription": "Scegli il colore principale che definisce il tono generale",
     "tints": {
       "cyan": "Ciano",
       "coral": "Corallo",
@@ -754,7 +754,8 @@
     "instancesSectionDescription": "Se CyberFiles può essere eseguito come più finestre o istanze.",
     "windowsIntegrationSectionDescription": "Avvia con Windows e avvia ridotto a icona.",
     "deletionSectionDescription": "Conferma ed eliminazione definitiva predefinite.",
-    "themeSection": "Tema",
+    "themeSection": "Tema dell'interfaccia",
+    "themeSectionDescription": "Passa tra CyberFiles, Grigio e Chiaro",
     "welcomeGuideTitle": "Guida di benvenuto",
     "welcomeGuideDescription": "Riapri l'introduzione per rivedere lingua, aspetto, avvio, stile delle cartelle e opzioni di Esplora file."
   },
