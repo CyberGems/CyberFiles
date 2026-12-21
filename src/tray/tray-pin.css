@@ -87,9 +87,9 @@ body {
   padding: 13px 14px 12px;
   color: var(--pin-text);
   box-shadow:
-    0 10px 24px -2px rgba(0, 0, 0, 0.52),
-    0 2px 8px rgba(0, 0, 0, 0.32),
-    0 0 0 1px rgba(var(--pin-accent-rgb), 0.08);
+    0 12px 28px -6px rgba(0, 0, 0, 0.42),
+    0 3px 10px rgba(0, 0, 0, 0.2),
+    0 0 0 1px rgba(var(--pin-accent-rgb), 0.05);
   display: flex;
   flex-direction: column;
   gap: 9px;
