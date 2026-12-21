@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -12,7 +12,6 @@ import {
   FolderPlus,
   Gauge,
   ListChecks,
-  Minus,
   MoveRight,
   Pause,
   Pencil,
@@ -234,6 +233,9 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const openDelayTimer = useRef<number | null>(null);
   const closeDelayTimer = useRef<number | null>(null);
   const title = t.operations.operations_center;
+  const titleId = useId();
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const movedFocusRef = useRef(false);
 
   useEffect(() => {
     if (!firstPasswordOperation) return;
@@ -343,6 +345,32 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick, true);
   }, [isOpen, hidden, isPinned, onClose]);
 
+  /* The panel is a non-modal dialog: it can open on its own while an operation
+     runs, so an automatic open never steals the focus. A panel opened by the
+     user takes it and gives it back when it closes. No focus trap: clicking
+     outside closes it, and the app behind stays usable by design. */
+  useEffect(() => {
+    if (!isOpen || hidden) return;
+    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (wasAutoOpenedRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && panelRef.current?.contains(active)) return;
+      movedFocusRef.current = true;
+      panelRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isOpen, hidden]);
+
+  useEffect(() => {
+    if ((isOpen && !hidden) || !movedFocusRef.current) return;
+    movedFocusRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || panelRef.current?.contains(active)) {
+      previouslyFocusedRef.current?.focus({ preventScroll: true });
+    }
+  }, [isOpen, hidden]);
+
   const copyErrorDetails = async (operation: TransferOperationView) => {
     const errorText = [
       `Operation: ${operation.kind} (${operation.status})`,
@@ -386,13 +414,19 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
       className="pointer-events-none fixed inset-0 z-[120] flex items-center justify-center p-3"
       aria-label={title}
     >
-      <section className="cyberfiles-transfer-panel pointer-events-auto flex max-h-[min(82vh,780px)] w-[min(720px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-neutral-700 bg-neutral-900/98 text-neutral-100 shadow-2xl shadow-black/80 backdrop-blur-md">
+      <section
+        ref={panelRef}
+        role="dialog"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="cyberfiles-transfer-panel pointer-events-auto flex max-h-[min(82vh,780px)] w-[min(720px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-neutral-700 bg-neutral-900/98 text-neutral-100 shadow-2xl shadow-black/80 backdrop-blur-md focus-visible:outline-none"
+      >
         <header className="flex items-center gap-3 border-b border-neutral-700/80 bg-neutral-900/90 px-4 py-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-cyan-800/40 bg-cyan-950/70 text-cyan-300">
             <ListChecks className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 font-semibold text-neutral-100">
+            <h2 id={titleId} className="flex items-center gap-2 font-semibold text-neutral-100">
               {title}
               {activeOperation && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-cyan-700/50 bg-cyan-950/80 px-2 py-0.5 font-mono text-[11px] font-medium text-cyan-300">
@@ -433,17 +467,6 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </Tooltip>
           )}
 
-          <Tooltip label={t.operations.minimize_to_the_status_bar} placement="top">
-            <button
-              type="button"
-              aria-label={t.operations.minimize}
-              onClick={onClose}
-              className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-800 hover:text-neutral-100"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-          </Tooltip>
-
           <Tooltip label={t.operations.close_esc} placement="top">
             <button
               type="button"
@@ -457,6 +480,15 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
         </header>
 
         <div className="min-h-0 space-y-3 overflow-y-auto p-4">
+          {/* Status changes only, not every progress tick: the text changes when
+              the active operation or its phase does. */}
+          <div className="sr-only" role="status" aria-live="polite">
+            {activeOperation
+              ? `${operationActionLabel(activeOperation, language)}: ${statusLabel(activeOperation, language)}`
+              : passwordOperations.length > 0
+                ? t.operations.password_required
+                : ''}
+          </div>
           {activeOperation && (
             <div className="space-y-3 rounded-lg border border-cyan-800/40 bg-neutral-950/60 p-3.5">
               <div className="flex min-w-0 items-center gap-3">
@@ -567,8 +599,16 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                       <span>{t.operations.current_file}</span>
                       <span>{formatFileSize(activeOperation.currentFileBytes)} / {formatFileSize(activeOperation.currentFileTotal)}</span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-neutral-800">
+                    <div
+                      role="progressbar"
+                      aria-label={t.operations.current_file}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(Math.min(100, (activeOperation.currentFileBytes / activeOperation.currentFileTotal) * 100))}
+                      className="h-1.5 overflow-hidden rounded-full bg-neutral-800"
+                    >
                       <div
+                        aria-hidden="true"
                         className="h-full bg-sky-400 transition-[width] duration-150"
                         style={{ width: `${Math.min(100, (activeOperation.currentFileBytes / activeOperation.currentFileTotal) * 100)}%` }}
                       />
@@ -576,8 +616,16 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   </div>
                 )}
 
-                <div className="h-2.5 overflow-hidden rounded-full border border-neutral-700/50 bg-neutral-800">
+                <div
+                  role="progressbar"
+                  aria-label={operationActionLabel(activeOperation, language)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={percent}
+                  className="h-2.5 overflow-hidden rounded-full border border-neutral-700/50 bg-neutral-800"
+                >
                   <div
+                    aria-hidden="true"
                     className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-sky-400 to-cyan-300 transition-[width] duration-200"
                     style={{ width: `${percent}%` }}
                   />
@@ -615,7 +663,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                 <div className="absolute bottom-1 left-2 font-mono text-[9px] text-neutral-500">
                   {t.operations.real_time_throughput}
                 </div>
-                <svg viewBox="0 0 100 46" preserveAspectRatio="none" className="h-full w-full">
+                <svg aria-hidden="true" viewBox="0 0 100 46" preserveAspectRatio="none" className="h-full w-full">
                   {graphPoints && (
                     <polyline points={graphPoints} fill="none" stroke="rgb(34 211 238)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
                   )}
@@ -759,6 +807,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                       <Tooltip label={t.operations.open_destination_folder} placement="top">
                         <button
                           type="button"
+                          aria-label={t.operations.open_destination_folder}
                           onClick={() => onNavigateTo(operation.targetPath)}
                           className="grid h-7 w-7 place-items-center rounded text-neutral-400 transition hover:bg-neutral-800 hover:text-cyan-300"
                         >
@@ -864,6 +913,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             <Tooltip label={t.operations.open_destination_in_active_pane} placement="top">
                               <button
                                 type="button"
+                                aria-label={t.operations.open_destination_in_active_pane}
                                 onClick={() => onNavigateTo(targetToNavigate)}
                                 className="grid h-7 w-7 place-items-center rounded text-neutral-400 transition hover:bg-neutral-800 hover:text-cyan-300"
                               >
@@ -876,6 +926,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             <Tooltip label={t.operations.retry_this_operation} placement="top">
                               <button
                                 type="button"
+                                aria-label={t.operations.retry_this_operation}
                                 onClick={() => onRetry(operation)}
                                 className="grid h-7 w-7 place-items-center rounded text-neutral-400 transition hover:bg-neutral-800 hover:text-amber-300"
                               >
@@ -888,6 +939,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             <Tooltip label={copiedErrorJobId === operation.jobId ? (t.operations.copied) : (t.operations.copy_error_details)} placement="top">
                               <button
                                 type="button"
+                                aria-label={copiedErrorJobId === operation.jobId ? t.operations.copied : t.operations.copy_error_details}
                                 onClick={() => void copyErrorDetails(operation)}
                                 className="grid h-7 w-7 place-items-center rounded text-neutral-400 transition hover:bg-neutral-800 hover:text-neutral-200"
                               >
@@ -900,6 +952,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             <Tooltip label={isExpandedFailures ? (t.operations.hide_failures) : (t.operations.view_detailed_failures)} placement="top">
                               <button
                                 type="button"
+                                aria-label={isExpandedFailures ? t.operations.hide_failures : t.operations.view_detailed_failures}
                                 onClick={() => setExpandedFailuresJobId(prev => prev === operation.jobId ? null : operation.jobId)}
                                 className="grid h-7 w-7 place-items-center rounded text-neutral-400 transition hover:bg-neutral-800 hover:text-rose-300"
                               >
