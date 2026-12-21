@@ -374,7 +374,7 @@ export function SettingsModal({
         <label className="flex min-w-0 cursor-pointer items-start gap-2.5">
           <input type="checkbox" checked={enabled} onChange={event => onEnabledChange(event.target.checked)} className="mt-0.5 h-4 w-4 flex-shrink-0 accent-cyan-400" />
           <span>
-            <span className="block font-medium text-neutral-200">{checkboxLabel}</span>
+            <span className="block text-[13px] font-medium text-neutral-200">{checkboxLabel}</span>
             <span className="mt-1 block">{checkboxDescription}</span>
           </span>
         </label>
@@ -917,7 +917,7 @@ export function SettingsModal({
               <Palette className="h-4 w-4" />
             </div>
             <div>
-              <h2 id="settings-title" className="text-sm font-semibold text-neutral-100">{t.settings.title}</h2>
+              <h2 id="settings-title" className="text-base font-semibold text-neutral-100">{t.settings.title}</h2>
               <p className="mt-0.5 text-xs text-neutral-400">{t.settings.subtitle}</p>
             </div>
           </div>
@@ -1000,7 +1000,7 @@ export function SettingsModal({
                     selectTab(settingsTabs[nextIndex]);
                     document.getElementById('settings-tab-' + settingsTabs[nextIndex])?.focus();
                   }}
-                  className={'flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors sm:w-full ' + (tab === item.id ? 'border-cyan-600/60 bg-cyan-950/45 text-cyan-200' : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100')}
+                  className={'flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-[13px] font-medium transition-colors sm:w-full ' + (tab === item.id ? 'border-cyan-600/60 bg-cyan-950/45 text-cyan-200' : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100')}
                 >
                   {item.icon}
                   {item.label}
@@ -1014,13 +1014,13 @@ export function SettingsModal({
             )}
             {!searchActive && (
               <div className="space-y-1.5 border-b border-neutral-800 pb-3">
-                <h3 className="text-base font-semibold text-neutral-100">{settingsTabLabels[tab]}</h3>
-                <p className="text-[13px] leading-snug text-neutral-400">{settingsTabDescriptions[tab]}</p>
+                <h3 className="text-[15px] font-semibold text-neutral-100">{settingsTabLabels[tab]}</h3>
+                <p className="text-xs leading-snug text-neutral-400">{settingsTabDescriptions[tab]}</p>
               </div>
             )}
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
           <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.themeSection}</div>
-          <p className="-mt-1.5 text-[11px] leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
+          <p className="-mt-1.5 text-xs leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
           <div data-settings-search-unit role="radiogroup" aria-label={t.settings.themeSection} className="grid gap-2.5 sm:grid-cols-3">
             {themes.map(option => {
               const copy = themeCopy[option];
@@ -1056,7 +1056,7 @@ export function SettingsModal({
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
-                <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
               </div>
               <div role="radiogroup" aria-label={t.settings.accentTint} className="flex flex-wrap items-center gap-2">
                 {TINTS.map(item => {
@@ -1085,7 +1085,7 @@ export function SettingsModal({
           <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
             <div className="mb-2">
               <div className="text-xs font-medium text-neutral-200">{t.settings.listerTextSize}</div>
-              <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.listerTextSizeDescription}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.listerTextSizeDescription}</p>
             </div>
             <div role="radiogroup" aria-label={t.settings.listerTextSize} className="grid gap-2 sm:grid-cols-4">
               {([
@@ -1126,7 +1126,7 @@ export function SettingsModal({
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="pt-4">
             <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.language}</div>
-            <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
             <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
               {LANGUAGE_OPTIONS.map(option => (
                 <button key={option.value} onClick={() => setLanguage(option.value)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${language === option.value ? 'bg-cyan-950 text-cyan-200' : 'text-neutral-400 hover:text-neutral-100'}`}>{option.label}</button>
@@ -1137,7 +1137,7 @@ export function SettingsModal({
           <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
             <div className="mb-2">
               <div className="text-xs font-medium text-neutral-200">{t.settings.dateFormat}</div>
-              <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.dateFormatDescription}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.dateFormatDescription}</p>
             </div>
             <div role="radiogroup" aria-label={t.settings.dateFormat} className="grid gap-2 sm:grid-cols-3">
               {([
@@ -1167,7 +1167,7 @@ export function SettingsModal({
           <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
             <div className="mb-2">
               <div className="text-xs font-medium text-neutral-200">{t.settings.preserveSearchOnClose}</div>
-              <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.preserveSearchOnCloseDescription}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.preserveSearchOnCloseDescription}</p>
             </div>
             <div role="radiogroup" aria-label={t.settings.preserveSearchOnClose} className="grid gap-2 sm:grid-cols-3">
               {([
@@ -1199,8 +1199,8 @@ export function SettingsModal({
           </div>
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.startupSection}</div>
-            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.startupDescription}</p>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.startupSection}</div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.startupDescription}</p>
             <div role="radiogroup" aria-label={t.settings.startupSection} className="space-y-2">
               {([
                 { id: 'continue', label: t.settings.startupContinue, description: t.settings.startupContinueDescription },
@@ -1217,7 +1217,7 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
                     />
                     <span className="min-w-0">
-                      <span className="block font-medium text-neutral-200">{option.label}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{option.label}</span>
                       <span className="mt-1 block leading-relaxed">{option.description}</span>
                     </span>
                   </label>
@@ -1243,8 +1243,8 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
           <div className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.interfaceSection}</div>
-            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.interfaceSectionDescription}</p>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.interfaceSection}</div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.interfaceSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -1255,7 +1255,7 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                     />
                     <span>
-                      <span className="block font-medium text-neutral-200">{t.settings.showNotificationBanners}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.showNotificationBanners}</span>
                       <span className="mt-1 block">{t.settings.showNotificationBannersDescription}</span>
                     </span>
                   </label>
@@ -1269,14 +1269,14 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                     />
                     <span>
-                      <span className="block font-medium text-neutral-200">{t.settings.operationsCompletionBadge}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.operationsCompletionBadge}</span>
                       <span className="mt-1 block">{t.settings.operationsCompletionBadgeDescription}</span>
                     </span>
                   </label>
               </div>
               {notificationBannersEnabled && (
                 <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                  <label className="block font-medium text-neutral-200" htmlFor="toast-duration-range">{t.settings.toastDuration}</label>
+                  <label className="block text-[13px] font-medium text-neutral-200" htmlFor="toast-duration-range">{t.settings.toastDuration}</label>
                   <p className="mt-1">{t.settings.toastDurationDescription}</p>
                   <div className="mt-2 flex items-center gap-3">
                     <input
@@ -1302,7 +1302,7 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                     />
                     <span>
-                      <span className="block font-medium text-neutral-200">{t.settings.autoFolderSize}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.autoFolderSize}</span>
                       <span className="mt-1 block">{t.settings.autoFolderSizeDescription}</span>
                     </span>
                   </label>
@@ -1316,7 +1316,7 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                     />
                     <span>
-                      <span className="block font-medium text-neutral-200">{t.settings.showTooltips}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.showTooltips}</span>
                       <span className="mt-1 block">{t.settings.showTooltipsDescription}</span>
                     </span>
                   </label>
@@ -1412,8 +1412,8 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.instancesSection}</div>
-            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.instancesSectionDescription}</p>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.instancesSection}</div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.instancesSectionDescription}</p>
             <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <label className={`flex items-center gap-2 ${instancePreferencesSupported ? 'cursor-pointer text-neutral-200' : 'text-neutral-500'}`}>
                   <input
@@ -1439,8 +1439,8 @@ export function SettingsModal({
           </div>
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.windowsIntegrationSection}</div>
-            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.windowsIntegrationSectionDescription}</p>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.windowsIntegrationSection}</div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.windowsIntegrationSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -1452,7 +1452,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span className="block font-medium text-neutral-200">{t.settings.startWithWindows}</span>
+                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.startWithWindows}</span>
                     <span className="mt-1 block">{t.settings.startWithWindowsDescription}</span>
                   </span>
                 </label>
@@ -1470,7 +1470,7 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                     />
                     <span>
-                      <span className="block font-medium text-neutral-200">{t.settings.startMinimized}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.startMinimized}</span>
                       <span className="mt-1 block">{t.settings.startMinimizedDescription}</span>
                     </span>
                   </label>
@@ -1486,7 +1486,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span className="block font-medium text-neutral-200">{t.settings.explorerIntegration}</span>
+                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.explorerIntegration}</span>
                     <span className="mt-1 block">{t.settings.explorerIntegrationDescription}</span>
                   </span>
                 </label>
@@ -1505,7 +1505,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span id="windows-folder-handler-label" className="block font-medium text-neutral-200">{t.settings.windowsFolderHandler}</span>
+                    <span id="windows-folder-handler-label" className="block text-[13px] font-medium text-neutral-200">{t.settings.windowsFolderHandler}</span>
                     <span id="windows-folder-handler-description" className="mt-1 block">{t.settings.windowsFolderHandlerDescription}</span>
                   </span>
                 </label>
@@ -1698,7 +1698,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span id="windows-win-e-handler-label" className="block font-medium text-neutral-200">{t.settings.windowsWinEHandler}</span>
+                    <span id="windows-win-e-handler-label" className="block text-[13px] font-medium text-neutral-200">{t.settings.windowsWinEHandler}</span>
                     <span id="windows-win-e-handler-description" className="mt-1 block">{t.settings.windowsWinEHandlerDescription}</span>
                   </span>
                 </label>
@@ -1751,8 +1751,8 @@ export function SettingsModal({
           </div>
 
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.deletionSection}</div>
-            <p className="mb-3 text-[11px] leading-relaxed text-neutral-400">{t.settings.deletionSectionDescription}</p>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.deletionSection}</div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.deletionSectionDescription}</p>
             <div className="space-y-2">
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -1763,7 +1763,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span className="block font-medium text-neutral-200">{t.settings.confirmDelete}</span>
+                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.confirmDelete}</span>
                     <span className="mt-1 block">{t.settings.confirmDeleteDescription}</span>
                   </span>
                 </label>
@@ -1779,7 +1779,7 @@ export function SettingsModal({
                       className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-rose-500 focus:ring-rose-400"
                     />
                     <span>
-                      <span className="block font-medium text-neutral-200">{t.settings.deletePermanentlyDefault}</span>
+                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.deletePermanentlyDefault}</span>
                       <span className="mt-1 block">{t.settings.deletePermanentlyDefaultDescription}</span>
                     </span>
                   </label>
@@ -1791,7 +1791,7 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="navigation" hidden={!searchActive && tab !== 'navigation'} className="space-y-3">
           <div ref={tabSettingsRef} className="pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.navigationSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.navigationSection}</div>
             <div className="space-y-2">
               <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
                 <legend className="px-1 font-medium text-neutral-200">{t.settings.tabStripPosition}</legend>
@@ -1999,7 +1999,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span className="block font-medium text-neutral-200">{t.settings.sidebarLocationsNewTab}</span>
+                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.sidebarLocationsNewTab}</span>
                     <span className="mt-1 block">{t.settings.sidebarLocationsNewTabDescription}</span>
                   </span>
                 </label>
@@ -2013,7 +2013,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span className="block font-medium text-neutral-200">{t.settings.newTabsNextToCurrent}</span>
+                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.newTabsNextToCurrent}</span>
                     <span className="mt-1 block">{t.settings.newTabsNextToCurrentDescription}</span>
                   </span>
                 </label>
@@ -2030,7 +2030,7 @@ export function SettingsModal({
                 className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
               />
               <span>
-                <span className="block font-medium text-neutral-200">{t.settings.singleClickOpen}</span>
+                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.singleClickOpen}</span>
                 <span className="mt-1 block">{t.settings.singleClickOpenDescription}</span>
               </span>
             </label>
@@ -2045,7 +2045,7 @@ export function SettingsModal({
                 className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
               />
               <span>
-                <span className="block font-medium text-neutral-200">{t.settings.emptyAreaDoubleClickUp}</span>
+                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.emptyAreaDoubleClickUp}</span>
                 <span className="mt-1 block">{t.settings.emptyAreaDoubleClickDescription}</span>
               </span>
             </label>
@@ -2060,7 +2060,7 @@ export function SettingsModal({
                 className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
               />
               <span>
-                <span className="block font-medium text-neutral-200">{t.settings.typingActivatesFilter}</span>
+                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.typingActivatesFilter}</span>
                 <span className="mt-1 block">{t.settings.typingActivatesFilterDescription}</span>
               </span>
             </label>
@@ -2077,7 +2077,7 @@ export function SettingsModal({
                 className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
               />
               <span>
-                <span className="block font-medium text-neutral-200">{t.settings.mouseGestures}</span>
+                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.mouseGestures}</span>
                 <span className="mt-1 block">{t.settings.mouseGesturesDescription}</span>
               </span>
             </label>
@@ -2095,7 +2095,7 @@ export function SettingsModal({
                     className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                   />
                   <span>
-                    <span className="block font-medium text-neutral-200">{t.settings.recentItemsTitle}</span>
+                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.recentItemsTitle}</span>
                     <span className="mt-1 block">{t.settings.recentItemsDescription}</span>
                   </span>
                 </label>
@@ -2180,7 +2180,7 @@ export function SettingsModal({
                   className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                 />
                 <span>
-                  <span className="block font-medium text-neutral-200">{t.settings.hiddenItemsTitle}</span>
+                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.hiddenItemsTitle}</span>
                   <span className="mt-1 block">{t.settings.hiddenItemsDescription}</span>
                 </span>
               </label>
@@ -2265,7 +2265,7 @@ export function SettingsModal({
                   className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
                 />
                 <span>
-                  <span className="block font-medium text-neutral-200">{t.settings.imageTooltipThumbnails}</span>
+                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.imageTooltipThumbnails}</span>
                   <span className="mt-1 block">{t.settings.imageTooltipThumbnailsDescription}</span>
                 </span>
               </label>
@@ -2279,7 +2279,7 @@ export function SettingsModal({
                 className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
               />
               <span>
-                <span className="block font-medium text-neutral-200">{t.settings.thumbnails}</span>
+                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.thumbnails}</span>
                 <span className="mt-1 block">{t.settings.thumbnailsDescription}</span>
               </span>
             </label>
@@ -2296,7 +2296,7 @@ export function SettingsModal({
                 className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
               />
               <span>
-                <span className="block font-medium text-neutral-200">{t.settings.keepFolderStyle}</span>
+                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.keepFolderStyle}</span>
                 <span className="mt-1 block">{t.settings.keepFolderStyleDescription}</span>
               </span>
             </label>
@@ -2307,7 +2307,7 @@ export function SettingsModal({
               <h3 id="saved-folder-styles-heading" className="text-xs font-semibold text-neutral-100">{t.settings.savedFolderStylesTitle}</h3>
               <span className="rounded-full border border-neutral-700 px-2 py-0.5 text-[10px] text-neutral-400">{savedStyleEntries.length}</span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">{t.settings.savedFolderStylesDescription}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.savedFolderStylesDescription}</p>
             {savedStyleEntries.length === 0 ? (
               <p className="mt-3 rounded-md border border-dashed border-neutral-700 px-3 py-4 text-xs leading-relaxed text-neutral-400">{t.settings.savedFolderStylesEmpty}</p>
             ) : (
@@ -2402,7 +2402,7 @@ export function SettingsModal({
           {/* The old card here was a paragraph listing every preference; it said nothing a user
               could act on. The space now holds the action the list was standing in for. */}
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.welcomeGuideTitle}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.welcomeGuideTitle}</div>
             <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <p className="min-w-0">{t.settings.welcomeGuideDescription}</p>
               <button
@@ -2416,7 +2416,7 @@ export function SettingsModal({
             </div>
           </div>
           <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold text-neutral-300">{t.settings.resetSection}</div>
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.resetSection}</div>
             <div data-settings-search-unit className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
               <p className="min-w-0">{t.settings.resetDescription}</p>
               <button
