@@ -1764,6 +1764,17 @@ html[data-theme='gray'] .cf-update-notes {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Unknown total (scanning): a sliding segment instead of a frozen zero bar. */
+@keyframes cyberfiles-transfer-progress-indeterminate {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(330%); }
+}
+
+.transfer-progress-indeterminate {
+  width: 30%;
+  animation: cyberfiles-transfer-progress-indeterminate 1.4s ease-in-out infinite;
+}
+
 @keyframes cyberfiles-about-panel-in {
   from { opacity: 0; transform: translateY(9px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
