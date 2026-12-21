@@ -1063,18 +1063,19 @@ export function SettingsModal({
                   const selected = tint === item.id;
                   const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      aria-label={t.settings.tints[item.id]}
-                      onClick={() => setTint(item.id)}
-                      className={`h-7 w-7 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                        selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''
-                      }`}
-                      style={{ backgroundColor: swatch }}
-                    />
+                    <Tooltip key={item.id} label={t.settings.tints[item.id]} placement="top">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={t.settings.tints[item.id]}
+                        onClick={() => setTint(item.id)}
+                        className={`h-7 w-7 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                          selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''
+                        }`}
+                        style={{ backgroundColor: swatch }}
+                      />
+                    </Tooltip>
                   );
                 })}
               </div>
