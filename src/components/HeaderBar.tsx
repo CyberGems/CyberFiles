@@ -3,9 +3,6 @@ import {
   Columns2,
   FolderPlus,
   Info,
-  LayoutGrid,
-  List,
-  StretchHorizontal,
   ListTree,
   LoaderCircle,
   Trash2,
@@ -27,7 +24,7 @@ import {
   Undo2,
   SlidersHorizontal,
 } from 'lucide-react';
-import { ViewLayout, ViewMode, type IconZoomLevel } from '../types';
+import { ViewLayout } from '../types';
 import { isPortableDeviceRoot, isPortablePath } from '../utils/fileSystem';
 import { useLanguage } from '../locales/LanguageContext';
 import { Tooltip } from './Tooltip';
@@ -41,7 +38,7 @@ import {
   ToolbarDensityContext,
   type ToolbarLabelPosition,
 } from './CommandBarControl';
-import { ICON_ZOOM_COMMANDS, LAYOUT_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, layoutLabel, viewModeLabel } from './viewCommands';
+import { LAYOUT_COMMANDS, layoutLabel } from './viewCommands';
 
 interface HeaderBarProps {
   layout: ViewLayout;
@@ -54,14 +51,6 @@ interface HeaderBarProps {
   locationsPanelOpen: boolean;
   onToggleLocationsPanel: () => void;
   toolbarLabelPosition: ToolbarLabelPosition;
-  viewMode: ViewMode;
-  onViewModeChange: (mode: ViewMode) => void;
-  /* Grid preview zoom, mirroring the Ctrl+wheel shortcut; offered in the icons and tiles views. */
-  iconZoom?: IconZoomLevel;
-  onIconZoomChange?: (zoom: IconZoomLevel) => void;
-  /* Locations that render one dedicated layout (This PC, Network): the view modes and zoom
-     radios would be no-ops there, so the menus hide them. */
-  viewModesLocked?: boolean;
   relativeGraphsEnabled: boolean;
   onToggleRelativeGraphs: () => void;
   showHiddenFiles: boolean;
@@ -110,11 +99,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   locationsPanelOpen,
   onToggleLocationsPanel,
   toolbarLabelPosition,
-  viewMode,
-  onViewModeChange,
-  iconZoom,
-  onIconZoomChange,
-  viewModesLocked = false,
   relativeGraphsEnabled,
   onToggleRelativeGraphs,
   showHiddenFiles,
@@ -164,15 +148,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const canOpenTerminal = windowsActionsAvailable && !currentFolderPath.startsWith('::') && (hasDriveRoot || currentFolderPath.startsWith('\\\\'));
   const canCreateFolder = Boolean(currentFolderPath) && !currentFolderPath.startsWith('::') && !isPortableDeviceRoot(currentFolderPath);
   const labels = t.toolbar.buttonLabels;
-  /* The view trigger names the active mode; on a location with a dedicated layout there is
-     no mode to announce, so it names the section its dropdown still offers: the layouts. */
-  /* On a location with a dedicated layout there are no view modes to name, and
-     the layouts have their own control, so this trigger becomes an icon-only
-     entry to the remaining view options. Naming it "Panel layout" here made the
-     already-tight bar overflow and flip to icon-only mode on every pane switch. */
-  const viewTriggerName = viewModesLocked ? t.toolbar.viewToggles : t.toolbar.viewModes;
-  const viewTriggerLabel = viewModesLocked ? t.toolbar.viewToggles : viewMode === 'details' ? labels.details : viewMode === 'compact' ? labels.compact : labels.icons;
-  const viewTriggerIcon = viewModesLocked ? <SlidersHorizontal /> : viewMode === 'details' ? <List /> : viewMode === 'compact' ? <StretchHorizontal /> : <LayoutGrid />;
+  /* The toolbar keeps only the view options: the lister modes now live in each
+     pane's filter bar, next to that pane's more-actions menu. */
+  const viewTriggerName = t.toolbar.viewToggles;
+  const viewTriggerLabel = t.toolbar.viewToggles;
   const layoutTriggerLabel = layoutLabel(t.header, layout);
   const LayoutTriggerIcon = LAYOUT_COMMANDS.find(command => command.layout === layout)?.Icon ?? Columns2;
   const terminalLabels: Record<WindowsTerminalOption, string> = {
@@ -201,7 +180,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     'locations-panel',
     'properties-panel',
     'layout-menu',
-    'view-menu',
+    'view-options',
     'primary-actions',
     'undo-history',
   ];
@@ -217,13 +196,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     language,
     isCompactWindow ? 'compact' : 'full',
     windowsActionsAvailable ? 'win' : 'nowin',
-    viewModesLocked ? 'locked' : 'modes',
     undoHistory.length,
     selectedCount > 0 ? 'sel' : 'nosel',
     locationsPanelOpen ? 'loc' : 'noloc',
     propertiesPanelOpen ? 'props' : 'noprops',
-    viewMode,
-    iconZoom ?? 'medium',
     flatView ? 'flat' : 'nflat',
   ].join('|');
   const lastFitKeyRef = React.useRef('');
@@ -419,28 +395,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       }],
     },
     {
-      id: 'view-menu',
+      id: 'view-options',
       label: viewTriggerName,
       entries: [
-        ...(!viewModesLocked ? [
-          ...VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => ({
-            id: `view-${mode}`,
-            label: viewModeLabel(t.toolbar, mode),
-            shortcut,
-            icon: <Icon className="h-4 w-4" />,
-            pressed: viewMode === mode,
-            onSelect: () => onViewModeChange(mode),
-          })),
-          ...((viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange
-            ? ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => ({
-                id: `zoom-${zoom}`,
-                label: iconZoomLabel(t.toolbar, zoom),
-                icon: <Icon className="h-4 w-4" />,
-                pressed: (iconZoom ?? 'medium') === zoom,
-                onSelect: () => onIconZoomChange(zoom),
-              }))
-            : []),
-        ] : []),
         { id: 'toggle-hidden', label: t.toolbar.showHiddenFiles, shortcut: 'Ctrl+H', icon: showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />, pressed: showHiddenFiles, onSelect: onToggleShowHiddenFiles },
         { id: 'toggle-extensions', label: t.toolbar.showFileExtensions, shortcut: 'Ctrl+E', icon: <FileText className="h-4 w-4" />, pressed: showFileExtensions, onSelect: onToggleShowFileExtensions },
         { id: 'toggle-graphs', label: t.toolbar.relativeGraphs, shortcut: 'Ctrl+G', icon: <BarChart3 className="h-4 w-4" />, pressed: relativeGraphsEnabled, onSelect: onToggleRelativeGraphs },
@@ -460,6 +417,20 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       })),
     }] : []),
   ];
+
+  /* Flat view is a lister mode, so it belongs under View Modes; on a dedicated
+     layout that section is absent, and it stays with the remaining options. */
+  const flatViewDropdownItem = (
+    <CommandBarDropdownItem
+      label={t.toolbar.flatView}
+      icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
+      shortcut="Ctrl+B"
+      checked={flatView}
+      disabled={!flatViewAvailable}
+      onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
+    />
+  );
+
   const isCollapsedGroup = (id: string) => collapsedGroups.includes(id);
   const groupClass = (id: string) => `flex shrink-0 items-center gap-1.5 ${isCollapsedGroup(id) ? 'command-bar-collapsed' : ''}`;
   return (
@@ -557,12 +528,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <div data-overflow-group="view-menu" aria-hidden={isCollapsedGroup('view-menu') || undefined} className={groupClass('view-menu')}>
+        <div data-overflow-group="view-options" aria-hidden={isCollapsedGroup('view-options') || undefined} className={groupClass('view-options')}>
           <div ref={viewControlRef} className="relative flex items-center">
             <CommandBarSplit
               label={viewTriggerLabel}
-              labelPosition={viewModesLocked ? 'none' : toolbarLabelPosition}
-              icon={viewTriggerIcon}
+              labelPosition={toolbarLabelPosition}
+              icon={<SlidersHorizontal />}
               onClick={() => setOpenToolbarMenu(openToolbarMenu === 'view' ? null : 'view')}
               tooltip={viewTriggerName}
               ariaLabel={viewTriggerName}
@@ -577,36 +548,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               label={viewTriggerName}
               className="w-64"
             >
-              {!viewModesLocked && (
-                <>
-                  <CommandBarDropdownHeading label={t.toolbar.viewModes} />
-                  {VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => (
-                    <CommandBarDropdownItem
-                      key={mode}
-                      label={viewModeLabel(t.toolbar, mode)}
-                      icon={<Icon className="h-4 w-4" />}
-                      shortcut={shortcut}
-                      checked={viewMode === mode}
-                      onSelect={() => { setOpenToolbarMenu(null); onViewModeChange(mode); }}
-                    />
-                  ))}
-                  {(viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange && (
-                    <>
-                      <CommandBarDropdownHeading label={t.toolbar.iconSize} />
-                      {ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => (
-                        <CommandBarDropdownItem
-                          key={zoom}
-                          label={iconZoomLabel(t.toolbar, zoom)}
-                          icon={<Icon className="h-4 w-4" />}
-                          checked={(iconZoom ?? 'medium') === zoom}
-                          onSelect={() => { setOpenToolbarMenu(null); onIconZoomChange(zoom); }}
-                        />
-                      ))}
-                    </>
-                  )}
-                </>
-              )}
-              <CommandBarDropdownHeading label={t.toolbar.viewToggles} />
               <CommandBarDropdownItem
                 label={t.toolbar.showHiddenFiles}
                 icon={showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
@@ -628,14 +569,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 checked={relativeGraphsEnabled}
                 onSelect={() => { setOpenToolbarMenu(null); onToggleRelativeGraphs(); }}
               />
-              <CommandBarDropdownItem
-                label={t.toolbar.flatView}
-                icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
-                shortcut="Ctrl+B"
-                checked={flatView}
-                disabled={!flatViewAvailable}
-                onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
-              />
+              {flatViewDropdownItem}
             </CommandBarDropdown>
           </div>
         </div>
