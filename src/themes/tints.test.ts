@@ -27,9 +27,45 @@ test('cyan is first and default, and silver and coral are included', () => {
   assert.equal(DEFAULT_TINT, 'cyan');
   assert.equal(TINT_IDS[0], 'cyan');
   assert.equal(TINTS[0].id, 'cyan');
+  assert.equal(TINT_IDS.length, 10, 'The suite standard is ten tints');
   assert.ok(TINT_IDS.includes('coral'));
+  assert.ok(TINT_IDS.includes('pink'));
+  assert.ok(TINT_IDS.includes('red'));
   assert.ok(TINT_IDS.includes('silver'));
   assert.equal(TINTS.length, TINT_IDS.length);
+});
+
+test('every pair of tints is visibly apart on both swatch faces', () => {
+  // Two swatches that differ only in name are a trap: the colour is the whole
+  // control. The floor is the one SUITE-TINTS.md sets (CIE Lab distance 20).
+  const lab = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)).map(c => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    const x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+    const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+  };
+  const deltaE = (a: string, b: string) => {
+    const [l1, a1, b1] = lab(a);
+    const [l2, a2, b2] = lab(b);
+    return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
+  };
+
+  for (let i = 0; i < TINTS.length; i += 1) {
+    for (let j = i + 1; j < TINTS.length; j += 1) {
+      for (const face of ['swatchDark', 'swatchLight'] as const) {
+        const distance = deltaE(TINTS[i][face], TINTS[j][face]);
+        assert.ok(
+          distance >= 20,
+          `${TINTS[i].id}/${TINTS[j].id} on ${face} are only ${distance.toFixed(1)} apart`,
+        );
+      }
+    }
+  }
 });
 
 test('unknown tint ids fall back to cyan', () => {

@@ -742,9 +742,11 @@
       "coral": "Coral",
       "blue": "Azul",
       "violet": "Violeta",
+      "pink": "Fúcsia",
       "green": "Verde",
       "amber": "Âmbar",
       "rose": "Rosa",
+      "red": "Vermelho",
       "silver": "Prata"
     },
     "languageSectionDescription": "Escolha o idioma da interface.",
