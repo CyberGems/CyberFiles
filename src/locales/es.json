@@ -1837,6 +1837,7 @@
     "hide_failures": "Ocultar fallos",
     "view_detailed_failures": "Ver fallos detallados",
     "failed_items": "Elementos con error:",
+    "transfer_cancelled": "Transferencia cancelada.",
     "operation_history_is_empty": "El historial de operaciones está vacío.",
     "copy_move_and_archive_operations_will_ap": "Las operaciones de copia, movimiento y compresión aparecerán aquí.",
     "queued": "En cola",
