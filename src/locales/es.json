@@ -1786,6 +1786,8 @@
     "pin_panel": "Fijar panel",
     "clear_operation_history": "Limpiar historial de operaciones",
     "clear_history": "Limpiar historial",
+    "clear_history_confirm": "Clic de nuevo para borrar",
+    "under_one_second": "menos de 1 s",
     "close_esc": "Cerrar (Esc)",
     "close": "Cerrar",
     "from": "Desde",

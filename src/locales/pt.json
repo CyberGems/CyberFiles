@@ -1786,6 +1786,8 @@
     "pin_panel": "Painel de pinos",
     "clear_operation_history": "Limpar o histórico de operações",
     "clear_history": "Limpar histórico",
+    "clear_history_confirm": "Clique novamente para limpar",
+    "under_one_second": "menos de 1 s",
     "close_esc": "Fechar (Esc)",
     "close": "Fechar",
     "from": "De",

@@ -1786,6 +1786,8 @@
     "pin_panel": "Panel anheften",
     "clear_operation_history": "Vorgangsverlauf löschen",
     "clear_history": "Verlauf löschen",
+    "clear_history_confirm": "Erneut klicken zum Löschen",
+    "under_one_second": "unter 1 s",
     "close_esc": "Schließen (Esc)",
     "close": "Schließen",
     "from": "Von",

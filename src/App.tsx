@@ -8674,11 +8674,6 @@ export default function App() {
         onToggleAutoSaveWorkspace={() => setAutoSaveWorkspace(enabled => !enabled)}
         styleLocked={folderStyleLocked}
         onToggleStyleLock={toggleFolderStyleLock}
-        viewMode={currentTab.viewMode}
-        onViewModeChange={handleViewModeChange}
-        iconZoom={currentTab.folderStyle?.iconZoom}
-        onIconZoomChange={handleIconZoomChange}
-        viewModesLocked={isDedicatedLayoutPath(currentTab.currentPath)}
         relativeGraphsEnabled={relativeGraphsEnabled}
         onToggleRelativeGraphs={() => setRelativeGraphsEnabled(enabled => !enabled)}
         showHiddenFiles={showHiddenFiles}

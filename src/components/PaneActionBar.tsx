@@ -32,7 +32,7 @@ import { ArchiveExtractionMode, FileItem, ViewMode, type IconZoomLevel } from '.
 import { useLanguage } from '../locales/LanguageContext';
 import { plural } from '../locales/plural';
 import { Tooltip } from './Tooltip';
-import { ToolbarOverflowMenu, type ToolbarOverflowGroup } from './ToolbarOverflowMenu';
+import { ToolbarOverflowMenu, type ToolbarOverflowEntry, type ToolbarOverflowGroup } from './ToolbarOverflowMenu';
 import { ICON_ZOOM_COMMANDS, VIEW_MODE_COMMANDS, iconZoomLabel, viewModeLabel } from './viewCommands';
 import {
   addFilterHistoryEntry,
@@ -345,13 +345,12 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
     }
   }
 
-  /* The three lister modes, kept next to the other pane-level actions so switching view never
-     needs a trip to the command bar. The current one is ticked, not disabled: it stays a
-     harmless no-op that tells you where you are. Declared before both menus because the folder
-     menu is a literal. Locations with a dedicated layout have no view modes, so the group is
-     emptied there and the menus skip it. */
-  const viewMenuGroup: ActionEntry[] = viewModesLocked ? [] : VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => ({
-    key: `view-${mode}`,
+  /* The lister modes and grid zoom live in their own dropdown, left of the
+     more-actions menu: the row keeps them one click away and the More menu
+     stays for selection, refresh and pane actions. The current choice is
+     ticked, not disabled, so it still reads as a harmless no-op. */
+  const viewModeEntries: ToolbarOverflowEntry[] = viewModesLocked ? [] : VIEW_MODE_COMMANDS.map(({ mode, shortcut, Icon }) => ({
+    id: `view-${mode}`,
     label: viewModeLabel(t.toolbar, mode),
     icon: <Icon className="h-3.5 w-3.5 text-cyan-300" />,
     shortcut,
@@ -361,16 +360,21 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
 
   /* Grid preview zoom radios, mirroring the Ctrl+wheel shortcut; only offered while a grid
      (icons or tiles) view is active, since the row views do not read the zoom level. */
-  const iconZoomMenuGroup: ActionEntry[] = !viewModesLocked && (viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange
+  const iconZoomEntries: ToolbarOverflowEntry[] = !viewModesLocked && (viewMode === 'icons' || viewMode === 'tiles') && onIconZoomChange
     ? ICON_ZOOM_COMMANDS.map(({ zoom, Icon }) => ({
-        key: `icon-zoom-${zoom}`,
+        id: `icon-zoom-${zoom}`,
         label: iconZoomLabel(t.toolbar, zoom),
-        tooltip: t.toolbar.iconSize,
         icon: <Icon className="h-3.5 w-3.5 text-cyan-300" />,
         checked: (iconZoom ?? 'medium') === zoom,
         onSelect: () => onIconZoomChange(zoom),
       }))
     : [];
+
+  const viewModeGroups: ToolbarOverflowGroup[] = [
+    ...(viewModeEntries.length > 0 ? [{ id: 'pane-view-modes', label: '', entries: viewModeEntries }] : []),
+    ...(iconZoomEntries.length > 0 ? [{ id: 'pane-icon-zoom', label: '', entries: iconZoomEntries }] : []),
+  ];
+  const ViewModeIcon = VIEW_MODE_COMMANDS.find(command => command.mode === viewMode)?.Icon ?? VIEW_MODE_COMMANDS[0].Icon;
 
   /* Always visible, always in its own section: with a selection the row only carries the
      actions on that selection and the filter field owns the rest of the space, so this menu is
@@ -483,7 +487,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       onSelect: () => actions.onCopyPath(selectedItems),
     });
     selectionMenuGroups.push(contextGroup);
-    selectionMenuGroups.push(selectMenuGroup, ...(viewMenuGroup.length > 0 ? [viewMenuGroup] : []), ...(iconZoomMenuGroup.length > 0 ? [iconZoomMenuGroup] : []), paneMenuGroup);
+    selectionMenuGroups.push(selectMenuGroup, paneMenuGroup);
   }
 
   const folderMenuGroups: ActionEntry[][] = [
@@ -511,8 +515,6 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       },
     ],
     selectMenuGroup,
-    ...(viewMenuGroup.length > 0 ? [viewMenuGroup] : []),
-    ...(iconZoomMenuGroup.length > 0 ? [iconZoomMenuGroup] : []),
     paneMenuGroup,
     ...(isRecentLocation && onClearRecentHistory ? [[{
       key: 'clear-recent-history',
@@ -889,6 +891,18 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       )}
 
       <div className="pane-action-count min-w-0 max-w-[8rem] shrink truncate whitespace-nowrap font-sans text-[10px] text-neutral-400">{itemCountLabel}</div>
+
+      {viewModeGroups.length > 0 && (
+        <ToolbarOverflowMenu
+          label={t.toolbar.viewModes}
+          groups={viewModeGroups}
+          triggerTooltip={t.toolbar.viewModes}
+          triggerIcon={<ViewModeIcon className="h-3.5 w-3.5" />}
+          triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900/70 text-neutral-400 transition-colors hover:border-cyan-800/70 hover:bg-neutral-800 hover:text-cyan-200"
+          triggerOpenClassName="border-cyan-700/70 bg-cyan-950/60 text-cyan-200"
+          menuClassName="min-w-56 max-w-[min(20rem,calc(100vw-1rem))] bg-neutral-900 text-[11px]"
+        />
+      )}
 
       <ToolbarOverflowMenu
         label={t.toolbar.moreActions}
