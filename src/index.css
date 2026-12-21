@@ -1482,17 +1482,120 @@ html[data-theme='light'] [data-system-home-icon='portable'] {
   background-color: rgb(16 185 129 / 13%) !important;
 }
 
+/* Theme cards: a three-pane miniature of the CyberFiles window painted from
+   each theme's surfaces and the live accent tint. */
 .theme-preview {
   display: grid;
   grid-template-columns: 0.24fr 1fr 0.46fr;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--preview-border);
+  border-radius: 6px;
+  background: var(--preview-bg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.theme-preview span:first-child { border-right: 1px solid rgba(255, 255, 255, 0.1); }
-.theme-preview span:last-child { border-left: 1px solid rgba(255, 255, 255, 0.1); }
-.theme-preview-cyberfiles { background: #071722; }
-.theme-preview-cyberfiles span:first-child { background: #050d14; }
-.theme-preview-cyberfiles span:nth-child(2) { background: linear-gradient(135deg, #0c3b55, #0c141c); }
-.theme-preview-cyberfiles span:last-child { background: #071d2a; border-top: 2px solid #1e91bd; }
+.theme-preview > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.theme-preview-sidebar {
+  gap: 4px;
+  padding: 6px 4px;
+  border-right: 1px solid var(--preview-border);
+  background: var(--preview-sidebar);
+}
+
+.theme-preview-main {
+  gap: 4px;
+  justify-content: center;
+  padding: 7px;
+  background: var(--preview-main);
+}
+
+.theme-preview-pane {
+  gap: 4px;
+  justify-content: center;
+  padding: 6px;
+  border-left: 1px solid var(--preview-border);
+  border-top: 2px solid var(--preview-accent, var(--preview-accent-fallback));
+  background: var(--preview-pane);
+}
+
+.theme-preview-pip {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--preview-dim);
+  opacity: 0.7;
+}
+
+.theme-preview-pip.is-accent {
+  background: var(--preview-accent, var(--preview-accent-fallback));
+  opacity: 1;
+}
+
+.theme-preview-pip.is-short { width: 62%; }
+
+.theme-preview-line {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--preview-text);
+  opacity: 0.85;
+}
+
+.theme-preview-line.is-dim {
+  background: var(--preview-dim);
+  opacity: 0.6;
+}
+
+.theme-preview-line.is-short { width: 55%; }
+
+.theme-preview-chip {
+  display: block;
+  width: 36%;
+  height: 7px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: var(--preview-accent, var(--preview-accent-fallback));
+}
+
+.theme-preview-cyberfiles {
+  --preview-bg: #071722;
+  --preview-sidebar: #050d14;
+  --preview-border: #18394d;
+  --preview-main: linear-gradient(135deg, #0c3b55, #0c141c);
+  --preview-pane: #071d2a;
+  --preview-text: #d7f1fb;
+  --preview-dim: #4f89a3;
+  --preview-accent-fallback: #1e91bd;
+}
+
+.theme-preview-gray {
+  --preview-bg: #171717;
+  --preview-sidebar: #0c0c0c;
+  --preview-border: #383838;
+  --preview-main: linear-gradient(135deg, #303030, #1c1c1c);
+  --preview-pane: #242424;
+  --preview-text: #e5e5e5;
+  --preview-dim: #9a9a9a;
+  --preview-accent-fallback: #bdbdbd;
+}
+
+.theme-preview-light {
+  --preview-bg: #f8fafc;
+  --preview-sidebar: #e5e7eb;
+  --preview-border: rgba(15, 23, 42, 0.12);
+  --preview-main: linear-gradient(135deg, #ffffff, #e8eef5);
+  --preview-pane: #f1f5f9;
+  --preview-text: #1e293b;
+  --preview-dim: #64748b;
+  --preview-accent-fallback: #007476;
+}
 #root button:not([data-file-item="true"]):not([role="separator"]):not(:disabled),
 #root [role="button"]:not([data-file-item="true"]):not([aria-disabled="true"]),
 #root select:not(:disabled),
@@ -1799,15 +1902,6 @@ html[data-theme='gray'] .cf-update-notes {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
-.theme-preview-gray { background: #171717; }
-.theme-preview-gray span:first-child { background: #0c0c0c; }
-.theme-preview-gray span:nth-child(2) { background: linear-gradient(135deg, #303030, #1c1c1c); }
-.theme-preview-gray span:last-child { background: #242424; border-top: 2px solid #bdbdbd; }
-.theme-preview-light { background: #f8fafc; }
-.theme-preview-light span:first-child { background: #e5e7eb; border-color: rgba(15, 23, 42, 0.12); }
-.theme-preview-light span:nth-child(2) { background: linear-gradient(135deg, #ffffff, #e8eef5); }
-.theme-preview-light span:last-child { background: #f1f5f9; border-color: rgba(15, 23, 42, 0.12); border-top: 2px solid #007476; }
 
 /* The titlebar update notice breathes instead of flashing, so it is noticeable
    without competing with the active-operation animations. */

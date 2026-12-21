@@ -8,6 +8,7 @@ import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
 import { TINTS } from '../themes/tints';
 import { Tooltip } from './Tooltip';
+import { ThemePreview } from './ThemePreview';
 import { DialogButton } from './DialogButton';
 import { type GroupByField, type HiddenItemStyle, type NewTabActionMode, type NewTabActionPreference, type RecentItemStyle, type SortField, type SortOrder, type TabCloseButtonMode, type TabSizePreferences, type TabWidthMode, type ViewMode } from '../types';
 import type { FolderStylePreference, SavedFolderStyles } from '../utils/folderStylePreferences';
@@ -1019,46 +1020,42 @@ export function SettingsModal({
               </div>
             )}
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
-          <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{t.settings.themeSection}</div>
-          <p className="-mt-1.5 text-xs leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
-          <div data-settings-search-unit role="radiogroup" aria-label={t.settings.themeSection} className="grid gap-2.5 sm:grid-cols-3">
-            {themes.map(option => {
-              const copy = themeCopy[option];
-              const selected = theme === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setTheme(option)}
-                  className={`relative rounded-lg border p-3 text-left transition-colors ${
-                    selected
-                      ? 'border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/25'
-                      : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500 hover:bg-neutral-800/70'
-                  }`}
-                >
-                  <div className={`theme-preview theme-preview-${option} mb-3 h-12 overflow-hidden rounded-md border border-black/20`} aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-neutral-100">{copy.name}</span>
-                    {selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
+          <div className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
+            <div data-settings-search-unit>
+              <div className="text-xs font-medium text-neutral-200">{t.settings.themeSection}</div>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
+              <div role="radiogroup" aria-label={t.settings.themeSection} className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+                {themes.map(option => {
+                  const copy = themeCopy[option];
+                  const selected = theme === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setTheme(option)}
+                      className={`relative rounded-lg border p-3 text-left transition-colors ${
+                        selected
+                          ? 'border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/25'
+                          : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500 hover:bg-neutral-800/70'
+                      }`}
+                    >
+                      <ThemePreview theme={option} tint={tint} className="mb-3" />
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-neutral-100">{copy.name}</span>
+                        {selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              <div role="radiogroup" aria-label={t.settings.accentTint} className="flex flex-wrap items-center gap-2">
+            </div>
+
+            <div data-settings-search-unit className="mt-3 border-t border-neutral-800 pt-3">
+              <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
+              <div role="radiogroup" aria-label={t.settings.accentTint} className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
                 {TINTS.map(item => {
                   const selected = tint === item.id;
                   const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;

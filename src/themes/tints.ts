@@ -158,6 +158,11 @@ export function getTint(id: unknown): TintDefinition {
   return TINTS.find((entry) => entry.id === resolved) ?? TINTS[0];
 }
 
+export function previewAccentFor(tintId: unknown, theme: ThemeMode): string {
+  const tint = getTint(tintId);
+  return theme === 'light' ? tint.swatchLight : tint.swatchDark;
+}
+
 export interface StyleTarget {
   dataset?: Record<string, string | undefined>;
   style: {
