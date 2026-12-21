@@ -1803,6 +1803,8 @@ export default function App() {
   // Kept in a ref so the global keyboard handler reads the current value
   // without depending on directory counts that load after it is registered.
   const flatViewFolderCountRef = useRef(0);
+  /* Which pane and folder count the flat-view confirmation belongs to. */
+  const flatViewConfirmRef = useRef<{ pane: 'left' | 'right'; count: number }>({ pane: 'left', count: 0 });
   const shouldMountBatchRenameModal = useKeepModalMountedAfterFirstOpen(isBatchRenameOpen);
   const shouldMountAttributesModal = useKeepModalMountedAfterFirstOpen(attributesModalItems !== null);
   const shouldMountShortcutsModal = useKeepModalMountedAfterFirstOpen(isShortcutsOpen);
@@ -7968,6 +7970,7 @@ export default function App() {
         const canToggleFlat = isTauriDesktop() && !!currentTab.currentPath && !currentTab.currentPath.startsWith('::') && !isPortablePath(currentTab.currentPath);
         if (canToggleFlat) {
           if (!currentTab.flatView && flatViewFolderCountRef.current >= FLAT_VIEW_CONFIRM_FOLDER_THRESHOLD) {
+            flatViewConfirmRef.current = { pane: activePane, count: flatViewFolderCountRef.current };
             setIsFlatViewConfirmOpen(true);
           } else {
             updateActiveTab(tab => ({ ...tab, flatView: !tab.flatView, selectedIds: [], focusedId: null }));
@@ -8160,18 +8163,60 @@ export default function App() {
   const flatViewNeedsConfirmation = currentTab.flatView !== true
     && (currentDirectFolderCount ?? 0) >= FLAT_VIEW_CONFIRM_FOLDER_THRESHOLD;
   flatViewFolderCountRef.current = currentDirectFolderCount ?? 0;
-  const applyFlatViewToggle = () => {
-    const key = getPathKey(currentTab.currentPath);
-    if (!currentTab.flatView && flatDirectories[key]?.error) invalidateFlatDirectories([currentTab.currentPath]);
-    updateActiveTab(tab => ({ ...tab, flatView: !tab.flatView, selectedIds: [], focusedId: null }));
+  /* Each pane toggles flat view on its own tab: the entry lives in that pane's
+     filter bar, so availability and confirmation follow the pane, not whichever
+     pane happens to be active. */
+  const flatViewStateForPane = (tab: TabState, counts: ReturnType<typeof knownDirectoryCounts>) => {
+    const directFolderCount = counts ? counts.folderCount : null;
+    const locationAvailable = isTauriDesktop() && !!tab.currentPath && !tab.currentPath.startsWith('::') && !isUncServerRoot(tab.currentPath) && !isPortablePath(tab.currentPath);
+    const active = tab.flatView === true;
+    const available = locationAvailable && (active || (directFolderCount !== null && directFolderCount > 0));
+    const tooltip = active && locationAvailable
+      ? t.toolbar.flatViewDisableTooltip
+      : !locationAvailable
+        ? t.toolbar.flatViewFolderOnly
+        : directFolderCount === null
+          ? t.toolbar.flatViewCheckingFolders
+          : directFolderCount === 0
+            ? t.toolbar.flatViewNoSubfolders
+            : t.toolbar.flatViewTooltip;
+    return { active, available, tooltip, directFolderCount: directFolderCount ?? 0 };
   };
-  const handleToggleFlatView = () => {
-    if (!flatViewAvailable) return;
-    if (flatViewNeedsConfirmation) {
+  const leftFlatViewState = flatViewStateForPane(leftTabs[activeLeftTabIndex], leftKnownCounts);
+  const rightFlatViewState = flatViewStateForPane(rightTabs[activeRightTabIndex], rightKnownCounts);
+  const toggleFlatViewForPane = (pane: 'left' | 'right') => {
+    const tab = pane === 'left' ? leftTabs[activeLeftTabIndex] : rightTabs[activeRightTabIndex];
+    const key = getPathKey(tab.currentPath);
+    if (!tab.flatView && flatDirectories[key]?.error) invalidateFlatDirectories([tab.currentPath]);
+    updatePaneTab(pane, current => ({ ...current, flatView: !current.flatView, selectedIds: [], focusedId: null }));
+  };
+  const requestFlatViewToggle = (pane: 'left' | 'right', directFolderCount: number) => {
+    if (directFolderCount >= FLAT_VIEW_CONFIRM_FOLDER_THRESHOLD) {
+      flatViewConfirmRef.current = { pane, count: directFolderCount };
       setIsFlatViewConfirmOpen(true);
       return;
     }
-    applyFlatViewToggle();
+    toggleFlatViewForPane(pane);
+  };
+  const applyFlatViewToggle = () => toggleFlatViewForPane(flatViewConfirmRef.current.pane);
+  const handleToggleFlatView = () => {
+    if (!flatViewAvailable) return;
+    if (flatViewNeedsConfirmation) {
+      flatViewConfirmRef.current = { pane: activePane, count: currentDirectFolderCount ?? 0 };
+      setIsFlatViewConfirmOpen(true);
+      return;
+    }
+    toggleFlatViewForPane(activePane);
+  };
+  const leftFlatViewProps = {
+    flatViewAvailable: leftFlatViewState.available,
+    flatViewTooltip: leftFlatViewState.tooltip,
+    onToggleFlatView: () => requestFlatViewToggle('left', leftFlatViewState.directFolderCount),
+  };
+  const rightFlatViewProps = {
+    flatViewAvailable: rightFlatViewState.available,
+    flatViewTooltip: rightFlatViewState.tooltip,
+    onToggleFlatView: () => requestFlatViewToggle('right', rightFlatViewState.directFolderCount),
   };
   const leftAtSystemHome = leftTabs[activeLeftTabIndex].currentPath === SYSTEM_HOME_PATH;
   const rightAtSystemHome = rightTabs[activeRightTabIndex].currentPath === SYSTEM_HOME_PATH;
@@ -8698,10 +8743,6 @@ export default function App() {
         undoBusy={undoBusy || isFileOperationBusy || transferOperations.some(operation => ['queued', 'awaiting-password', 'running', 'paused', 'cancelling'].includes(operation.status))}
         selectedCount={selectedCount}
         flatView={currentTab.flatView === true && !!currentTab.currentPath && !currentTab.currentPath.startsWith('::')}
-        flatViewAvailable={flatViewAvailable}
-        flatViewTooltip={flatViewTooltip}
-        flatViewLoading={Boolean(currentTab.flatView && !currentTab.currentPath.startsWith('::') && (!flatDirectories[getPathKey(currentTab.currentPath)] || flatDirectories[getPathKey(currentTab.currentPath)].loading))}
-        onToggleFlatView={handleToggleFlatView}
       />
 
       {/* 2. Main Workstation Area */}
@@ -8759,6 +8800,7 @@ export default function App() {
               <div className="min-w-0 min-h-0 h-full overflow-hidden">
                 <FilePane
                   paneId="left"
+                  {...leftFlatViewProps}
                   paneActions={paneActionsFor('left')}
                   tabStripPosition={tabStripPosition}
                   showNewTabButton={showNewTabButton}
@@ -8857,6 +8899,7 @@ export default function App() {
               <div className="min-w-0 min-h-0 h-full overflow-hidden">
                 <FilePane
                   paneId="right"
+                  {...rightFlatViewProps}
                   paneActions={paneActionsFor('right')}
                   tabStripPosition={tabStripPosition}
                   showNewTabButton={showNewTabButton}
@@ -8956,6 +8999,7 @@ export default function App() {
               <div className="min-h-0 h-full overflow-hidden">
                 <FilePane
                   paneId="left"
+                  {...leftFlatViewProps}
                   paneActions={paneActionsFor('left')}
                   tabStripPosition={tabStripPosition}
                   showNewTabButton={showNewTabButton}
@@ -9050,6 +9094,7 @@ export default function App() {
               <div className="min-h-0 h-full overflow-hidden">
                 <FilePane
                   paneId="right"
+                  {...rightFlatViewProps}
                   paneActions={paneActionsFor('right')}
                   tabStripPosition={tabStripPosition}
                   showNewTabButton={showNewTabButton}
@@ -9149,6 +9194,7 @@ export default function App() {
               <FilePane
                 key={activePane}
                 paneId={activePane}
+                {...(activePane === 'left' ? leftFlatViewProps : rightFlatViewProps)}
                 paneActions={paneActionsFor(activePane)}
                 tabStripPosition={tabStripPosition}
                 showNewTabButton={showNewTabButton}
@@ -9726,7 +9772,7 @@ export default function App() {
               title={t.toolbar.flatViewConfirmTitle}
               description={t.toolbar.flatViewConfirmMessage.replace(
                 '{count}',
-                new Intl.NumberFormat(intlLocale(language)).format(currentDirectFolderCount ?? 0),
+                new Intl.NumberFormat(intlLocale(language)).format(flatViewConfirmRef.current.count),
               )}
               confirmLabel={t.toolbar.flatViewConfirmAction}
               confirmVariant="secondary"

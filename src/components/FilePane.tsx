@@ -140,6 +140,10 @@ interface FilePaneProps {
   isLoadingDirectory?: boolean;
   flatViewStatus?: { error?: string; skippedCount?: number };
   onExitFlatView?: () => void;
+  /* Flat view for this pane's own tab, offered in its view modes menu. */
+  flatViewAvailable?: boolean;
+  flatViewTooltip?: string;
+  onToggleFlatView?: () => void;
   onLoadMore?: () => void;
   allFiles: FileItem[];
   onNavigate: (path: string) => void;
@@ -1021,6 +1025,9 @@ export const FilePane: React.FC<FilePaneProps> = ({
   isLoadingDirectory = false,
   flatViewStatus,
   onExitFlatView,
+  flatViewAvailable,
+  flatViewTooltip,
+  onToggleFlatView,
   onLoadMore,
   allFiles,
   onNavigate,
@@ -4917,6 +4924,10 @@ export const FilePane: React.FC<FilePaneProps> = ({
         iconZoom={iconZoomLevel}
         onIconZoomChange={zoom => onIconZoomChange?.(zoom)}
         viewModesLocked={hasDedicatedLayout}
+        flatViewActive={tab.flatView === true}
+        flatViewAvailable={flatViewAvailable}
+        flatViewTooltip={flatViewTooltip}
+        onToggleFlatView={onToggleFlatView}
         actions={paneActions}
       />
 
