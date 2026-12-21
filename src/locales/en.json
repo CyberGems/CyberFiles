@@ -1837,6 +1837,7 @@
     "hide_failures": "Hide failures",
     "view_detailed_failures": "View detailed failures",
     "failed_items": "Failed items:",
+    "transfer_cancelled": "Transfer cancelled.",
     "operation_history_is_empty": "Operation history is empty.",
     "copy_move_and_archive_operations_will_ap": "Copy, move, and archive operations will appear here.",
     "queued": "Queued",

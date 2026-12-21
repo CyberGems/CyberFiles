@@ -1837,6 +1837,7 @@
     "hide_failures": "Nascondi guasti",
     "view_detailed_failures": "Visualizza errori dettagliati",
     "failed_items": "Elementi non riusciti:",
+    "transfer_cancelled": "Trasferimento annullato.",
     "operation_history_is_empty": "La cronologia delle operazioni è vuota.",
     "copy_move_and_archive_operations_will_ap": "Qui appariranno le operazioni di copia, spostamento e archivio.",
     "queued": "In coda",

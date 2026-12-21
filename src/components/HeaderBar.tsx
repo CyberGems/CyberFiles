@@ -3,8 +3,6 @@ import {
   Columns2,
   FolderPlus,
   Info,
-  ListTree,
-  LoaderCircle,
   Trash2,
   PanelsTopLeft,
   BarChart3,
@@ -75,11 +73,6 @@ interface HeaderBarProps {
   undoBusy: boolean;
   selectedCount: number;
   flatView: boolean;
-  flatViewAvailable: boolean;
-  flatViewTooltip: string;
-
-  flatViewLoading: boolean;
-  onToggleFlatView: () => void;
   onOpenWorkspaceManager: () => void;
   workspaceChangesPending: boolean;
   autoSaveWorkspace: boolean;
@@ -123,9 +116,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   undoBusy,
   selectedCount,
   flatView,
-  flatViewAvailable,
-  flatViewLoading,
-  onToggleFlatView,
   onOpenWorkspaceManager,
   workspaceChangesPending,
   autoSaveWorkspace,
@@ -401,7 +391,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         { id: 'toggle-hidden', label: t.toolbar.showHiddenFiles, shortcut: 'Ctrl+H', icon: showHiddenFiles ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />, pressed: showHiddenFiles, onSelect: onToggleShowHiddenFiles },
         { id: 'toggle-extensions', label: t.toolbar.showFileExtensions, shortcut: 'Ctrl+E', icon: <FileText className="h-4 w-4" />, pressed: showFileExtensions, onSelect: onToggleShowFileExtensions },
         { id: 'toggle-graphs', label: t.toolbar.relativeGraphs, shortcut: 'Ctrl+G', icon: <BarChart3 className="h-4 w-4" />, pressed: relativeGraphsEnabled, onSelect: onToggleRelativeGraphs },
-        { id: 'toggle-flat-view', label: t.toolbar.flatView, shortcut: 'Ctrl+B', icon: <ListTree className="h-4 w-4" />, disabled: !flatViewAvailable, pressed: flatView, onSelect: onToggleFlatView },
       ],
     },
     ...(!isCompactWindow ? [{
@@ -417,19 +406,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       })),
     }] : []),
   ];
-
-  /* Flat view is a lister mode, so it belongs under View Modes; on a dedicated
-     layout that section is absent, and it stays with the remaining options. */
-  const flatViewDropdownItem = (
-    <CommandBarDropdownItem
-      label={t.toolbar.flatView}
-      icon={flatViewLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ListTree className="h-4 w-4" />}
-      shortcut="Ctrl+B"
-      checked={flatView}
-      disabled={!flatViewAvailable}
-      onSelect={() => { setOpenToolbarMenu(null); onToggleFlatView(); }}
-    />
-  );
 
   const isCollapsedGroup = (id: string) => collapsedGroups.includes(id);
   const groupClass = (id: string) => `flex shrink-0 items-center gap-1.5 ${isCollapsedGroup(id) ? 'command-bar-collapsed' : ''}`;
@@ -569,7 +545,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 checked={relativeGraphsEnabled}
                 onSelect={() => { setOpenToolbarMenu(null); onToggleRelativeGraphs(); }}
               />
-              {flatViewDropdownItem}
             </CommandBarDropdown>
           </div>
         </div>

@@ -194,6 +194,13 @@ function formatDuration(startedAt: number | null | undefined, finishedAt: number
   return `${hours}h ${mins % 60}m`;
 }
 
+/* Backend error strings arrive in English; the ones with a known UI meaning
+   are shown through the active catalog instead of raw. */
+function localizeOperationError(error: string | undefined, cancelledLabel: string): string | undefined {
+  if (!error) return error;
+  return error === 'File transfer cancelled.' ? cancelledLabel : error;
+}
+
 export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   operations,
   hidden = false,
@@ -388,7 +395,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
       `${operationActionLabel(operation, language)} (${statusLabel(operation, language)})`,
       `${t.operations.from}: ${operation.sourcePaths.map(path => displayPath(path, language)).join(', ')}`,
       `${t.operations.to}: ${displayPath(operation.targetPath, language)}`,
-      operation.error ? `${t.operations.failed}: ${operation.error}` : '',
+      operation.error ? `${t.operations.failed}: ${localizeOperationError(operation.error, t.operations.transfer_cancelled)}` : '',
       operation.failures && operation.failures.length > 0
         ? `${t.operations.failed_items}\n${operation.failures.map(f => `  - ${displayPath(f.path, language)}: ${f.error}`).join('\n')}`
         : '',
@@ -732,7 +739,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             <section key={operation.jobId} className="space-y-2 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3" aria-label={t.operations.password_required}>
               <div className="text-sm font-medium text-neutral-100">{t.operations.enter_the_archive_password}</div>
               <div className="truncate font-mono text-xs text-neutral-400">{displayPath(operation.sourcePaths[0] ?? '')}</div>
-              <p className="text-xs text-amber-200">{operation.error ?? (t.operations.this_archive_is_password_protected)}</p>
+              <p className="text-xs text-amber-200">{localizeOperationError(operation.error, t.operations.transfer_cancelled) ?? (t.operations.this_archive_is_password_protected)}</p>
               <form
                 className="flex gap-2"
                 onSubmit={event => {
@@ -938,7 +945,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             {duration && <span>· {t.operations.durationLabel.replace('{duration}', duration)}</span>}
                             {operation.error && (
                               <span className="max-w-[280px] truncate font-mono text-[10px] text-rose-300/90">
-                                : {operation.error}
+                                : {localizeOperationError(operation.error, t.operations.transfer_cancelled)}
                               </span>
                             )}
                           </div>

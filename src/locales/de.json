@@ -1837,6 +1837,7 @@
     "hide_failures": "Fehler ausblenden",
     "view_detailed_failures": "Detaillierte Fehler anzeigen",
     "failed_items": "Fehlgeschlagene Elemente:",
+    "transfer_cancelled": "Übertragung abgebrochen.",
     "operation_history_is_empty": "Der Vorgangsverlauf ist leer.",
     "copy_move_and_archive_operations_will_ap": "Kopier-, Verschiebe- und Archivierungsvorgänge werden hier angezeigt.",
     "queued": "In Warteschlange",

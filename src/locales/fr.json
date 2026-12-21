@@ -1862,6 +1862,7 @@
     "hide_failures": "Masquer les échecs",
     "view_detailed_failures": "Afficher les échecs détaillés",
     "failed_items": "Éléments en échec :",
+    "transfer_cancelled": "Transfert annulé.",
     "operation_history_is_empty": "L’historique des opérations est vide.",
     "copy_move_and_archive_operations_will_ap": "Les opérations de copie, déplacement et archivage apparaîtront ici.",
     "queued": "En attente",

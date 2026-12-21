@@ -16,6 +16,7 @@ import {
   FolderOpen,
   History,
   Info,
+  ListTree,
   MoreHorizontal,
   Palette,
   Pencil,
@@ -106,6 +107,11 @@ interface PaneActionBarProps {
   /* Locations that render one dedicated layout (This PC, Network), where the view modes and
      the zoom radios would be no-ops: the menus hide them instead of offering dead entries. */
   viewModesLocked?: boolean;
+  /* Flat view for this pane's tab, grouped with the lister modes. */
+  flatViewActive?: boolean;
+  flatViewAvailable?: boolean;
+  flatViewTooltip?: string;
+  onToggleFlatView?: () => void;
   actions: PaneSelectionActions;
 }
 
@@ -148,6 +154,10 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
   iconZoom,
   onIconZoomChange,
   viewModesLocked = false,
+  flatViewActive = false,
+  flatViewAvailable = false,
+  flatViewTooltip,
+  onToggleFlatView,
   actions,
 }) => {
   const { t, language } = useLanguage();
@@ -370,8 +380,20 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       }))
     : [];
 
+  const flatViewEntries: ToolbarOverflowEntry[] = [{
+    id: 'flat-view',
+    label: t.toolbar.flatView,
+    icon: <ListTree className="h-3.5 w-3.5 text-cyan-300" />,
+    shortcut: 'Ctrl+B',
+    checked: flatViewActive,
+    disabled: !flatViewAvailable,
+    hint: flatViewAvailable ? undefined : flatViewTooltip,
+    onSelect: () => onToggleFlatView?.(),
+  }];
+
   const viewModeGroups: ToolbarOverflowGroup[] = [
     ...(viewModeEntries.length > 0 ? [{ id: 'pane-view-modes', label: '', entries: viewModeEntries }] : []),
+    { id: 'pane-flat-view', label: '', entries: flatViewEntries },
     ...(iconZoomEntries.length > 0 ? [{ id: 'pane-icon-zoom', label: '', entries: iconZoomEntries }] : []),
   ];
   const ViewModeIcon = VIEW_MODE_COMMANDS.find(command => command.mode === viewMode)?.Icon ?? VIEW_MODE_COMMANDS[0].Icon;
@@ -547,7 +569,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       {hasSelection ? (
         <>
           <Tooltip label={selectionTooltip} placement="bottom">
-            <span className="flex h-6 flex-shrink-0 items-center gap-1 rounded-md border border-cyan-700/70 bg-cyan-950/60 px-1.5 text-[11px] font-semibold text-cyan-200">
+            <span className="flex h-6 flex-shrink-0 items-center gap-1 rounded-md bg-cyan-950/70 px-1.5 text-[11px] font-semibold text-cyan-200">
               <Check className="h-3 w-3" />
               <span className="tabular-nums">{selectedItems.length}</span>
             </span>
@@ -586,8 +608,8 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
                   disabled={entry.disabled}
                   onClick={entry.onSelect}
                   className={entry.danger
-                    ? 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border border-rose-900/60 bg-rose-950/20 px-2 text-[11px] text-rose-200 transition-colors hover:border-rose-700 hover:bg-rose-950/50 disabled:cursor-not-allowed disabled:opacity-40'
-                    : 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border border-neutral-800 bg-neutral-900/70 px-2 text-[11px] text-neutral-200 transition-colors hover:border-cyan-700/70 hover:bg-neutral-800 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40'}
+                    ? 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[11px] text-rose-300 transition-colors hover:bg-rose-950/60 hover:text-rose-100 disabled:cursor-not-allowed disabled:opacity-40'
+                    : 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[11px] text-neutral-300 transition-colors hover:bg-neutral-800/80 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40'}
                 >
                   {entry.icon}
                   <span className="pane-action-label">{entry.label}</span>
@@ -603,7 +625,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
               type="button"
               aria-label={t.pane.cancelSelection}
               onClick={() => onSetSelection([])}
-              className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900/70 text-neutral-400 transition-colors hover:border-neutral-600 hover:bg-neutral-800 hover:text-neutral-100"
+              className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -898,7 +920,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
           groups={viewModeGroups}
           triggerTooltip={t.toolbar.viewModes}
           triggerIcon={<ViewModeIcon className="h-3.5 w-3.5" />}
-          triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900/70 text-neutral-400 transition-colors hover:border-cyan-800/70 hover:bg-neutral-800 hover:text-cyan-200"
+          triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-200"
           triggerOpenClassName="border-cyan-700/70 bg-cyan-950/60 text-cyan-200"
           menuClassName="min-w-56 max-w-[min(20rem,calc(100vw-1rem))] bg-neutral-900 text-[11px]"
         />
@@ -909,7 +931,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
         groups={overflowGroups}
         triggerTooltip={t.toolbar.moreActions}
         triggerIcon={<MoreHorizontal className="h-3.5 w-3.5" />}
-        triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900/70 text-neutral-400 transition-colors hover:border-cyan-800/70 hover:bg-neutral-800 hover:text-cyan-200"
+        triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-200"
         triggerOpenClassName="border-cyan-700/70 bg-cyan-950/60 text-cyan-200"
         menuClassName="min-w-56 max-w-[min(20rem,calc(100vw-1rem))] bg-neutral-900 text-[11px]"
       />

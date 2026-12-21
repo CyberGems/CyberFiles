@@ -12,6 +12,8 @@ export interface ToolbarOverflowEntry {
   icon?: React.ReactNode;
   shortcut?: string;
   disabled?: boolean;
+  /** Extra explanation, shown as the native hint when the entry is disabled. */
+  hint?: string;
   /** Toggle state drawn as a dot (command bar toggles). */
   pressed?: boolean;
   /** Current choice drawn as a tick (view modes, zoom levels). */
@@ -170,6 +172,7 @@ export const ToolbarOverflowMenu: React.FC<ToolbarOverflowMenuProps> = ({
                     role={entry.pressed !== undefined ? 'menuitemcheckbox' : entry.checked !== undefined ? 'menuitemradio' : 'menuitem'}
                     aria-checked={entry.pressed ?? entry.checked}
                     aria-label={entry.label}
+                    title={entry.hint}
                     disabled={entry.disabled}
                     onClick={() => {
                       setOpen(false);
