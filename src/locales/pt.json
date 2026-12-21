@@ -1815,6 +1815,8 @@
     "this_archive_is_password_protected": "Este arquivo está protegido por senha.",
     "password": "Senha",
     "archive_password": "Senha do arquivo",
+    "show_password": "Mostrar senha",
+    "hide_password": "Ocultar senha",
     "retry": "Tentar novamente",
     "queued_operations": "Operações em fila",
     "queue": "Fila",

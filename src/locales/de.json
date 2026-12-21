@@ -1815,6 +1815,8 @@
     "this_archive_is_password_protected": "Dieses Archiv ist passwortgeschützt.",
     "password": "Passwort",
     "archive_password": "Archivpasswort",
+    "show_password": "Passwort anzeigen",
+    "hide_password": "Passwort verbergen",
     "retry": "Wiederholen",
     "queued_operations": "Vorgänge in der Warteschlange",
     "queue": "Warteschlange",

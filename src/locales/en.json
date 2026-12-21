@@ -1815,6 +1815,8 @@
     "this_archive_is_password_protected": "This archive is password protected.",
     "password": "Password",
     "archive_password": "Archive password",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
     "retry": "Retry",
     "queued_operations": "Queued operations",
     "queue": "Queue",

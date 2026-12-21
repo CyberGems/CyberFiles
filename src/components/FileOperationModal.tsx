@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  Eye,
+  EyeOff,
   FilePlus2,
   FolderOpen,
   FolderPlus,
@@ -211,6 +213,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const [speed, setSpeed] = useState(0);
   const [speedHistory, setSpeedHistory] = useState<number[]>([]);
   const [passwordValues, setPasswordValues] = useState<Record<string, string>>({});
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
   const [copiedErrorJobId, setCopiedErrorJobId] = useState<string | null>(null);
   const [expandedFailuresJobId, setExpandedFailuresJobId] = useState<string | null>(null);
 
@@ -373,12 +376,12 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
 
   const copyErrorDetails = async (operation: TransferOperationView) => {
     const errorText = [
-      `Operation: ${operation.kind} (${operation.status})`,
-      `From: ${operation.sourcePaths.join(', ')}`,
-      `To: ${operation.targetPath}`,
-      operation.error ? `Error: ${operation.error}` : '',
+      `${operationActionLabel(operation, language)} (${statusLabel(operation, language)})`,
+      `${t.operations.from}: ${operation.sourcePaths.map(path => displayPath(path, language)).join(', ')}`,
+      `${t.operations.to}: ${displayPath(operation.targetPath, language)}`,
+      operation.error ? `${t.operations.failed}: ${operation.error}` : '',
       operation.failures && operation.failures.length > 0
-        ? `Failures:\n${operation.failures.map(f => `  - ${f.path}: ${f.error}`).join('\n')}`
+        ? `${t.operations.failed_items}\n${operation.failures.map(f => `  - ${displayPath(f.path, language)}: ${f.error}`).join('\n')}`
         : '',
     ].filter(Boolean).join('\n');
 
@@ -397,6 +400,10 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
     ? Math.min(1, activeOperation.bytesCopied / activeOperation.totalBytes)
     : activeOperation?.totalItems ? Math.min(1, activeOperation.itemsCompleted / activeOperation.totalItems) : 0;
   const percent = Math.round(progress * 100);
+  /* While the source is being scanned there is no total to measure against:
+     a zero-width bar reads as "stuck", so it slides instead. */
+  const isScanning = activeOperation?.phase === 'scanning';
+  const isIndeterminate = Boolean(activeOperation) && (isScanning || (!activeOperation?.totalBytes && !activeOperation?.totalItems));
   const remaining = activeOperation && speed > 0 && activeOperation.totalBytes > activeOperation.bytesCopied
     ? (activeOperation.totalBytes - activeOperation.bytesCopied) / speed : null;
   const graphMax = Math.max(1, ...speedHistory);
@@ -431,7 +438,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
               {activeOperation && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-cyan-700/50 bg-cyan-950/80 px-2 py-0.5 font-mono text-[11px] font-medium text-cyan-300">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
-                  {percent}%
+                  {isIndeterminate ? '…' : `${percent}%`}
                 </span>
               )}
             </h2>
@@ -621,17 +628,20 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   aria-label={operationActionLabel(activeOperation, language)}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={percent}
+                  aria-valuenow={isIndeterminate ? undefined : percent}
+                  aria-valuetext={isIndeterminate ? t.operations.scanning : undefined}
                   className="h-2.5 overflow-hidden rounded-full border border-neutral-700/50 bg-neutral-800"
                 >
                   <div
                     aria-hidden="true"
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-sky-400 to-cyan-300 transition-[width] duration-200"
-                    style={{ width: `${percent}%` }}
+                    className={isIndeterminate
+                      ? 'transfer-progress-indeterminate h-full rounded-full bg-gradient-to-r from-cyan-500 via-sky-400 to-cyan-300'
+                      : 'h-full rounded-full bg-gradient-to-r from-cyan-500 via-sky-400 to-cyan-300 transition-[width] duration-200'}
+                    style={isIndeterminate ? undefined : { width: `${percent}%` }}
                   />
                 </div>
                 <div className="mt-1 flex justify-between font-mono text-[11px] text-neutral-400">
-                  <span>{percent}%</span>
+                  <span>{isIndeterminate ? t.operations.scanning : `${percent}%`}</span>
                   <span>
                     {activeOperation.phase === 'scanning'
                       ? (t.operations.found) + formatFileSize(activeOperation.totalBytes)
@@ -640,7 +650,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                 <div className="rounded-md border border-neutral-800 bg-neutral-900/60 p-2.5">
                   <div className="text-[11px] text-neutral-500">{t.operations.time}</div>
                   <div className="mt-1 font-mono text-neutral-200">{elapsedLabel(elapsed)}</div>
@@ -717,16 +727,26 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   setPasswordValues(previous => ({ ...previous, [operation.jobId]: '' }));
                 }}
               >
-                <input
-                  ref={index === 0 ? passwordInputRef : undefined}
-                  type="password"
-                  autoComplete="new-password"
-                  value={passwordValues[operation.jobId] ?? ''}
-                  onChange={event => setPasswordValues(previous => ({ ...previous, [operation.jobId]: event.target.value }))}
-                  placeholder={t.operations.password}
-                  aria-label={t.operations.archive_password}
-                  className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-cyan-500"
-                />
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    ref={index === 0 ? passwordInputRef : undefined}
+                    type={revealedPasswords[operation.jobId] ? 'text' : 'password'}
+                    autoComplete="off"
+                    value={passwordValues[operation.jobId] ?? ''}
+                    onChange={event => setPasswordValues(previous => ({ ...previous, [operation.jobId]: event.target.value }))}
+                    placeholder={t.operations.password}
+                    aria-label={t.operations.archive_password}
+                    className="w-full rounded-md border border-neutral-700 bg-neutral-950 py-2 pl-3 pr-9 text-sm text-neutral-100 outline-none focus:border-cyan-500"
+                  />
+                  <button
+                    type="button"
+                    aria-label={revealedPasswords[operation.jobId] ? t.operations.hide_password : t.operations.show_password}
+                    onClick={() => setRevealedPasswords(previous => ({ ...previous, [operation.jobId]: !previous[operation.jobId] }))}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-400 transition-colors hover:text-neutral-100"
+                  >
+                    {revealedPasswords[operation.jobId] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
                 <button
                   type="submit"
                   disabled={!(passwordValues[operation.jobId] ?? '')}
@@ -971,7 +991,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                           <div className="max-h-32 space-y-1 overflow-y-auto">
                             {operation.failures.map((failure, idx) => (
                               <div key={idx} className="flex items-start justify-between gap-2 text-neutral-300">
-                                <span className="truncate">{displayPath(failure.path)}</span>
+                                <span className="truncate">{displayPath(failure.path, language)}</span>
                                 <span className="shrink-0 font-sans text-[10px] text-rose-400">{failure.error}</span>
                               </div>
                             ))}

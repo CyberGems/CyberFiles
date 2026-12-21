@@ -1840,6 +1840,8 @@
     "this_archive_is_password_protected": "Cette archive est protégée par mot de passe.",
     "password": "Mot de passe",
     "archive_password": "Mot de passe de l’archive",
+    "show_password": "Afficher le mot de passe",
+    "hide_password": "Masquer le mot de passe",
     "retry": "Réessayer",
     "queued_operations": "Opérations en attente",
     "queue": "File d’attente",
