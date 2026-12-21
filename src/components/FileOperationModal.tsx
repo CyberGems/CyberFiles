@@ -182,14 +182,16 @@ function formatRelativeTime(timestamp: number | null | undefined, language: stri
   return date.toLocaleTimeString(intlLocale(language), { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatDuration(startedAt: number | null | undefined, finishedAt: number | null | undefined): string {
+function formatDuration(startedAt: number | null | undefined, finishedAt: number | null | undefined, underOneSecond: string): string {
   if (!startedAt || !finishedAt || finishedAt < startedAt) return '';
   const seconds = (finishedAt - startedAt) / 1000;
-  if (seconds < 1) return '< 1s';
+  if (seconds < 1) return underOneSecond;
   if (seconds < 60) return `${Math.round(seconds)}s`;
   const mins = Math.floor(seconds / 60);
   const remSecs = Math.round(seconds % 60);
-  return `${mins}m ${remSecs}s`;
+  if (mins < 60) return `${mins}m ${remSecs}s`;
+  const hours = Math.floor(mins / 60);
+  return `${hours}h ${mins % 60}m`;
 }
 
 export const FileOperationModal: React.FC<FileOperationModalProps> = ({
@@ -216,6 +218,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
   const [copiedErrorJobId, setCopiedErrorJobId] = useState<string | null>(null);
   const [expandedFailuresJobId, setExpandedFailuresJobId] = useState<string | null>(null);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
 
   const panelRef = useRef<HTMLElement>(null);
   const lastSample = useRef<{ time: number; bytes: number } | null>(null);
@@ -348,6 +351,12 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick, true);
   }, [isOpen, hidden, isPinned, onClose]);
 
+  useEffect(() => {
+    if (!confirmClearHistory) return;
+    const timer = window.setTimeout(() => setConfirmClearHistory(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [confirmClearHistory]);
+
   /* The panel is a non-modal dialog: it can open on its own while an operation
      runs, so an automatic open never steals the focus. A panel opened by the
      user takes it and gives it back when it closes. No focus trap: clicking
@@ -462,14 +471,21 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
           </Tooltip>
 
           {recentOperations.length > 0 && (
-            <Tooltip label={t.operations.clear_operation_history} placement="top">
+            <Tooltip label={confirmClearHistory ? t.operations.clear_history_confirm : t.operations.clear_operation_history} placement="top">
               <button
                 type="button"
-                aria-label={t.operations.clear_history}
-                onClick={onClearHistory}
-                className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-800 hover:text-neutral-100"
+                aria-label={confirmClearHistory ? t.operations.clear_history_confirm : t.operations.clear_history}
+                onClick={() => {
+                  if (!confirmClearHistory) {
+                    setConfirmClearHistory(true);
+                    return;
+                  }
+                  setConfirmClearHistory(false);
+                  onClearHistory();
+                }}
+                className={`grid h-8 w-8 place-items-center rounded-md transition hover:bg-neutral-800 ${confirmClearHistory ? 'text-rose-300 hover:text-rose-200' : 'text-neutral-400 hover:text-neutral-100'}`}
               >
-                <Trash2 className="h-4 w-4" />
+                {confirmClearHistory ? <Check className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
               </button>
             </Tooltip>
           )}
@@ -871,7 +887,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                         ? (operation.completedPaths?.[0] || operation.targetPath)
                         : operation.targetPath;
                   const relativeTime = formatRelativeTime(operation.finishedAt, language);
-                  const duration = formatDuration(operation.startedAt, operation.finishedAt);
+                  const duration = formatDuration(operation.startedAt, operation.finishedAt, t.operations.under_one_second);
                   const isExpandedFailures = expandedFailuresJobId === operation.jobId;
 
                   return (

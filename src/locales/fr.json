@@ -1811,6 +1811,8 @@
     "pin_panel": "Épingler le panneau",
     "clear_operation_history": "Effacer l’historique des opérations",
     "clear_history": "Effacer l’historique",
+    "clear_history_confirm": "Cliquez à nouveau pour effacer",
+    "under_one_second": "moins de 1 s",
     "close_esc": "Fermer (Échap)",
     "close": "Fermer",
     "from": "Depuis",

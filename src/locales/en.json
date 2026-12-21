@@ -1786,6 +1786,8 @@
     "pin_panel": "Pin panel",
     "clear_operation_history": "Clear operation history",
     "clear_history": "Clear history",
+    "clear_history_confirm": "Click again to clear",
+    "under_one_second": "under 1 s",
     "close_esc": "Close (Esc)",
     "close": "Close",
     "from": "From",
