@@ -1019,7 +1019,7 @@ export function SettingsModal({
               </div>
             )}
           <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
-          <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.themeSection}</div>
+          <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{t.settings.themeSection}</div>
           <p className="-mt-1.5 text-xs leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
           <div data-settings-search-unit role="radiogroup" aria-label={t.settings.themeSection} className="grid gap-2.5 sm:grid-cols-3">
             {themes.map(option => {
@@ -1125,7 +1125,7 @@ export function SettingsModal({
           </div>
           <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
           <div data-settings-search-unit className="pt-4">
-            <div data-settings-group-label className="text-xs font-semibold text-neutral-400">{t.settings.language}</div>
+            <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{t.settings.language}</div>
             <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
             <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
               {LANGUAGE_OPTIONS.map(option => (
@@ -1353,7 +1353,7 @@ export function SettingsModal({
             <div className="flex items-start gap-2">
               <Keyboard className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-300" />
               <div>
-                <div data-settings-group-label className="text-xs font-semibold text-neutral-300">{t.settings.hotkeySection}</div>
+                <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.hotkeySection}</div>
                 <p className="mt-1 text-xs leading-relaxed text-neutral-400">{t.settings.hotkeyDescription}</p>
               </div>
             </div>
