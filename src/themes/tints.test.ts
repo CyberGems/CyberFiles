@@ -8,6 +8,7 @@ import {
   applyPinTint,
   applyTrayTint,
   normalizeTintId,
+  previewAccentFor,
   type StyleTarget,
 } from './tints.ts';
 
@@ -75,6 +76,15 @@ test('unknown tint ids fall back to cyan', () => {
   assert.equal(normalizeTintId('coral'), 'coral');
   assert.equal(normalizeTintId('violet'), 'violet');
   assert.equal(normalizeTintId('silver'), 'silver');
+});
+
+test('theme previews follow the live tint on both faces', () => {
+  assert.equal(previewAccentFor('cyan', 'cyberfiles'), '#22d3ee');
+  assert.equal(previewAccentFor('rose', 'cyberfiles'), '#fb7185');
+  assert.equal(previewAccentFor('rose', 'gray'), '#fb7185');
+  assert.equal(previewAccentFor('rose', 'light'), '#be123c');
+  assert.equal(previewAccentFor('silver', 'light'), '#4b5563');
+  assert.equal(previewAccentFor('missing', 'cyberfiles'), '#22d3ee');
 });
 
 test('applyAppTint honors tints in gray, clears default cyan on cyberfiles/light, and supports silver', () => {

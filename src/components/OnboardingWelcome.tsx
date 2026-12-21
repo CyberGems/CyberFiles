@@ -13,6 +13,7 @@ import {
 } from '../utils/systemIntegration';
 import { DEFAULT_SESSION_PROFILE_ID, type StartupBehavior, type TabSessionProfile } from '../utils/workspaceProfiles';
 import { DialogButton } from './DialogButton';
+import { ThemePreview } from './ThemePreview';
 import { Tooltip } from './Tooltip';
 
 interface OnboardingWelcomeProps {
@@ -316,34 +317,38 @@ export function OnboardingWelcome({
                 </select>
               </label>
 
-              <div className="mt-4 text-xs font-semibold uppercase tracking-wider text-neutral-400">{t.settings.appearance}</div>
-              <div role="radiogroup" aria-label={t.settings.appearance} className="mt-2 grid gap-3 sm:grid-cols-3">
-                {themes.map((option, index) => {
-                  const selected = theme === option;
-                  const copy = t.settings[option];
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setTheme(option)}
-                      onKeyDown={event => moveRadio(event, index, themes.length, next => setTheme(themes[next]))}
-                      className={`w-full rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${selected ? 'border-cyan-400 bg-cyan-950/35 ring-1 ring-cyan-400/25' : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500'}`}
-                    >
-                      <div className={`theme-preview theme-preview-${option} h-12 overflow-hidden rounded-lg border border-black/20`} aria-hidden="true"><span /><span /><span /></div>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-semibold text-neutral-100">{copy.name}</span>
-                        {selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <div className="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3">
+                <div className="text-xs font-medium text-neutral-200">{t.settings.themeSection}</div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
+                <div role="radiogroup" aria-label={t.settings.themeSection} className="mt-2 grid gap-3 sm:grid-cols-3">
+                  {themes.map((option, index) => {
+                    const selected = theme === option;
+                    const copy = t.settings[option];
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setTheme(option)}
+                        onKeyDown={event => moveRadio(event, index, themes.length, next => setTheme(themes[next]))}
+                        className={`w-full rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${selected ? 'border-cyan-400 bg-cyan-950/35 ring-1 ring-cyan-400/25' : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500'}`}
+                      >
+                        <ThemePreview theme={option} tint={tint} />
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="truncate text-xs font-semibold text-neutral-100">{copy.name}</span>
+                          {selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 px-4 py-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{t.settings.accentTint}</span>
-                <div role="radiogroup" aria-label={t.settings.accentTint} className="flex flex-wrap items-center gap-2">
+                <div className="my-3 h-px bg-neutral-800" />
+
+                <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
+                <div role="radiogroup" aria-label={t.settings.accentTint} className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
                   {TINTS.map((item, index) => {
                     const selected = tint === item.id;
                     const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;
@@ -356,7 +361,7 @@ export function OnboardingWelcome({
                           aria-label={t.settings.tints[item.id]}
                           onClick={() => setTint(item.id)}
                           onKeyDown={event => moveRadio(event, index, TINTS.length, next => setTint(TINTS[next].id))}
-                          className={`h-6 w-6 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                          className={`h-7 w-7 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                             selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''
                           }`}
                           style={{ backgroundColor: swatch }}

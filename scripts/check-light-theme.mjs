@@ -72,9 +72,9 @@ for (const token of strokes) {
   }
 }
 
-// The sample of the light theme on its card paints the accent by hand.
+// The sample of the light theme on its card paints the cyan accent by hand.
 assert.ok(
-  /\.theme-preview-light span:last-child \{[^}]*#007476/.test(css),
+  /\.theme-preview-light \{[^}]*--preview-accent-fallback:\s*#007476/.test(css),
   'the light theme preview does not paint the cyan accent',
 );
 
