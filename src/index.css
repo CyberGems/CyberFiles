@@ -696,6 +696,13 @@ html:not([data-theme='light']):not([data-theme='gray']) .cyberfiles-pane-filter 
   .pane-action-count { display: none; }
 }
 
+/* Danger hover keeps a readable rose in the light theme: the dark rose fill
+   with pale text used on the dark themes has almost no contrast there. */
+html[data-theme='light'] .pane-action-danger:hover:not(:disabled) {
+  background-color: #ffe4e6;
+  color: #9f1239;
+}
+
 /* Keyboard focus must stay visible in both action bars: the dark chrome hides
    the browser default and several controls reset their own outline. */
 .cyberfiles-command-bar :is(button, [tabindex]):focus-visible,

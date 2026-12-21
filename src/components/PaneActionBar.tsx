@@ -608,8 +608,8 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
                   disabled={entry.disabled}
                   onClick={entry.onSelect}
                   className={entry.danger
-                    ? 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[11px] text-rose-300 transition-colors hover:bg-rose-950/60 hover:text-rose-100 disabled:cursor-not-allowed disabled:opacity-40'
-                    : 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[11px] text-neutral-300 transition-colors hover:bg-neutral-800/80 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40'}
+                    ? 'pane-action-btn pane-action-danger flex h-6 flex-shrink-0 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[11px] text-rose-300 transition-colors hover:bg-rose-950/60 hover:text-rose-100 disabled:cursor-not-allowed disabled:opacity-40'
+                    : 'pane-action-btn flex h-6 flex-shrink-0 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-[11px] text-neutral-300 transition-colors hover:bg-neutral-800/80 hover:text-neutral-100 disabled:cursor-not-allowed disabled:opacity-40'}
                 >
                   {entry.icon}
                   <span className="pane-action-label">{entry.label}</span>
@@ -806,7 +806,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
                       className={`flex items-center gap-1 rounded transition-colors ${
                         index === highlightedHistoryIndex
                           ? 'bg-neutral-800 text-cyan-200'
-                          : 'text-neutral-200 hover:bg-neutral-800 hover:text-cyan-200'
+                          : 'text-neutral-200 hover:bg-neutral-800 hover:text-neutral-100'
                       }`}
                     >
                       <button
@@ -853,7 +853,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
                         className={`flex items-center gap-1 rounded transition-colors ${
                           combinedIndex === highlightedHistoryIndex
                             ? 'bg-neutral-800 text-cyan-200'
-                            : 'text-neutral-200 hover:bg-neutral-800 hover:text-cyan-200'
+                            : 'text-neutral-200 hover:bg-neutral-800 hover:text-neutral-100'
                         }`}
                       >
                         <button
@@ -920,7 +920,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
           groups={viewModeGroups}
           triggerTooltip={t.toolbar.viewModes}
           triggerIcon={<ViewModeIcon className="h-3.5 w-3.5" />}
-          triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-200"
+          triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
           triggerOpenClassName="border-cyan-700/70 bg-cyan-950/60 text-cyan-200"
           menuClassName="min-w-56 max-w-[min(20rem,calc(100vw-1rem))] bg-neutral-900 text-[11px]"
         />
@@ -931,7 +931,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
         groups={overflowGroups}
         triggerTooltip={t.toolbar.moreActions}
         triggerIcon={<MoreHorizontal className="h-3.5 w-3.5" />}
-        triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-200"
+        triggerClassName="flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
         triggerOpenClassName="border-cyan-700/70 bg-cyan-950/60 text-cyan-200"
         menuClassName="min-w-56 max-w-[min(20rem,calc(100vw-1rem))] bg-neutral-900 text-[11px]"
       />
