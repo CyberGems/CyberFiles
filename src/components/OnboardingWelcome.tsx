@@ -13,6 +13,7 @@ import {
 } from '../utils/systemIntegration';
 import { DEFAULT_SESSION_PROFILE_ID, type StartupBehavior, type TabSessionProfile } from '../utils/workspaceProfiles';
 import { DialogButton } from './DialogButton';
+import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { ThemePreview } from './ThemePreview';
 import { Tooltip } from './Tooltip';
 
@@ -240,9 +241,9 @@ export function OnboardingWelcome({
       >
         <header className="flex items-start justify-between gap-3 border-b border-neutral-800 px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/icon.png" alt="" className="h-9 w-9 shrink-0 object-contain" />
+            <BrandIcon size={34} className="shrink-0" />
             <div className="min-w-0">
-              <div className="text-sm font-semibold tracking-tight text-neutral-100">CyberFiles</div>
+              <div className="text-[13.5px] tracking-[0.2px] text-neutral-100"><BrandWordmark /></div>
               <div className="mt-0.5 text-[11px] text-neutral-400">{t.onboarding.sidebarSubtitle}</div>
             </div>
           </div>

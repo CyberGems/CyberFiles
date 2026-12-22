@@ -5,6 +5,7 @@ import { ChevronRight, HelpCircle, Star, Globe, Info, Keyboard, Minus, MoreHoriz
 import { useLanguage } from '../locales/LanguageContext';
 import { dismissAllTooltips, Tooltip } from './Tooltip';
 import { TitleBarUpdateButton } from './TitleBarUpdateButton';
+import { BrandIcon, BrandWordmark } from './BrandIcon';
 
 interface WindowTitleBarProps {
   showWindowControls: boolean;
@@ -272,8 +273,8 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
             onClick={onOpenAbout}
             className="ml-3 flex h-9 min-w-0 items-center gap-2 rounded-md px-1.5 text-neutral-300 transition-colors hover:bg-neutral-800/80 hover:text-neutral-100"
           >
-            <img src="/icon.png" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 rounded-md" />
-            <span className="truncate text-[13px] font-semibold tracking-wide">{t.app.title}</span>
+            <BrandIcon size={24} className="shrink-0" />
+            <BrandWordmark title={t.app.title} className="truncate text-[13.5px] tracking-[0.2px] text-neutral-100" />
             <span className="hidden rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[9px] font-sans text-neutral-500 sm:inline">{t.app.stageBadge}</span>
           </button>
         </Tooltip>

@@ -31,6 +31,7 @@ import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from '../locales/la
 import { DEFAULT_TINT, TINT_STORAGE_KEY, applyTrayTint, normalizeTintId, type ThemeMode, type TintId } from '../themes/tints';
 import { NETWORK_PATH, RECENT_PATH, SYSTEM_HOME_PATH } from '../types';
 import { CYBERFILES_REPO, CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS } from './suiteApps';
+import { BrandIcon } from '../components/BrandIcon';
 import './tray.css';
 
 type TrayFlyoutId = 'quick' | 'help' | 'suite';
@@ -521,9 +522,9 @@ export function TrayMenu() {
             onMouseEnter={scheduleFlyoutClose}
             onClick={() => runAction('about')}
           >
-            <img className="tray-header-icon" src="/icon.png" alt="" />
+            <BrandIcon size={16} className="tray-header-icon" />
             <span className="tray-header-name">
-              Cyber<span className="tray-header-accent">Files</span>
+              <span className="tray-header-prefix">Cyber</span><span className="tray-header-accent">Files</span>
             </span>
             <span className="tray-header-version">v{snapshot.version}</span>
           </button>

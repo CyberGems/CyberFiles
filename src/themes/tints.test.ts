@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  BRAND_ICON_PALETTES,
   DEFAULT_TINT,
   TINT_IDS,
   TINTS,
@@ -10,6 +11,7 @@ import {
   normalizeTintId,
   previewAccentFor,
   type StyleTarget,
+  type ThemeMode,
 } from './tints.ts';
 
 function createTarget() {
@@ -112,10 +114,14 @@ test('applyAppTint honors tints in gray, clears default cyan on cyberfiles/light
 
   applyAppTint(target, 'cyan', 'cyberfiles');
   assert.equal(target.dataset.tint, 'cyan');
-  assert.equal(props.size, 0);
+  const cyanProps = [...props.keys()].filter(key => key.startsWith('--color-cyan-'));
+  assert.equal(cyanProps.length, 0);
+  assert.equal(props.get('--brand-mid'), BRAND_ICON_PALETTES.cyberfiles.cyan.mid);
+  assert.equal(props.get('--brand-wordmark-suffix'), 'color-mix(in srgb, var(--brand-bright) 55%, var(--color-neutral-100))');
 
   applyAppTint(target, 'silver', 'light');
   assert.equal(props.get('--color-cyan-500'), 'oklch(0.45 0 0)');
+  assert.equal(props.get('--brand-mid'), BRAND_ICON_PALETTES.light.silver.mid);
 });
 
 test('applyTrayTint and applyPinTint preserve tints on gray and apply silver cleanly', () => {
@@ -123,15 +129,39 @@ test('applyTrayTint and applyPinTint preserve tints on gray and apply silver cle
   applyTrayTint(tray.target, 'amber', 'gray');
   assert.equal(tray.props.get('--tray-accent'), '#fcd34d');
   assert.equal(tray.props.get('--tray-accent-rgb'), '251, 191, 36');
+  assert.equal(tray.props.get('--brand-mid'), BRAND_ICON_PALETTES.gray.amber.mid);
+  assert.equal(tray.props.get('--brand-wordmark-suffix'), 'color-mix(in srgb, var(--brand-bright) 55%, var(--tray-text-hi))');
 
   applyTrayTint(tray.target, 'silver', 'gray');
   assert.equal(tray.props.get('--tray-accent'), '#cbd5e1');
+  assert.equal(tray.props.get('--brand-mid'), BRAND_ICON_PALETTES.gray.silver.mid);
 
   const pin = createTarget();
   applyPinTint(pin.target, 'violet', 'gray');
   assert.equal(pin.props.get('--pin-accent'), '#c084fc');
   assert.equal(pin.props.get('--pin-accent-light'), '#d8b4fe');
+  assert.equal(pin.props.get('--brand-mid'), BRAND_ICON_PALETTES.gray.violet.mid);
+  assert.equal(pin.props.get('--brand-wordmark-suffix'), 'color-mix(in srgb, var(--brand-bright) 55%, var(--pin-text))');
   applyPinTint(pin.target, 'silver', 'light');
   assert.equal(pin.props.get('--pin-accent'), '#374151');
   assert.equal(pin.props.get('--pin-accent-light'), '#4b5563');
+});
+
+test('BRAND_ICON_PALETTES defines every theme and tint and keeps gray silver monochrome', () => {
+  const themes: ThemeMode[] = ['cyberfiles', 'gray', 'light'];
+  for (const theme of themes) {
+    for (const tintId of TINT_IDS) {
+      const palette = BRAND_ICON_PALETTES[theme][tintId];
+      for (const value of Object.values(palette)) {
+        assert.match(value, /^#[0-9a-f]{6}$/);
+      }
+    }
+  }
+  for (const value of Object.values(BRAND_ICON_PALETTES.gray.silver)) {
+    const r = value.slice(1, 3);
+    const g = value.slice(3, 5);
+    const b = value.slice(5, 7);
+    assert.equal(r, g, `Expected monochrome gray.silver token, got ${value}`);
+    assert.equal(g, b, `Expected monochrome gray.silver token, got ${value}`);
+  }
 });
