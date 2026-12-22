@@ -7353,6 +7353,21 @@ fn reveal_tray_pin_tip(window: &tauri::WebviewWindow) {
     let _ = window.show();
 }
 
+/// The tip is revealed through Win32 so showing it never steals focus. Tauri's
+/// own VISIBLE flag therefore stays false, and `window.hide()` becomes a no-op
+/// (tao's apply_diff returns early when nothing changed). Hide it through the
+/// same Win32 path so the buttons actually dismiss the window.
+fn conceal_tray_pin_tip(window: &tauri::WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        unsafe {
+            ShowWindow(hwnd.0 as _, SW_HIDE);
+        }
+        return;
+    }
+    let _ = window.hide();
+}
+
 fn show_tray_pin_tip_window(app: &tauri::AppHandle, automatic: bool) {
     #[cfg(not(target_os = "windows"))]
     {
@@ -7383,14 +7398,14 @@ fn resize_tray_pin_tip(app: tauri::AppHandle, height: f64) {
 #[tauri::command]
 fn hide_tray_pin_tip(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("tray_pin_tip") {
-        let _ = window.hide();
+        conceal_tray_pin_tip(&window);
     }
 }
 
 #[tauri::command]
 fn open_tray_pin_settings(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("tray_pin_tip") {
-        let _ = window.hide();
+        conceal_tray_pin_tip(&window);
     }
     #[cfg(target_os = "windows")]
     {

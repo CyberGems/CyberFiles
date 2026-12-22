@@ -119,16 +119,16 @@ export function TrayPinTip() {
     }
   }, [automatic, dontShow]);
 
+  /* Dismissal must not wait on the persistence write: a slow or rejected
+     command would otherwise leave the tip on screen after a button press. */
   const dismiss = useCallback(() => {
-    void persistSeenIfChecked().finally(() => {
-      void invoke('hide_tray_pin_tip').catch(() => {});
-    });
+    void persistSeenIfChecked();
+    void invoke('hide_tray_pin_tip').catch(() => {});
   }, [persistSeenIfChecked]);
 
   const openSettings = useCallback(() => {
-    void persistSeenIfChecked().finally(() => {
-      void invoke('open_tray_pin_settings').catch(() => {});
-    });
+    void persistSeenIfChecked();
+    void invoke('open_tray_pin_settings').catch(() => {});
   }, [persistSeenIfChecked]);
 
   useEffect(() => {
