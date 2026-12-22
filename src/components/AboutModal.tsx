@@ -9,6 +9,7 @@ import { useLanguage } from '../locales/LanguageContext';
 import { isTauriDesktop } from '../utils/nativeFileSystem';
 import { CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS } from '../tray/suiteApps';
 import { Tooltip } from './Tooltip';
+import { BrandIcon, BrandWordmark } from './BrandIcon';
 import {
   RELEASES_PAGE_URL,
   checkForUpdate,
@@ -184,10 +185,10 @@ export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpda
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-4 text-center">
-          <img src="/icon.png" alt="CyberFiles" className="mx-auto mb-4 block h-[72px] w-[72px]" />
+          <BrandIcon size={72} className="mx-auto mb-4 block" />
 
           <h1 id="about-title" className="m-0 text-[26px] font-extrabold leading-none tracking-[-0.02em] text-neutral-100">
-            Cyber<span className="cyberfiles-brand-accent">Files</span>
+            <BrandWordmark prefixWeight={700} prefixOpacity={0.84} suffixWeight={800} />
           </h1>
           <div className="mb-3.5 mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-neutral-500">
             {t.about.version.replace('{version}', __APP_VERSION__)}

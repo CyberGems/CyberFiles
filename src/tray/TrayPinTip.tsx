@@ -12,6 +12,7 @@ import {
   type ThemeMode,
   type TintId,
 } from '../themes/tints';
+import { BrandIcon } from '../components/BrandIcon';
 
 type AppTheme = ThemeMode;
 
@@ -147,7 +148,7 @@ export function TrayPinTip() {
     <div className="pin-root">
       <div ref={cardRef} className="pin-card" role="dialog" aria-labelledby="pin-title">
         <div className="pin-header">
-          <img className="pin-app-icon" src="/icon.png" alt="" draggable={false} />
+          <BrandIcon size={18} className="pin-app-icon" />
           <h2 id="pin-title" className="pin-title">
             {t.trayPinTitle}
           </h2>

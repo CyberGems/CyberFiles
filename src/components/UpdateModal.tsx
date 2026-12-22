@@ -5,6 +5,7 @@ import { ArrowRight, X } from 'lucide-react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useLanguage } from '../locales/LanguageContext';
 import { DialogButton } from './DialogButton';
+import { BrandIcon } from './BrandIcon';
 import {
   applyUpdate, cancelUpdateDownload, downloadUpdate, extractLocalizedReleaseNotes,
   formatUpdaterError, releasePageUrl, type AvailableUpdate, type UpdateProgress,
@@ -154,7 +155,7 @@ export function UpdateModal({
       className="cyberfiles-update-panel fixed bottom-4 right-4 z-[100] flex max-h-[min(85vh,530px)] w-[460px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border shadow-2xl"
     >
       <header className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4">
-        <img src="/icon.png" alt="" className="h-9 w-9 shrink-0" />
+        <BrandIcon size={36} className="shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 id="update-title" className="text-sm font-semibold" aria-live="polite">{stageTitle}</h2>
           <div className="cf-update-version-tags mt-1 flex flex-wrap items-center gap-1.5 text-xs">
