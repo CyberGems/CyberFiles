@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Compass, Download, ExternalLink, FolderOpen, Keyboard, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useLanguage } from '../locales/LanguageContext';
@@ -128,6 +128,9 @@ interface SettingsModalProps {
   tabSizePreferences: TabSizePreferences;
   onTabSizePreferencesChange: (preferences: TabSizePreferences) => void;
 }
+
+const SETTINGS_SAVE_PULSE_MS = 1400;
+const SETTINGS_SAVED_VISIBLE_MS = 2200;
 
 const themes: AppTheme[] = ['cyberfiles', 'gray', 'light'];
 type SettingsTab = 'general' | 'appearance' | 'navigation' | 'folders' | 'shortcuts';
@@ -278,6 +281,10 @@ export function SettingsModal({
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState(false);
   const [preserveSearchPref, setPreserveSearchPref] = useState<PreserveSearchPreference>(readPreserveSearchPreference);
+  const [savePulse, setSavePulse] = useState(0);
+  const [savedVisible, setSavedVisible] = useState(false);
+  const saveTimersRef = useRef<{ pulse?: number; hide?: number }>({});
+  const savedSnapshotRef = useRef<string | null>(null);
   const searchActive = settingsSearch.trim().length > 0;
   const settingsTabLabels: Record<SettingsTab, string> = {
     general: t.settings.generalTab,
@@ -843,6 +850,45 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', focusSettingsSearch, true);
   }, [isOpen]);
 
+  const markSaved = useCallback(() => {
+    setSavePulse(previous => previous + 1);
+    setSavedVisible(true);
+    if (saveTimersRef.current.pulse !== undefined) window.clearTimeout(saveTimersRef.current.pulse);
+    if (saveTimersRef.current.hide !== undefined) window.clearTimeout(saveTimersRef.current.hide);
+    saveTimersRef.current.pulse = window.setTimeout(() => { saveTimersRef.current.pulse = undefined; }, SETTINGS_SAVE_PULSE_MS);
+    saveTimersRef.current.hide = window.setTimeout(() => {
+      saveTimersRef.current.hide = undefined;
+      setSavedVisible(false);
+    }, SETTINGS_SAVED_VISIBLE_MS);
+  }, []);
+
+  useEffect(() => () => {
+    if (saveTimersRef.current.pulse !== undefined) window.clearTimeout(saveTimersRef.current.pulse);
+    if (saveTimersRef.current.hide !== undefined) window.clearTimeout(saveTimersRef.current.hide);
+  }, []);
+
+  /* Every preference write flows back through props. Comparing their values
+     catches the writes that happen in App (localStorage) without threading a
+     separate save event through every control in this panel. */
+  useEffect(() => {
+    const values = [
+      updateNotifications, globalShortcut, instancePreferences,
+      emptyAreaDoubleClickNavigatesUp, typingActivatesFilter, mouseGesturesEnabled,
+      folderStyleLocked, savedFolderStyles, recentItemStyle, hiddenItemStyle,
+      imageTooltipThumbnailsEnabled, thumbnailsEnabled, notificationBannersEnabled,
+      operationsBadgeEnabled, toastDurationMs, tooltipsEnabled, dateFormat, listerTextScale,
+      startupBehavior, startupSessionId, sessions, autoFolderSizeEnabled, singleClickOpen,
+      deleteConfirmation, sidebarLocationsOpenInNewTab, newTabsNextToCurrent,
+      tabStripPosition, toolbarLabelPosition, showNewTabButton, newTabButtonAction,
+      doubleClickTabBar, doubleClickTabAction, defaultNewTabPath, tabCloseButtonMode,
+      tabTitleMarquee, tabSizePreferences,
+    ];
+    const snapshot = JSON.stringify(values);
+    const previous = savedSnapshotRef.current;
+    savedSnapshotRef.current = snapshot;
+    if (previous !== null && previous !== snapshot && isOpen) markSaved();
+  });
+
   useLayoutEffect(() => {
     const panel = contentRef.current;
     if (!isOpen || !panel) return;
@@ -1011,7 +1057,16 @@ export function SettingsModal({
             </div>
             {/* Suite pattern: the Close action lives at the foot of the tab rail,
                 so it keeps its place whether the tabs are visible or searching. */}
-            <div className="mt-3 border-t border-neutral-800 pt-3 sm:mt-auto">
+            <div className="cyberfiles-settings-save-footer mt-3 sm:mt-auto">
+              <span key={savePulse} className={'cyberfiles-settings-save-pulse' + (savePulse > 0 ? ' is-active' : '')} aria-hidden="true" />
+              <div className={'cyberfiles-settings-saved-slot' + (savedVisible ? ' is-visible' : '')} aria-live="polite" aria-atomic="true">
+                <div className="cyberfiles-settings-saved-slot-inner">
+                  <div className="cyberfiles-settings-saved-pill">
+                    <span className="cyberfiles-settings-saved-dot" aria-hidden="true" />
+                    <span>{t.settings.saved}</span>
+                  </div>
+                </div>
+              </div>
               <DialogButton size="compact" shortcut="Esc" aria-keyshortcuts="Escape" onClick={onClose} className="w-full">
                 {t.settings.close}
               </DialogButton>

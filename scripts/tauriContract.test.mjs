@@ -288,3 +288,16 @@ test('every payload the scan cannot read is covered elsewhere', () => {
   const helperTest = readFileSync(path.join(root, 'src/utils/nativeFsMapping.test.ts'), 'utf8');
   assert.ok(helperTest.includes('shellMenuInvocation'), 'the helper payload must keep its unit test');
 });
+
+test('the tray pin tip is hidden through the same Win32 path that reveals it', () => {
+  const main = readFileSync(path.join(root, 'src-tauri/src/main.rs'), 'utf8');
+  const reveal = main.match(/fn reveal_tray_pin_tip\([\s\S]*?\n\}/);
+  const conceal = main.match(/fn conceal_tray_pin_tip\([\s\S]*?\n\}/);
+  assert.ok(reveal && /SW_SHOWNOACTIVATE/.test(reveal[0]), 'reveal must stay passive');
+  assert.ok(conceal && /SW_HIDE/.test(conceal[0]), 'conceal must hide the raw Win32 window');
+  for (const command of ['hide_tray_pin_tip', 'open_tray_pin_settings']) {
+    const body = main.match(new RegExp(`fn ${command}\\([\\s\\S]*?\\n\\}`));
+    assert.ok(body && /conceal_tray_pin_tip\(&window\)/.test(body[0]), `${command} must use the Win32 helper`);
+    assert.equal(body && /window\.hide\(\)/.test(body[0]), false, `${command} must not rely on Tauri's VISIBLE flag`);
+  }
+});
