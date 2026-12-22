@@ -285,6 +285,23 @@ export function SettingsModal({
   const [savedVisible, setSavedVisible] = useState(false);
   const saveTimersRef = useRef<{ pulse?: number; hide?: number }>({});
   const savedSnapshotRef = useRef<string | null>(null);
+  const markSaved = useCallback(() => {
+    setSavePulse(previous => previous + 1);
+    setSavedVisible(true);
+    if (saveTimersRef.current.pulse !== undefined) window.clearTimeout(saveTimersRef.current.pulse);
+    if (saveTimersRef.current.hide !== undefined) window.clearTimeout(saveTimersRef.current.hide);
+    saveTimersRef.current.pulse = window.setTimeout(() => { saveTimersRef.current.pulse = undefined; }, SETTINGS_SAVE_PULSE_MS);
+    saveTimersRef.current.hide = window.setTimeout(() => {
+      saveTimersRef.current.hide = undefined;
+      setSavedVisible(false);
+    }, SETTINGS_SAVED_VISIBLE_MS);
+  }, []);
+
+  useEffect(() => () => {
+    if (saveTimersRef.current.pulse !== undefined) window.clearTimeout(saveTimersRef.current.pulse);
+    if (saveTimersRef.current.hide !== undefined) window.clearTimeout(saveTimersRef.current.hide);
+  }, []);
+
   const searchActive = settingsSearch.trim().length > 0;
   const settingsTabLabels: Record<SettingsTab, string> = {
     general: t.settings.generalTab,
@@ -494,6 +511,7 @@ export function SettingsModal({
   const handleGlobalShortcutChange = async (settings: Pick<GlobalShortcutSettingsState, 'enabled' | 'shortcut'>) => {
     if (propOnGlobalShortcutChange) {
       await propOnGlobalShortcutChange(settings);
+      markSaved();
       return;
     }
     if (!isTauriDesktop()) {
@@ -504,6 +522,7 @@ export function SettingsModal({
     try {
       const saved = await invoke<GlobalShortcutSettingsState>('set_global_shortcut_settings', settings);
       setInternalGlobalShortcut(saved);
+      markSaved();
     } catch {
       setInternalGlobalShortcutError(t.settings.shortcutRegisterError);
       throw new Error(t.settings.shortcutRegisterError);
@@ -513,6 +532,7 @@ export function SettingsModal({
   const handleInstancePreferencesChange = async (allowMultipleInstances: boolean) => {
     if (propOnInstancePreferencesChange) {
       await propOnInstancePreferencesChange(allowMultipleInstances);
+      markSaved();
       return;
     }
     if (!isTauriDesktop()) {
@@ -524,6 +544,7 @@ export function SettingsModal({
       const saved = await invoke<InstancePreferencesState>('set_instance_preferences', { allowMultipleInstances });
       setInternalInstancePreferences(saved);
       setInternalInstancePreferencesSupported(saved.supported ?? true);
+      markSaved();
     } catch {
       setInternalInstancePreferencesError(t.settings.instancePreferencesSaveError);
       throw new Error(t.settings.instancePreferencesSaveError);
@@ -850,29 +871,15 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', focusSettingsSearch, true);
   }, [isOpen]);
 
-  const markSaved = useCallback(() => {
-    setSavePulse(previous => previous + 1);
-    setSavedVisible(true);
-    if (saveTimersRef.current.pulse !== undefined) window.clearTimeout(saveTimersRef.current.pulse);
-    if (saveTimersRef.current.hide !== undefined) window.clearTimeout(saveTimersRef.current.hide);
-    saveTimersRef.current.pulse = window.setTimeout(() => { saveTimersRef.current.pulse = undefined; }, SETTINGS_SAVE_PULSE_MS);
-    saveTimersRef.current.hide = window.setTimeout(() => {
-      saveTimersRef.current.hide = undefined;
-      setSavedVisible(false);
-    }, SETTINGS_SAVED_VISIBLE_MS);
-  }, []);
-
-  useEffect(() => () => {
-    if (saveTimersRef.current.pulse !== undefined) window.clearTimeout(saveTimersRef.current.pulse);
-    if (saveTimersRef.current.hide !== undefined) window.clearTimeout(saveTimersRef.current.hide);
-  }, []);
-
   /* Every preference write flows back through props. Comparing their values
      catches the writes that happen in App (localStorage) without threading a
-     separate save event through every control in this panel. */
+     separate save event through every control in this panel. The shortcut and
+     instance values are deliberately absent: they are loaded asynchronously on
+     open, so a diff there would flash Saved just for opening the panel. Their
+     write handlers call markSaved() explicitly instead. */
   useEffect(() => {
     const values = [
-      updateNotifications, globalShortcut, instancePreferences,
+      updateNotifications,
       emptyAreaDoubleClickNavigatesUp, typingActivatesFilter, mouseGesturesEnabled,
       folderStyleLocked, savedFolderStyles, recentItemStyle, hiddenItemStyle,
       imageTooltipThumbnailsEnabled, thumbnailsEnabled, notificationBannersEnabled,
