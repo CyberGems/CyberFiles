@@ -449,7 +449,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       case 'folder': return <FolderOpen className="w-3.5 h-3.5" />;
       case 'image': return <ImageIcon className="w-3.5 h-3.5" />;
       case 'code': return <Code2 className="w-3.5 h-3.5" />;
-      case 'music': return <Music className="w-3.5 h-3.5" />;
       default: return <FolderOpen className="w-3.5 h-3.5" />;
     }
   };
@@ -976,17 +975,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onContextMenu={event => openSidebarContextMenu(event, t.sidebar.recycleBinTitle, buildRecycleBinMenuItems({ x: event.clientX, y: event.clientY }), 'recycle-bin')}
               >
                 <Tooltip label={!recycleBinSupported ? t.sidebar.recycleBinDesktopOnly : canEmptyRecycleBin ? undefined : recycleBinStateLabel} placement="right">
-                  <button
-                    type="button"
-                    disabled={!recycleBinSupported}
-                    onClick={onOpenRecycleBin}
-                    aria-label={t.sidebar.recycleBinTitle}
-                    aria-current={currentPath === RECYCLE_BIN_PATH ? 'page' : undefined}
-                    className={"flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 " + (currentPath === RECYCLE_BIN_PATH ? "bg-neutral-800/90 text-cyan-300 font-medium" : activeMenuTargetKey === 'recycle-bin' ? "bg-neutral-900 text-neutral-100" : "text-neutral-300 hover:bg-neutral-900 hover:text-neutral-100")}
-                  >
-                    <Trash2 className={"h-3.5 w-3.5 flex-shrink-0 " + (currentPath === RECYCLE_BIN_PATH ? "text-cyan-400" : "text-neutral-400")} />
-                    <span className="min-w-0 truncate text-[11px]">{t.sidebar.recycleBinTitle}</span>
-                  </button>
+                  <span className="flex min-w-0 flex-1">
+                    <button
+                      type="button"
+                      disabled={!recycleBinSupported}
+                      onClick={onOpenRecycleBin}
+                      aria-label={t.sidebar.recycleBinTitle}
+                      aria-current={currentPath === RECYCLE_BIN_PATH ? 'page' : undefined}
+                      className={"flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 " + (currentPath === RECYCLE_BIN_PATH ? "bg-neutral-800/90 text-cyan-300 font-medium" : activeMenuTargetKey === 'recycle-bin' ? "bg-neutral-900 text-neutral-100" : "text-neutral-300 hover:bg-neutral-900 hover:text-neutral-100")}
+                    >
+                      <Trash2 className={"h-3.5 w-3.5 flex-shrink-0 " + (currentPath === RECYCLE_BIN_PATH ? "text-cyan-400" : "text-neutral-400")} />
+                      <span className="min-w-0 truncate text-[11px]">{t.sidebar.recycleBinTitle}</span>
+                    </button>
+                  </span>
                 </Tooltip>
                 {canEmptyRecycleBin && (
                   <Tooltip label={t.sidebar.emptyRecycleBinAction} placement="right">
@@ -1046,6 +1047,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   data-file-drop-raw-path={driveRootPath || undefined}
                   onClick={() => onOpenDrive ? onOpenDrive(driveRootPath) : onNavigate(driveRootPath)}
                   onKeyDown={event => {
+                    if (event.target !== event.currentTarget) return;
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
                       if (onOpenDrive) onOpenDrive(driveRootPath);
