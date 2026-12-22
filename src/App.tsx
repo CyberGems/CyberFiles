@@ -1828,27 +1828,6 @@ export default function App() {
     || isUnsavedWorkspaceChangesOpen
     || closeDialogWarmedUp;
   const shouldMountOnboardingModal = useKeepModalMountedAfterFirstOpen(isOnboardingOpen);
-  const trayPinAutoScheduledRef = useRef(false);
-  useEffect(() => {
-    if (!isTauriDesktop() || !onboardingResolved || isOnboardingOpen || trayPinAutoScheduledRef.current) return;
-    let seen = false;
-    try {
-      seen = window.localStorage.getItem('cyberfiles_tray_pin_tip_seen') === 'true';
-    } catch {
-      seen = false;
-    }
-    if (seen) return;
-    trayPinAutoScheduledRef.current = true;
-    const timer = window.setTimeout(() => {
-      try {
-        if (window.localStorage.getItem('cyberfiles_tray_pin_tip_seen') === 'true') return;
-      } catch {
-        // Ignore storage read failures
-      }
-      void invoke('show_tray_pin_tip', { automatic: true }).catch(() => {});
-    }, 1800);
-    return () => window.clearTimeout(timer);
-  }, [isOnboardingOpen, onboardingResolved]);
   const shouldMountConfirmActionModal = useKeepModalMountedAfterFirstOpen(
     pendingDeleteItems.length > 0 || isEmptyRecycleBinConfirmOpen || isFlatViewConfirmOpen,
   );

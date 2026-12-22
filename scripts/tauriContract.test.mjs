@@ -235,9 +235,9 @@ test('the summary counts what the narrower checks report', () => {
   assert.ok(summary.invoked > 90, `expected ~106 commands, got ${summary.invoked}`);
   assert.equal(summary.registered, 109);
   assert.deepEqual(summary.uninvoked, ['runtime_info']);
-  assert.equal(summary.inlinePayloads, 66);
+  assert.equal(summary.inlinePayloads, 65);
   assert.equal(summary.unreadablePayloads, 3);
-  assert.equal(summary.shapesCompared, 77);
+  assert.equal(summary.shapesCompared, 76);
   assert.equal(summary.shapesSkipped, 21);
   assert.equal(summary.recoveryCommands, 4);
   assert.equal(summary.eventsEmitted, 17);

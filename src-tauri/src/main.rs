@@ -439,13 +439,31 @@ fn save_instance_preferences(path: &Path, preferences: &InstancePreferences) -> 
 
 #[derive(Clone, Deserialize, Serialize, Default)]
 struct OnboardingState {
+    #[serde(default)]
     completed: bool,
+    #[serde(default)]
+    has_seen_tray_pin_tip: bool,
 }
 
 fn onboarding_state_path() -> Result<PathBuf, String> {
     resolve_app_config_directory().map(|directory| directory.join(ONBOARDING_STATE_FILE))
 }
 
+fn read_onboarding_state() -> OnboardingState {
+    onboarding_state_path()
+        .ok()
+        .and_then(|path| fs::read(path).ok())
+        .and_then(|contents| serde_json::from_slice::<OnboardingState>(&contents).ok())
+        .unwrap_or_default()
+}
+
+fn write_onboarding_state(state: &OnboardingState) -> Result<(), String> {
+    let path = onboarding_state_path()?;
+    let contents = serde_json::to_vec(state).map_err(|error| error.to_string())?;
+    atomic_write_file(&path, &contents)
+}
+
+#[cfg(test)]
 fn parse_onboarding_completed(contents: &[u8]) -> bool {
     serde_json::from_slice::<OnboardingState>(contents)
         .map(|state| state.completed)
@@ -454,21 +472,29 @@ fn parse_onboarding_completed(contents: &[u8]) -> bool {
 
 #[tauri::command]
 fn get_onboarding_completed() -> bool {
-    let Ok(path) = onboarding_state_path() else {
-        return false;
-    };
-    fs::read(path)
-        .map(|contents| parse_onboarding_completed(&contents))
-        .unwrap_or(false)
+    read_onboarding_state().completed
 }
 
 #[tauri::command]
-fn set_onboarding_completed(completed: bool) -> Result<bool, String> {
-    let path = onboarding_state_path()?;
-    let contents = serde_json::to_vec(&OnboardingState { completed })
-        .map_err(|error| error.to_string())?;
-    atomic_write_file(&path, &contents)?;
+fn set_onboarding_completed(app: tauri::AppHandle, completed: bool) -> Result<bool, String> {
+    let mut state = read_onboarding_state();
+    let was_completed = state.completed;
+    state.completed = completed;
+    write_onboarding_state(&state)?;
+    if completed && !was_completed {
+        schedule_tray_pin_tip_automatically(&app, 1500);
+    }
     Ok(completed)
+}
+
+#[tauri::command]
+fn mark_tray_pin_tip_seen() -> Result<bool, String> {
+    let mut state = read_onboarding_state();
+    if !state.has_seen_tray_pin_tip {
+        state.has_seen_tray_pin_tip = true;
+        write_onboarding_state(&state)?;
+    }
+    Ok(true)
 }
 
 fn instance_preferences_status(preferences: &InstancePreferences) -> InstancePreferencesStatus {
@@ -7250,14 +7276,39 @@ struct TrayPinTipStatePayload {
     automatic: bool,
 }
 
+fn tray_pin_tip_monitor(
+    app: &tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+) -> Option<tauri::Monitor> {
+    use tauri::{Position, Size};
+    let anchor = app
+        .tray_by_id("cyberfiles-tray")
+        .and_then(|tray| tray.rect().ok().flatten())
+        .and_then(|rect| match (rect.position, rect.size) {
+            (Position::Physical(p), Size::Physical(s)) => {
+                Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
+            }
+            (Position::Logical(p), Size::Logical(s)) => Some((
+                (p.x + s.width / 2.0).round() as i32,
+                (p.y + s.height / 2.0).round() as i32,
+            )),
+            _ => None,
+        })
+        .or_else(|| {
+            app.cursor_position()
+                .ok()
+                .map(|p| (p.x.round() as i32, p.y.round() as i32))
+        });
+    anchor
+        .and_then(|(x, y)| app.monitor_from_point(x as f64, y as f64).ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+}
+
 fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
     let clamped_h = logical_height.clamp(120.0, 440.0);
     let logical_w = 380.0;
-    let monitor = window
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| window.current_monitor().ok().flatten());
+    let monitor = tray_pin_tip_monitor(window.app_handle(), window);
     if let Some(monitor) = monitor {
         let scale = monitor.scale_factor();
         let area = monitor.work_area();
@@ -7272,6 +7323,36 @@ fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
     }
 }
 
+fn should_show_automatic_tray_pin_tip() -> bool {
+    let state = read_onboarding_state();
+    state.completed && !state.has_seen_tray_pin_tip
+}
+
+fn schedule_tray_pin_tip_automatically(app: &tauri::AppHandle, delay_ms: u64) {
+    if !should_show_automatic_tray_pin_tip() {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+        if should_show_automatic_tray_pin_tip() {
+            show_tray_pin_tip_window(&app, true);
+        }
+    });
+}
+
+/// Shows the tip without taking focus away from the app the user is using.
+fn reveal_tray_pin_tip(window: &tauri::WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        unsafe {
+            ShowWindow(hwnd.0 as _, SW_SHOWNOACTIVATE);
+        }
+        return;
+    }
+    let _ = window.show();
+}
+
 fn show_tray_pin_tip_window(app: &tauri::AppHandle, automatic: bool) {
     #[cfg(not(target_os = "windows"))]
     {
@@ -7279,17 +7360,17 @@ fn show_tray_pin_tip_window(app: &tauri::AppHandle, automatic: bool) {
         return;
     }
     #[cfg(target_os = "windows")]
-    if let Some(window) = app.get_webview_window("tray_pin_tip") {
-        suppress_window_border(&window);
-        let _ = app.emit_to("tray_pin_tip", "tray-pin-tip-state", TrayPinTipStatePayload { automatic });
-        position_tray_pin_tip(&window, 360.0);
-        let _ = window.show();
+    {
+        if automatic && !should_show_automatic_tray_pin_tip() {
+            return;
+        }
+        if let Some(window) = app.get_webview_window("tray_pin_tip") {
+            suppress_window_border(&window);
+            let _ = app.emit_to("tray_pin_tip", "tray-pin-tip-state", TrayPinTipStatePayload { automatic });
+            position_tray_pin_tip(&window, 360.0);
+            reveal_tray_pin_tip(&window);
+        }
     }
-}
-
-#[tauri::command]
-fn show_tray_pin_tip(app: tauri::AppHandle, automatic: bool) {
-    show_tray_pin_tip_window(&app, automatic);
 }
 
 #[tauri::command]
@@ -11625,6 +11706,7 @@ fn main() {
             let _ = ensure_tray_icon_registered(app.handle());
             #[cfg(target_os = "windows")]
             schedule_tray_icon_registration_retries(app.handle().clone());
+            schedule_tray_pin_tip_automatically(app.handle(), 2000);
 
             let main_window = app
                 .get_webview_window("main")
@@ -11809,7 +11891,6 @@ fn main() {
             tray_menu_action,
             tray_menu_ready,
             hide_tray_menu,
-            show_tray_pin_tip,
             resize_tray_pin_tip,
             hide_tray_pin_tip,
             open_tray_pin_settings,
@@ -11819,6 +11900,7 @@ fn main() {
             set_instance_preferences,
             get_onboarding_completed,
             set_onboarding_completed,
+            mark_tray_pin_tip_seen,
             write_recovery_snapshot,
             read_recovery_snapshot,
             clear_recovery_snapshot,
