@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, Compass, Download, ExternalLink, FolderOpen, Info, Keyboard, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
+import { Check, Compass, Download, ExternalLink, FolderOpen, Keyboard, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useLanguage } from '../locales/LanguageContext';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
@@ -8,6 +8,7 @@ import { LANGUAGE_OPTIONS } from '../locales/languages';
 import { type AppTheme, useTheme } from '../themes/ThemeContext';
 import { TINTS } from '../themes/tints';
 import { Tooltip } from './Tooltip';
+import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { ThemePreview } from './ThemePreview';
 import { DialogButton } from './DialogButton';
 import { type GroupByField, type HiddenItemStyle, type NewTabActionMode, type NewTabActionPreference, type RecentItemStyle, type SortField, type SortOrder, type TabCloseButtonMode, type TabSizePreferences, type TabWidthMode, type ViewMode } from '../types';
@@ -971,8 +972,8 @@ export function SettingsModal({
           </div>
         </div>
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-          <aside className={searchActive ? 'hidden' : 'shrink-0 border-b border-neutral-800 bg-neutral-950/55 p-2.5 sm:flex sm:w-40 sm:flex-col sm:border-b-0 sm:border-r'}>
-            <div role="tablist" aria-label={t.settings.title} className="flex gap-1 overflow-x-auto sm:flex-col sm:overflow-y-auto">
+          <aside className="shrink-0 border-b border-neutral-800 bg-neutral-950/55 p-2.5 sm:flex sm:w-40 sm:flex-col sm:border-b-0 sm:border-r">
+            <div role="tablist" aria-label={t.settings.title} className={'flex gap-1 overflow-x-auto sm:flex-col sm:overflow-y-auto' + (searchActive ? ' hidden' : '')}>
               {([
                 { id: 'general', label: t.settings.generalTab, icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
                 { id: 'appearance', label: t.settings.appearance, icon: <Palette className="h-3.5 w-3.5" /> },
@@ -1007,6 +1008,13 @@ export function SettingsModal({
                   {item.label}
                 </button>
               ))}
+            </div>
+            {/* Suite pattern: the Close action lives at the foot of the tab rail,
+                so it keeps its place whether the tabs are visible or searching. */}
+            <div className="mt-3 border-t border-neutral-800 pt-3 sm:mt-auto">
+              <DialogButton size="compact" shortcut="Esc" aria-keyshortcuts="Escape" onClick={onClose} className="w-full">
+                {t.settings.close}
+              </DialogButton>
             </div>
           </aside>
           <div id="settings-tab-panel" ref={contentRef} role={searchActive ? 'region' : 'tabpanel'} aria-label={searchActive ? t.settings.searchPlaceholder : undefined} aria-labelledby={searchActive ? undefined : 'settings-tab-' + tab} tabIndex={0} className={'min-h-0 min-w-0 flex-1 overflow-y-auto p-5 ' + (searchActive ? 'cyberfiles-settings-search-mode flex flex-col gap-4' : 'space-y-3')}>
@@ -2430,21 +2438,23 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-neutral-800 bg-neutral-950/40 px-5 py-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <footer className="flex shrink-0 items-center justify-center border-t border-neutral-800 bg-neutral-950/40 px-5 py-2.5">
+          <Tooltip label={t.about.title} placement="top">
             <button
-                type="button"
-                onClick={onShowAbout}
-                className="inline-flex items-center gap-1.5 text-xs text-neutral-300 transition-colors hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-500/70"
-              >
-                <Info className="h-3.5 w-3.5" />
-                {t.about.title}
-              </button>
-          </div>
-          <DialogButton size="compact" shortcut="Esc" aria-keyshortcuts="Escape" onClick={onClose}>
-            {t.settings.close}
-          </DialogButton>
-        </div>
+              type="button"
+              onClick={onShowAbout}
+              aria-label={t.about.title}
+              className="group inline-flex flex-col items-center gap-1 rounded-md px-3 py-1 text-neutral-400 transition-colors hover:bg-neutral-800/60 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-500/70"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-medium">
+                <BrandIcon size={16} />
+                <BrandWordmark />
+                <span className="text-[10px] text-neutral-500">v{__APP_VERSION__}</span>
+              </span>
+              <span className="text-[10px] text-neutral-500">{t.about.copyright.replace('{year}', String(new Date().getFullYear()))}</span>
+            </button>
+          </Tooltip>
+        </footer>
       </section>
       {/* Inside the panel's wrapper so the dialog paints above the panel (the wrapper is the
           stacking context), and its own backdrop must not close the settings underneath. */}
