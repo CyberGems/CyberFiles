@@ -16,8 +16,6 @@ import { BrandIcon } from '../components/BrandIcon';
 
 type AppTheme = ThemeMode;
 
-const TRAY_PIN_SEEN_KEY = 'cyberfiles_tray_pin_tip_seen';
-
 function readTheme(): AppTheme {
   try {
     const v = window.localStorage.getItem('cyberfiles_theme');
@@ -112,23 +110,25 @@ export function TrayPinTip() {
     return () => cancelAnimationFrame(raf);
   }, [theme, tint, language, automatic, reportHeight]);
 
-  const persistSeenIfChecked = useCallback(() => {
+  const persistSeenIfChecked = useCallback(async () => {
     if (!automatic || !dontShow) return;
     try {
-      window.localStorage.setItem(TRAY_PIN_SEEN_KEY, 'true');
+      await invoke('mark_tray_pin_tip_seen');
     } catch {
-      // Ignore storage failures
+      // Ignore persistence failures; the tip still closes.
     }
   }, [automatic, dontShow]);
 
   const dismiss = useCallback(() => {
-    persistSeenIfChecked();
-    void invoke('hide_tray_pin_tip').catch(() => {});
+    void persistSeenIfChecked().finally(() => {
+      void invoke('hide_tray_pin_tip').catch(() => {});
+    });
   }, [persistSeenIfChecked]);
 
   const openSettings = useCallback(() => {
-    persistSeenIfChecked();
-    void invoke('open_tray_pin_settings').catch(() => {});
+    void persistSeenIfChecked().finally(() => {
+      void invoke('open_tray_pin_settings').catch(() => {});
+    });
   }, [persistSeenIfChecked]);
 
   useEffect(() => {
