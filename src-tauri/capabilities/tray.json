@@ -1,10 +1,1 @@
-{
-  "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "tray-menu",
-  "description": "Permissions for the tray menu window: refresh its state and open external links.",
-  "windows": ["tray_menu", "tray_pin_tip"],
-  "permissions": [
-    "core:default",
-    "opener:default"
-  ]
-}
+{"$schema":"../gen/schemas/desktop-schema.json","identifier":"tray-menu","description":"Permissions for the tray menu window: refresh its state and open external links. The opener scope is limited to the hosts the tray menu itself links to.","windows":["tray_menu","tray_pin_tip"],"permissions":["core:default",{"identifier":"opener:allow-open-url","allow":[{"url":"https://github.com/CyberGems/CyberFiles/**"},{"url":"https://github.com/CyberGems/CyberFiles"},{"url":"https://cybergems.org/**"},{"url":"https://cybergems.org"}]}]}
