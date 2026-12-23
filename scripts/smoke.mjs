@@ -619,14 +619,14 @@ if (securitySmoke.length) {
 console.log('SMOKE PASS CSP is set and the opener is scoped to the app hosts');
 
 // Release gate: the release workflow must land as a draft and re-assert
-// that state before the updater manifest is published. A `draft: false`
-// here would ship every tag unreviewed, and publishing the manifest first
-// would point the updater at a release nobody reviewed.
+// that state, and the updater manifest must wait for the release's
+// `published` event. A `draft: false` here would ship every tag unreviewed,
+// and publishing the manifest during the tag push would point the updater
+// at assets that are still hidden behind the draft.
 const releaseSmoke = [];
 const releaseWorkflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
 const publishIndex = releaseWorkflow.indexOf('- name: Publish GitHub release');
 const guardIndex = releaseWorkflow.indexOf('- name: Force draft state');
-const manifestIndex = releaseWorkflow.indexOf('- name: Publish the updater manifest');
 if (publishIndex === -1) {
   releaseSmoke.push('.github/workflows/release.yml has no "Publish GitHub release" step');
 } else if (!/draft:\s*true/.test(releaseWorkflow.slice(publishIndex, publishIndex + 400))) {
@@ -637,12 +637,39 @@ if (guardIndex === -1) {
 } else if (!/gh release edit .*--draft/.test(releaseWorkflow.slice(guardIndex, guardIndex + 600))) {
   releaseSmoke.push('the draft guard does not re-assert the state with `gh release edit --draft`');
 }
-if (guardIndex !== -1 && manifestIndex !== -1 && guardIndex > manifestIndex) {
-  releaseSmoke.push('the updater manifest is published before the draft guard');
+const buildJobStart = releaseWorkflow.indexOf('    name: Build and publish Windows installer');
+const manifestJobStart = releaseWorkflow.indexOf('\n  publish_updater_manifest:');
+const scanJobStart = releaseWorkflow.indexOf('\n  scan_published_release:');
+const buildJob = buildJobStart !== -1 && manifestJobStart > buildJobStart
+  ? releaseWorkflow.slice(buildJobStart, manifestJobStart)
+  : '';
+const manifestJob = manifestJobStart !== -1 && scanJobStart > manifestJobStart
+  ? releaseWorkflow.slice(manifestJobStart, scanJobStart)
+  : '';
+if (!buildJob) {
+  releaseSmoke.push('could not locate the release build job');
+} else if (buildJob.includes('Publish the updater manifest')) {
+  releaseSmoke.push('the tag push job still publishes the updater manifest before the release is published');
+}
+if (!/^on:\s*\n(?:[\s\S]*?)^  release:\s*\n\s+types:\s*\n\s+-\s+published\s*$/m.test(releaseWorkflow)) {
+  releaseSmoke.push('the release workflow does not listen for the release `published` event');
+}
+if (!manifestJob) {
+  releaseSmoke.push('the release workflow has no publish_updater_manifest job');
+} else {
+  if (!/if:\s*github\.event_name == 'release'/.test(manifestJob)) {
+    releaseSmoke.push('the updater manifest job does not require the release event');
+  }
+  if (!manifestJob.includes('isDraft') || !manifestJob.includes('gh release download')) {
+    releaseSmoke.push('the updater manifest job does not verify and download the published release asset');
+  }
+  if (!manifestJob.includes('contents/latest.json?ref=')) {
+    releaseSmoke.push('the updater manifest job does not publish latest.json to the updater branch');
+  }
 }
 if (releaseSmoke.length) {
   console.error('SMOKE FAIL release gate (draft state):');
   for (const problem of releaseSmoke) console.error(` - ${problem}`);
   process.exit(1);
 }
-console.log('SMOKE PASS release lands as a draft and is re-asserted before the updater manifest');
+console.log('SMOKE PASS release lands as a draft and the updater manifest waits for the published release');
