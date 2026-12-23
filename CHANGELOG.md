@@ -2,6 +2,36 @@
 
 All notable changes to CyberFiles are documented here.
 
+## [0.15.0] - 2026-12-23
+
+### 🇺🇸 English
+
+- Add ten accent tints (Cyan, Coral, Blue, Violet, Pink, Green, Amber, Rose, Red and Silver) that recolor buttons, highlights, focus rings and tray surfaces across the CyberFiles, Gray and Light themes; the theme and tint pickers now share live mini-window previews, and the in-app brand mark adapts to the active theme and tint.
+- Rebuild the welcome guide into Appearance, Setup and Ready steps backed by a native completion file with legacy migration, Explorer integration applied on every exit, focus trapping and arrow/Enter navigation, plus a searchable Welcome guide row in Settings. The installer adds a localized Start with Windows page that mirrors existing entries on upgrades.
+- Replace the shortcuts cheat sheet with a searchable, grouped shortcuts guide that filters by action, key or group while ignoring case and accents, and clears the query before closing; open it with `?`, the toolbar, the status bar, the title bar More menu or the tray Help menu.
+- Move Copy path to `Alt+C`, restore focus to the control that opened a dialog when it closes, and let `Esc` close Settings even while the shortcut recorder is focused.
+- Redesign Settings with a title and description on every tab, descriptions for the remaining groups, unified typography and separators, the Close action at the foot of the tab rail and a footer with the brand, version and About link. A tinted Saved indicator confirms writes without flashing when Settings opens, and light theme action hovers stay readable.
+- Rework the toolbar into three zones with the view menu centered, collapse labels to icons before hiding groups, share one overflow menu between the command bar and pane action bar, add a dedicated layout split button, move lister view modes into each pane filter bar with Flat view grouped beside them, flatten pane action buttons and allow window dragging from titlebar buttons.
+- Make the operations panel an accessible non-modal dialog with labelled controls, live status announcements and progressbar semantics; progress slides while scanning, metrics stack on narrow panels, errors and cancelled transfers use the active language, archive passwords can be revealed, durations include hours and sub-second values, and clearing history asks for a second click.
+- Show the Recycle Bin size beside its Empty action and keep the title at full width until hover; fix the disabled Recycle Bin tooltip and the drive-row keyboard guard.
+- Move tray pin tip scheduling and persistence to the backend, make its buttons dismiss the tip immediately, sit the tip against the taskbar with softer shadows, align its animation with the suite and remove the accent highlight behind the dragged icon.
+- Harden the webview content security policy, limit link opening to CyberGems hosts and remove the unused process plugin permission.
+- Add a donation link to the release notes footer.
+
+### 🇪🇸 Español
+
+- Añade diez tonos de acento (Cian, Coral, Azul, Violeta, Fucsia, Verde, Ámbar, Rosa, Rojo y Plata) que recolorean botones, resaltados, anillos de foco y superficies de la bandeja en los temas CyberFiles, Gray y Light; los selectores de tema y tono comparten ahora vistas previas en vivo en miniatura, y la marca de la app se adapta al tema y tono activos.
+- Reconstruye la guía de bienvenida en los pasos Apariencia, Configuración y Listo, respaldada por un archivo nativo de finalización con migración desde el almacenamiento antiguo, integración con el Explorador aplicada en cada salida, foco confinado y navegación con flechas e Intro, más una fila buscable de Guía de bienvenida en Configuración. El instalador añade una página localizada de Iniciar con Windows que refleja las entradas existentes en las actualizaciones.
+- Sustituye la hoja de atajos por una guía de atajos agrupada y con búsqueda que filtra por acción, tecla o grupo sin distinguir mayúsculas ni acentos, y limpia la consulta antes de cerrarse; ábrela con `?`, la barra de herramientas, la barra de estado, el menú Más de la barra de título o el menú Ayuda de la bandeja.
+- Mueve Copiar ruta a `Alt+C`, restaura el foco al control que abrió un diálogo al cerrarlo y permite que `Esc` cierre Configuración incluso con el grabador de atajos enfocado.
+- Rediseña Configuración con un título y una descripción en cada pestaña, descripciones en los grupos restantes, tipografía y separadores unificados, la acción Cerrar al pie de la barra de pestañas y un pie con la marca, la versión y el enlace Acerca de. Un indicador Guardado con tinte confirma las escrituras sin destellar al abrir Configuración, y el hover de acciones del tema claro sigue siendo legible.
+- Reorganiza la barra de herramientas en tres zonas con el menú de vistas centrado, colapsa las etiquetas a iconos antes de ocultar grupos, comparte un menú de desbordamiento entre la barra de comandos y la barra de acciones del panel, añade un botón dividido de diseño, mueve los modos del listador a la barra de filtro de cada panel con la vista plana agrupada al lado, aplana los botones de acción del panel y permite arrastrar la ventana desde los botones de la barra de título.
+- Convierte el panel de operaciones en un diálogo accesible no modal con controles etiquetados, anuncios de estado en vivo y semántica de barra de progreso; el progreso se desliza durante el escaneo, las métricas se apilan en paneles estrechos, los errores y transferencias canceladas usan el idioma activo, las contraseñas de archivo se pueden mostrar, las duraciones incluyen horas y valores de menos de un segundo, y borrar el historial pide un segundo clic.
+- Muestra el tamaño de la Papelera junto a su acción Vaciar y mantiene el título a todo el ancho hasta pasar el cursor; corrige el tooltip desactivado de la Papelera y la guarda de teclado de las filas de unidad.
+- Mueve la programación y persistencia del consejo de anclaje de la bandeja al backend, hace que sus botones lo descarten de inmediato, lo coloca junto a la barra de tareas con sombras más suaves, alinea su animación con la suite y elimina el resaltado de acento tras el icono arrastrado.
+- Refuerza la política de seguridad de contenidos del webview, limita la apertura de enlaces a los hosts de CyberGems y elimina el permiso del plugin de procesos sin uso.
+- Añade un enlace de donación al pie de las notas de la versión.
+
 ## [0.14.0] - 2026-12-14
 
 ### 🇺🇸 English
