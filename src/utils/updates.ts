@@ -229,11 +229,13 @@ export function sanitizeReleaseNotes(body: string | null | undefined): string {
     .replace(/^#{1,2}\s*.*Release Notes\s*$/gim, '')
     .replace(/^#{2,4}[^\S\r\n]*📦[^\S\r\n]*(?:Downloads|Descargas)\b[\s\S]*/im, '')
     .replace(/^>.*(?:New to CyberFiles|Nuevo en CyberFiles|Windows-first file manager).*(?:\r?\n|$)/gim, '')
-    // Strip the Before you install block (release-page furniture)
-    .replace(/^#{2,4}\s*⚠️\s*(?:Before you install|Antes de instalar)[\s\S]*?\n---/gim, '')
-    .replace(/^#{2,4}\s*⚠️\s*(?:Before you install|Antes de instalar)[\s\S]*$/gim, '')
+    // Strip the Before you install block (release-page furniture), whatever
+    // badge the template places before its heading.
+    .replace(/^#{2,4}[^\S\r\n]*(?:[^\w\s]+\s*)?(?:Before you install|Antes de instalar)\b[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/gim, '')
+    .replace(/^#{2,4}[^\S\r\n]*(?:[^\w\s]+\s*)?(?:Before you install|Antes de instalar)\b[\s\S]*$/gim, '')
     .replace(/\*Crafted with precision[\s\S]*/i, '')
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
+    .replace(/\n-{3,}\s*$/, '')
     .trim();
 }
