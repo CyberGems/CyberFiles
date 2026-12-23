@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+  release:
+    types:
+      - published
   workflow_dispatch:
     inputs:
       release_tag:
@@ -240,7 +243,8 @@ jobs:
       # Final guard: action-gh-release has been observed to publish even with
       # draft: true. Re-assert the draft through the API and fail if the
       # release is not a draft, so nothing ships unreviewed. The updater
-      # manifest is published after this guard, not before it.
+      # manifest waits for the release's `published` event, so it can never
+      # point at a draft.
       - name: Force draft state (final guard)
         shell: pwsh
         env:
@@ -256,17 +260,63 @@ jobs:
           }
           Write-Host "Release $tag confirmed as draft."
 
+  publish_updater_manifest:
+    name: Publish the updater manifest
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the published release manifest
+        id: manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $repo = $env:GITHUB_REPOSITORY
+          $releaseJson = gh release view $tag --repo $repo --json isDraft,assets
+          if ($LASTEXITCODE -ne 0) { throw "Could not read release $tag." }
+          $release = $releaseJson | ConvertFrom-Json
+          if ($release.isDraft) {
+            throw "Refusing to publish the updater manifest while $tag is still a draft."
+          }
+          $asset = @($release.assets | Where-Object name -eq 'latest.json')
+          if ($asset.Count -ne 1) { throw "Expected exactly one latest.json asset in $tag." }
+
+          $manifestDirectory = Join-Path $env:RUNNER_TEMP 'updater-manifest'
+          New-Item -ItemType Directory -Force -Path $manifestDirectory | Out-Null
+          gh release download $tag --repo $repo --pattern latest.json --dir $manifestDirectory
+          if ($LASTEXITCODE -ne 0) { throw "Could not download latest.json from $tag." }
+          $manifestPath = Join-Path $manifestDirectory 'latest.json'
+          if (-not (Test-Path -LiteralPath $manifestPath)) {
+            throw "latest.json is missing from the $tag assets."
+          }
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $tag.TrimStart('v')) {
+            throw "latest.json version '$($manifest.version)' does not match $tag."
+          }
+          "path=$manifestPath" >> $env:GITHUB_OUTPUT
+
       # The updater endpoint is a raw file on a dedicated branch, not
       # /releases/latest/download/latest.json: every CyberFiles release is a pre-release, and
       # GitHub's "latest" only resolves published, non-pre-release tags (it answers 404 here).
-      # A branch also keeps the manifest out of the release list.
+      # A branch also keeps the manifest out of the release list. This job runs on the
+      # release `published` event, so the manifest only points at live release assets.
       - name: Publish the updater manifest
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          MANIFEST_PATH: ${{ steps.manifest.outputs.path }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:MANIFEST_PATH) -or -not (Test-Path -LiteralPath $env:MANIFEST_PATH)) {
+            throw 'The downloaded updater manifest is missing.'
+          }
           $branch = 'updater'
           $repo = $env:GITHUB_REPOSITORY
 
@@ -284,7 +334,7 @@ jobs:
           $sha = gh api "repos/$repo/contents/latest.json?ref=$branch" --jq '.sha' 2>$null
           if ($LASTEXITCODE -ne 0) { $sha = '' }
 
-          $content = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes('latest.json'))
+          $content = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($env:MANIFEST_PATH))
           $body = [ordered]@{
             message = "Publish the updater manifest for $($env:RELEASE_TAG)"
             content = $content
