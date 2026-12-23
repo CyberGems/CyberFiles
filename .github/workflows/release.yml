@@ -222,7 +222,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: CyberFiles ${{ github.ref_name }}
-          draft: false
+          draft: true
           prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
           body_path: release_notes.md
           fail_on_unmatched_files: true
@@ -236,6 +236,25 @@ jobs:
             winget-pkg/CyberGems.CyberFiles.installer.yaml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Final guard: action-gh-release has been observed to publish even with
+      # draft: true. Re-assert the draft through the API and fail if the
+      # release is not a draft, so nothing ships unreviewed. The updater
+      # manifest is published after this guard, not before it.
+      - name: Force draft state (final guard)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          gh release edit $tag --draft
+          if ($LASTEXITCODE -ne 0) { throw "Could not re-assert the draft state for $tag." }
+          $state = gh release view $tag --json isDraft --jq .isDraft
+          if ($state -ne 'true') {
+            throw "Failed to force $tag back to draft (isDraft=$state)"
+          }
+          Write-Host "Release $tag confirmed as draft."
 
       # The updater endpoint is a raw file on a dedicated branch, not
       # /releases/latest/download/latest.json: every CyberFiles release is a pre-release, and
