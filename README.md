@@ -160,7 +160,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Global file finder**: search by name or pattern, use regular expressions, filter by size, type or category, and locate any result in the active pane
 - **Content search**: search text that CyberFiles has already previewed, with an explicit note about what is searched
 - **Search history**: reuse or clear recent queries
-- **Shortcut cheat sheet (?)**: the full key map, available from the toolbar and the status bar; **F1** opens About
+- **Searchable shortcuts guide (?)**: the full key map, filters by action, key or group while ignoring case and accents, and is available from the toolbar, the status bar and the tray Help menu; **F1** opens About
 - **Folder sizes**: hold the pointer over a folder to calculate its total, or request it from the column; the status-bar counters open the selection shortcuts and explain the folder total
 
 ### 🖥️ Windows Integration
@@ -177,7 +177,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Status bar detail**: folder counts, selection size, drive capacity, path length, date and time, and time zone
 
 ### 🎨 Customization
-- **3 themes**: CyberFiles (dark with a cyan accent), Gray and Light
+- **3 themes with 10 accent tints**: CyberFiles, Gray and Light, each with ten accent tints, live mini-window previews and an in-app brand mark that follows the active theme and tint
 - **Multilingual UI**: English, Spanish, German, French, Italian and Portuguese interface with one JSON catalog per language
 - **Date formats**: application style, system locale or ISO
 - **Display options**: recent-item highlighting and hidden-item styling with your own colors, image thumbnails in tooltips, optional notification banners and tooltips
@@ -186,7 +186,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Typing behavior**: choose whether the first letter typed in a pane fills the filter or jumps to the first matching name
 - **Settings search**: filter settings across every tab from a single field
 - **Factory reset**: Settings › General returns every preference, folder style, quick access entry and history to its initial value, without touching your files
-- **Welcome screen**: first-run setup for language, theme, folder style and startup behavior
+- **Welcome guide**: three-step first-run setup (Appearance, Setup, Ready) for language, theme, accent tint, folder style, startup behavior and the Explorer context menu, reopenable from Settings
 
 ---
 
@@ -196,9 +196,9 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 
 1. Download the [latest release](https://github.com/CyberGems/CyberFiles/releases/latest)
 2. Run the NSIS installer, or extract the portable ZIP and start `CyberFiles.exe`
-3. Follow the welcome screen to choose language, theme, folder style and startup behavior
+3. Follow the welcome guide to choose language, theme, accent tint, folder style, startup behavior and the Explorer context menu
 
-The installer offers a per-user or a system-wide installation; the system-wide option may ask for administrator approval. Setup is branded with the CyberFiles artwork and offers the six suite languages in a selection dialog that applies to the installer only; the app keeps its own language setting and follows Windows on first run. The final setup page offers to run CyberFiles as soon as setup finishes. When the Microsoft Edge WebView2 Evergreen Runtime is missing, setup downloads its bootstrapper, so an internet connection is needed during installation.
+The installer offers a per-user or a system-wide installation; the system-wide option may ask for administrator approval. Setup is branded with the CyberFiles artwork and offers the six suite languages in a selection dialog that applies to the installer only; the app keeps its own language setting and follows Windows on first run. A localized Startup options page offers to launch CyberFiles with Windows, mirroring an existing entry on reinstall. The final setup page offers to run CyberFiles as soon as setup finishes. When the Microsoft Edge WebView2 Evergreen Runtime is missing, setup downloads its bootstrapper, so an internet connection is needed during installation.
 
 The release assets include `SHA256SUMS.txt` with checksums for both packages, so you can verify a download before running it.
 
@@ -241,7 +241,7 @@ CyberFiles opens on **This PC**, showing drives and common Windows folders inste
 
 1. Select a drive or folder to start browsing; the sidebar holds locations, not files.
 2. Use `Tab` to switch between panes and `F5` to copy the selection to the opposite one.
-3. Press `?` for the full shortcut cheat sheet, `F1` for About, or `Ctrl+L` to hide the locations panel.
+3. Press `?` for the searchable shortcuts guide, `F1` for About, or `Ctrl+L` to hide the locations panel.
 
 Layout choices are saved on this device and large folders load progressively as you scroll. Opening a sidebar location in a new tab is enabled by default and can be changed in **Settings**.
 
