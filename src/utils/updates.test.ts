@@ -266,6 +266,52 @@ test('sanitized notes do not keep runs of blank lines', () => {
   assert.equal(notes, 'First.\n\nSecond.');
 });
 
+test('the install notice is removed with the template info badge in both languages', () => {
+  const english = [
+    '## 📁 CyberFiles v0.15.0: Release Notes',
+    '### ✨ Key Features & Highlights',
+    '- A real bullet.',
+    '---',
+    '### ℹ️ Before you install',
+    '- English SmartScreen notice.',
+    '---',
+    '### 📦 Downloads & Packages',
+    '- setup.exe',
+  ].join('\n');
+  const sanitized = sanitizeReleaseNotes(english);
+  assert.ok(sanitized.includes('A real bullet.'));
+  assert.equal(sanitized.includes('Before you install'), false);
+  assert.equal(sanitized.includes('English SmartScreen notice.'), false);
+  assert.equal(sanitized.endsWith('---'), false);
+
+  const bilingual = [
+    '## 📁 CyberFiles v0.15.0: Release Notes',
+    '### ✨ Key Features & Highlights',
+    '- A real bullet.',
+    '### ℹ️ Before you install',
+    '- English SmartScreen notice.',
+    '<details>',
+    '<summary>🇪🇸 Ver notas de la versión en Español</summary>',
+    '### ✨ Novedades destacadas',
+    '- Viñeta real.',
+    '### ℹ️ Antes de instalar',
+    '- Aviso de SmartScreen en español.',
+    '</details>',
+  ].join('\n');
+
+  const spanish = extractLocalizedReleaseNotes(bilingual, 'es');
+  assert.ok(spanish.includes('Viñeta real.'));
+  assert.equal(spanish.includes('Antes de instalar'), false);
+  assert.equal(spanish.includes('SmartScreen'), false);
+
+  const englishOnly = extractLocalizedReleaseNotes(bilingual, 'en');
+  assert.ok(englishOnly.includes('A real bullet.'));
+  assert.equal(englishOnly.includes('Before you install'), false);
+  assert.equal(englishOnly.includes('SmartScreen'), false);
+  assert.equal(englishOnly.includes('Viñeta real.'), false);
+  assert.equal(englishOnly.endsWith('---'), false);
+});
+
 test('the Spanish block survives the English sanitizer only when asked for', () => {
   const body = [
     'English note.',
