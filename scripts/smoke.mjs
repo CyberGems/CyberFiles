@@ -565,3 +565,55 @@ if (trayShortcutSmoke.length) {
   process.exit(1);
 }
 console.log('SMOKE PASS tray Help opens the keyboard shortcuts modal');
+
+// Renderer isolation: the CSP must stay set and the opener must stay scoped.
+// `csp: null` and `opener:default` both meant any compromised renderer could
+// open any URL, so a regression back to either fails here instead of at the
+// next security audit. The check reads the config it guards: an empty CSP or
+// a missing capability file is a failure, not a pass.
+const securitySmoke = [];
+const tauriConfig = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+const csp = tauriConfig.app?.security?.csp;
+if (typeof csp !== 'string' || !csp.trim()) {
+  securitySmoke.push('src-tauri/tauri.conf.json app.security.csp is missing or empty');
+} else {
+  if (!/default-src\s+'self'/.test(csp)) securitySmoke.push('CSP has no default-src \'self\'');
+  if (!/script-src\s+'self'/.test(csp)) securitySmoke.push('CSP has no script-src \'self\'');
+  if (/'unsafe-eval'/.test(csp)) securitySmoke.push('CSP allows \'unsafe-eval\'');
+  if (!/asset:\s+http:\/\/asset\.localhost/.test(csp)) securitySmoke.push('CSP does not allow the asset protocol for previews');
+  if (!/frame-src[^;]*asset:/.test(csp)) securitySmoke.push('CSP frame-src does not allow the asset protocol for PDF previews');
+}
+for (const capability of ['default', 'tray']) {
+  const file = `src-tauri/capabilities/${capability}.json`;
+  if (!fs.existsSync(file)) {
+    securitySmoke.push(`${file} is missing`);
+    continue;
+  }
+  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const permissions = parsed.permissions ?? [];
+  if (permissions.includes('opener:default')) {
+    securitySmoke.push(`${file} still grants opener:default, which allows any URL`);
+  }
+  const opener = permissions.find(
+    (permission) => permission && typeof permission === 'object' && permission.identifier === 'opener:allow-open-url',
+  );
+  if (!opener || !Array.isArray(opener.allow) || opener.allow.length === 0) {
+    securitySmoke.push(`${file} has no scoped opener:allow-open-url permission`);
+    continue;
+  }
+  for (const entry of opener.allow) {
+    if (typeof entry?.url !== 'string' || !entry.url.startsWith('https://')) {
+      securitySmoke.push(`${file} opener scope entry is not an https URL: ${JSON.stringify(entry)}`);
+    }
+    if (entry?.url?.endsWith('**') && entry.url.includes('://*')) {
+      securitySmoke.push(`${file} opener scope is a wildcard host: ${entry.url}`);
+    }
+  }
+  if (parsed.windows.includes('*')) securitySmoke.push(`${file} grants all windows`);
+}
+if (securitySmoke.length) {
+  console.error('SMOKE FAIL renderer isolation (CSP / opener scope):');
+  for (const problem of securitySmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS CSP is set and the opener is scoped to the app hosts');
