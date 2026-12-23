@@ -617,3 +617,32 @@ if (securitySmoke.length) {
   process.exit(1);
 }
 console.log('SMOKE PASS CSP is set and the opener is scoped to the app hosts');
+
+// Release gate: the release workflow must land as a draft and re-assert
+// that state before the updater manifest is published. A `draft: false`
+// here would ship every tag unreviewed, and publishing the manifest first
+// would point the updater at a release nobody reviewed.
+const releaseSmoke = [];
+const releaseWorkflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
+const publishIndex = releaseWorkflow.indexOf('- name: Publish GitHub release');
+const guardIndex = releaseWorkflow.indexOf('- name: Force draft state');
+const manifestIndex = releaseWorkflow.indexOf('- name: Publish the updater manifest');
+if (publishIndex === -1) {
+  releaseSmoke.push('.github/workflows/release.yml has no "Publish GitHub release" step');
+} else if (!/draft:\s*true/.test(releaseWorkflow.slice(publishIndex, publishIndex + 400))) {
+  releaseSmoke.push('the "Publish GitHub release" step does not set draft: true');
+}
+if (guardIndex === -1) {
+  releaseSmoke.push('the release workflow has no "Force draft state" guard');
+} else if (!/gh release edit .*--draft/.test(releaseWorkflow.slice(guardIndex, guardIndex + 600))) {
+  releaseSmoke.push('the draft guard does not re-assert the state with `gh release edit --draft`');
+}
+if (guardIndex !== -1 && manifestIndex !== -1 && guardIndex > manifestIndex) {
+  releaseSmoke.push('the updater manifest is published before the draft guard');
+}
+if (releaseSmoke.length) {
+  console.error('SMOKE FAIL release gate (draft state):');
+  for (const problem of releaseSmoke) console.error(` - ${problem}`);
+  process.exit(1);
+}
+console.log('SMOKE PASS release lands as a draft and is re-asserted before the updater manifest');
