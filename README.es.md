@@ -160,7 +160,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 - **Buscador global de archivos**: busca por nombre o patrón, usa expresiones regulares, filtra por tamaño, tipo o categoría y localiza cualquier resultado en el panel activo
 - **Búsqueda en contenido**: busca texto que CyberFiles ya haya previsualizado, con una nota explícita sobre qué se busca
 - **Historial de búsquedas**: reutiliza o borra consultas recientes
-- **Chuleta de atajos (?)**: el mapa de teclas completo, disponible desde la barra de herramientas y la barra de estado; **F1** abre Acerca de
+- **Guía de atajos con búsqueda (?)**: el mapa de teclas completo, filtra por acción, tecla o grupo sin distinguir mayúsculas ni acentos, y está disponible desde la barra de herramientas, la barra de estado y el menú Ayuda de la bandeja; **F1** abre Acerca de
 - **Tamaño de carpetas**: mantén el puntero sobre una carpeta para calcular su total, o pídelo desde la columna; los contadores de la barra de estado abren los atajos de selección y explican el total de la carpeta
 
 ### 🖥️ Integración con Windows
@@ -177,7 +177,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 - **Detalle en la barra de estado**: recuentos de carpetas, tamaño de la selección, capacidad de la unidad, longitud de la ruta, fecha, hora y zona horaria
 
 ### 🎨 Personalización
-- **3 temas**: CyberFiles (oscuro con acento cian), Gris y Claro
+- **3 temas con 10 tintes de acento**: CyberFiles, Gris y Claro, cada uno con diez tintes de acento, vistas previas en vivo en miniatura y una marca de la app que sigue el tema y el tinte activos
 - **Interfaz multilingüe**: interfaz en inglés, español, alemán, francés, italiano y portugués con un catálogo JSON por idioma
 - **Formatos de fecha**: estilo de la aplicación, configuración regional del sistema o ISO
 - **Opciones de visualización**: resaltado de elementos recientes y estilo de elementos ocultos con tus propios colores, miniaturas de imágenes en tooltips, avisos y tooltips opcionales
@@ -186,7 +186,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 - **Comportamiento al escribir**: elige si la primera letra escrita en un panel rellena el filtro o salta al primer nombre que coincide
 - **Búsqueda en la configuración**: filtra los ajustes de todas las pestañas desde un solo campo
 - **Restablecimiento de fábrica**: Configuración › General devuelve cada preferencia, estilo de carpeta, acceso rápido e historial a su valor inicial, sin tocar tus archivos
-- **Pantalla de bienvenida**: configuración inicial de idioma, tema, estilo de carpetas y comportamiento al iniciar
+- **Guía de bienvenida**: configuración inicial de tres pasos (Apariencia, Configuración y Listo) para idioma, tema, tinte de acento, estilo de carpetas, comportamiento al iniciar y menú contextual del Explorador, reabrible desde Configuración
 
 ---
 
@@ -196,9 +196,9 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 
 1. Descarga la [última versión](https://github.com/CyberGems/CyberFiles/releases/latest)
 2. Ejecuta el instalador NSIS, o extrae el ZIP portable y abre `CyberFiles.exe`
-3. Sigue la pantalla de bienvenida para elegir idioma, tema, estilo de carpetas y comportamiento al iniciar
+3. Sigue la guía de bienvenida para elegir idioma, tema, tinte de acento, estilo de carpetas, comportamiento al iniciar y menú contextual del Explorador
 
-El instalador ofrece una instalación por usuario o para todo el sistema; la opción para todo el sistema puede pedir aprobación de administrador. El instalador usa la ilustración de CyberFiles y ofrece los seis idiomas de la suite en un diálogo de selección que solo se aplica al instalador; la app conserva su propio ajuste de idioma y sigue Windows en el primer inicio. Si falta el entorno Microsoft Edge WebView2 Evergreen Runtime, el instalador descarga su bootstrapper, por lo que necesitas conexión a internet durante la instalación.
+El instalador ofrece una instalación por usuario o para todo el sistema; la opción para todo el sistema puede pedir aprobación de administrador. El instalador usa la ilustración de CyberFiles y ofrece los seis idiomas de la suite en un diálogo de selección que solo se aplica al instalador; la app conserva su propio ajuste de idioma y sigue Windows en el primer inicio. Una página localizada de Opciones de inicio ofrece iniciar CyberFiles con Windows y refleja una entrada existente al reinstalar. La página final de instalación ofrece ejecutar CyberFiles en cuanto termine. Si falta el entorno Microsoft Edge WebView2 Evergreen Runtime, el instalador descarga su bootstrapper, por lo que necesitas conexión a internet durante la instalación.
 
 Los archivos de la versión incluyen `SHA256SUMS.txt` con las sumas de comprobación de ambos paquetes, para que puedas verificar una descarga antes de ejecutarla.
 
@@ -241,7 +241,7 @@ CyberFiles se abre en **Este equipo**, mostrando unidades y carpetas habituales 
 
 1. Selecciona una unidad o carpeta para empezar a navegar; la barra lateral contiene ubicaciones, no archivos.
 2. Usa `Tab` para cambiar entre paneles y `F5` para copiar la selección al panel opuesto.
-3. Pulsa `?` para ver la hoja de atajos completa, `F1` para Acerca de o `Ctrl+L` para ocultar el panel de ubicaciones.
+3. Pulsa `?` para abrir la guía de atajos con búsqueda, `F1` para Acerca de o `Ctrl+L` para ocultar el panel de ubicaciones.
 
 Las preferencias de diseño se guardan en este equipo y las carpetas grandes se cargan progresivamente al desplazarte. Abrir una ubicación de la barra lateral en una pestaña nueva está activado por defecto y se puede cambiar en **Configuración**.
 
