@@ -179,7 +179,7 @@
     "issuesTooltip": "Problemas y sugerencias",
     "releasesTooltip": "Versiones e instaladores",
     "donateTooltip": "Donar a CyberGems",
-    "copyDiagnostics": "Copiar información de diagnóstico",
+    "copyDiagnostics": "Copiar info de diagnóstico",
     "diagnosticsCopied": "Información copiada",
     "copyFailed": "No se pudo copiar la información de diagnóstico.",
     "linkFailed": "No se pudo abrir el enlace."

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type P
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { BookOpen, Bug, ChevronRight, Gem, Globe, Heart, HelpCircle, Info, Keyboard, Minus, MoreHorizontal, Pin, Power, RefreshCw, ScrollText, Search, Settings, Star, X } from 'lucide-react';
+import { BookOpen, Bug, ChevronRight, ClipboardCopy, Gem, Globe, Heart, HelpCircle, Info, Keyboard, Minus, MoreHorizontal, Pin, Power, RefreshCw, ScrollText, Search, Settings, Star, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
 import { HELP_URLS } from '../utils/helpLinks';
+import { copyDiagnosticInfo } from '../utils/diagnostics';
 import { dismissAllTooltips, Tooltip } from './Tooltip';
 import { TitleBarUpdateButton } from './TitleBarUpdateButton';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
@@ -433,6 +434,15 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
                     >
                       <Bug className="h-4 w-4" />
                       <span className="flex-1">{t.trayMenu.issues}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => { void copyDiagnosticInfo(language); })}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <ClipboardCopy className="h-4 w-4" />
+                      <span className="flex-1">{t.about.copyDiagnostics}</span>
                     </button>
                     <div role="separator" className={MENU_DIVIDER_CLASS} />
                     <button

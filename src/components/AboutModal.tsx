@@ -3,10 +3,10 @@ import { useGitHubStar } from '../useGitHubStar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BookOpen, Bug, Check, ClipboardCopy, Gem, Github, Star, Heart, RefreshCw, Tag, X } from 'lucide-react';
-import { getTauriVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useLanguage } from '../locales/LanguageContext';
 import { isTauriDesktop } from '../utils/nativeFileSystem';
+import { collectDiagnostics } from '../utils/diagnostics';
 import { CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS } from '../tray/suiteApps';
 import { Tooltip } from './Tooltip';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
@@ -53,21 +53,6 @@ function pickSuiteApps() {
     if (app) picks.push(app);
   }
   return picks;
-}
-
-function collectDiagnostics(language: string): Promise<string> {
-  const lines = [`CyberFiles ${__APP_VERSION__}`];
-  return getTauriVersion()
-    .then(version => { lines.push(`Tauri: ${version}`); })
-    .catch(() => { /* The browser build has no Tauri runtime to report. */ })
-    .then(() => {
-      const chrome = /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1];
-      if (chrome) lines.push(`WebView: Chromium ${chrome}`);
-      const windowsRelease = /Windows NT ([\d.]+)/.exec(navigator.userAgent)?.[1];
-      lines.push(`OS: ${windowsRelease ? `Windows ${windowsRelease}` : navigator.platform || 'unknown'}`);
-      lines.push(`Locale: ${language}`);
-      return lines.join('\n');
-    });
 }
 
 export function AboutModal({ isOpen, updateNoticeOpen, autoCheckToken, onClose, onNotify, onUpdateAvailable }: AboutModalProps) {
