@@ -87,6 +87,7 @@ struct GlobalShortcutState {
 
 const APP_IDENTIFIER: &str = "com.cybergems.cyberfiles";
 const INSTANCE_PREFERENCES_FILE: &str = "cyberfiles-instance-preferences.json";
+const SUITE_PREFERENCES_FILE: &str = "cyberfiles-suite-preferences.json";
 const ONBOARDING_STATE_FILE: &str = "cyberfiles-onboarding.json";
 const PORTABLE_MODE_MARKER: &str = "portable.mode";
 const PORTABLE_DATA_DIRECTORY: &str = "CyberFiles_Data";
@@ -550,6 +551,110 @@ impl Drop for SingleInstanceGuard {
 
 fn startup_instance_preferences_path() -> Result<PathBuf, String> {
     resolve_app_config_directory().map(|directory| directory.join(INSTANCE_PREFERENCES_FILE))
+}
+
+#[derive(Clone, Deserialize, Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct SuitePreferences {
+    /// Whether the tray "More from CyberGems" suite entry and flyout are shown.
+    /// Defaults to true: only an explicit `false` in the stored file hides them.
+    #[serde(default = "suite_recommendations_default")]
+    show_suite_recommendations: bool,
+}
+
+impl Default for SuitePreferences {
+    fn default() -> Self {
+        Self {
+            show_suite_recommendations: true,
+        }
+    }
+}
+
+fn suite_recommendations_default() -> bool {
+    true
+}
+
+struct SuitePreferencesState {
+    preferences: Mutex<SuitePreferences>,
+    config_path: PathBuf,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SuitePreferencesStatus {
+    show_suite_recommendations: bool,
+}
+
+fn load_suite_preferences(path: &Path) -> SuitePreferences {
+    fs::read(path)
+        .ok()
+        .and_then(|contents| serde_json::from_slice(&contents).ok())
+        .unwrap_or_default()
+}
+
+fn save_suite_preferences(path: &Path, preferences: &SuitePreferences) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or("Suite preference path has no parent directory")?;
+    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let contents = serde_json::to_vec(preferences).map_err(|error| error.to_string())?;
+    fs::write(path, contents).map_err(|error| error.to_string())
+}
+
+fn startup_suite_preferences_path() -> Result<PathBuf, String> {
+    resolve_app_config_directory().map(|directory| directory.join(SUITE_PREFERENCES_FILE))
+}
+
+#[tauri::command]
+fn get_suite_preferences(app: tauri::AppHandle) -> Result<SuitePreferencesStatus, String> {
+    let state = app
+        .try_state::<SuitePreferencesState>()
+        .ok_or_else(|| "CyberFiles suite preferences state is not ready".to_string())?;
+    state
+        .preferences
+        .lock()
+        .map(|preferences| SuitePreferencesStatus {
+            show_suite_recommendations: preferences.show_suite_recommendations,
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn set_suite_preferences(
+    show_suite_recommendations: bool,
+    app: tauri::AppHandle,
+) -> Result<SuitePreferencesStatus, String> {
+    let state = app
+        .try_state::<SuitePreferencesState>()
+        .ok_or_else(|| "CyberFiles suite preferences state is not ready".to_string())?;
+    let next_preferences = SuitePreferences {
+        show_suite_recommendations,
+    };
+    save_suite_preferences(&state.config_path, &next_preferences)?;
+    let mut preferences = state
+        .preferences
+        .lock()
+        .map_err(|error| error.to_string())?;
+    *preferences = next_preferences;
+    Ok(SuitePreferencesStatus {
+        show_suite_recommendations,
+    })
+}
+
+/// Open a suite URL in the default browser. Only http/https URLs are
+/// accepted, so a tampered manifest or caller cannot trigger a scheme
+/// handler (file:, ms-settings:, javascript:, ...).
+#[tauri::command]
+fn open_suite_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let scheme = url
+        .split_once("://")
+        .map(|(scheme, _)| scheme.to_ascii_lowercase());
+    if !matches!(scheme.as_deref(), Some("http") | Some("https")) {
+        return Err("Suite URLs must use http or https".to_string());
+    }
+    tauri_plugin_opener::OpenerExt::opener(&app)
+        .open_url(&url, None::<&str>)
+        .map_err(|error| error.to_string())
 }
 
 const RECOVERY_SNAPSHOT_FILE: &str = "cyberfiles-recovery.json";
@@ -1053,6 +1158,18 @@ fn reset_app_preferences(app: tauri::AppHandle) -> Result<(), String> {
     let instance_defaults = InstancePreferences::default();
     save_instance_preferences(&instance_state.config_path, &instance_defaults)?;
     *instance_preferences = instance_defaults;
+    drop(instance_preferences);
+
+    let suite_state = app
+        .try_state::<SuitePreferencesState>()
+        .ok_or_else(|| "CyberFiles suite preferences state is not ready".to_string())?;
+    let mut suite_preferences = suite_state
+        .preferences
+        .lock()
+        .map_err(|error| error.to_string())?;
+    let suite_defaults = SuitePreferences::default();
+    save_suite_preferences(&suite_state.config_path, &suite_defaults)?;
+    *suite_preferences = suite_defaults;
     Ok(())
 }
 
@@ -7427,6 +7544,8 @@ struct TrayMenuSnapshot {
     version: &'static str,
     flyout_side: &'static str,
     vertical_align: &'static str,
+    /// Whether the tray "More from CyberGems" suite entry and flyout are shown.
+    show_suite_recommendations: bool,
 }
 
 #[tauri::command]
@@ -7452,6 +7571,14 @@ fn get_tray_menu_state(app: tauri::AppHandle) -> TrayMenuSnapshot {
         _ => "hidden",
     };
     let (flyout_side, vertical_align) = apply_tray_menu_geometry(&app);
+    let show_suite_recommendations = match app.try_state::<SuitePreferencesState>() {
+        Some(state) => state
+            .preferences
+            .lock()
+            .map(|preferences| preferences.show_suite_recommendations)
+            .unwrap_or(true),
+        None => true,
+    };
     TrayMenuSnapshot {
         window_state,
         hotkey,
@@ -7459,6 +7586,7 @@ fn get_tray_menu_state(app: tauri::AppHandle) -> TrayMenuSnapshot {
         version: env!("CARGO_PKG_VERSION"),
         flyout_side,
         vertical_align,
+        show_suite_recommendations,
     }
 }
 
@@ -11615,6 +11743,10 @@ fn main() {
     let shortcut_preferences = load_global_shortcut_preferences(&shortcut_config_path);
     let shortcut_preferences_for_setup = shortcut_preferences.clone();
 
+    let suite_config_path = startup_suite_preferences_path()
+        .expect("Could not locate CyberFiles suite preferences");
+    let suite_preferences = load_suite_preferences(&suite_config_path);
+
     tauri::Builder::default()
         .manage(InstancePreferencesState {
             preferences: Mutex::new(instance_preferences),
@@ -11624,6 +11756,10 @@ fn main() {
             preferences: Mutex::new(shortcut_preferences),
             registered: Mutex::new(None),
             config_path: shortcut_config_path,
+        })
+        .manage(SuitePreferencesState {
+            preferences: Mutex::new(suite_preferences),
+            config_path: suite_config_path,
         })
         .manage(TrayMenuState {
             // The tray can open before the main window has mounted, so it starts
@@ -11913,6 +12049,9 @@ fn main() {
             set_global_shortcut_settings,
             get_instance_preferences,
             set_instance_preferences,
+            get_suite_preferences,
+            set_suite_preferences,
+            open_suite_url,
             get_onboarding_completed,
             set_onboarding_completed,
             mark_tray_pin_tip_seen,

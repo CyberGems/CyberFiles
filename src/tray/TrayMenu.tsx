@@ -9,6 +9,7 @@ import {
   Bug,
   ChevronRight,
   Clock,
+  Diamond,
   Eye,
   EyeOff,
   FolderOpen,
@@ -30,7 +31,7 @@ import { translations, type Language } from '../locales/translations';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from '../locales/languages';
 import { DEFAULT_TINT, TINT_STORAGE_KEY, applyTrayTint, normalizeTintId, type ThemeMode, type TintId } from '../themes/tints';
 import { NETWORK_PATH, RECENT_PATH, SYSTEM_HOME_PATH } from '../types';
-import { CYBERFILES_REPO, CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS } from './suiteApps';
+import { CYBERFILES_REPO, CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS, type SuiteApp, type SuiteManifest } from './suiteApps';
 import { BrandIcon } from '../components/BrandIcon';
 import './tray.css';
 
@@ -46,6 +47,42 @@ interface TrayMenuSnapshot {
   version: string;
   flyoutSide?: TrayFlyoutSide;
   verticalAlign?: TrayVerticalAlign;
+  showSuiteRecommendations?: boolean;
+}
+
+function isSuiteHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function parseSuiteManifest(value: unknown): SuiteApp[] | null {
+  if (!value || typeof value !== 'object') return null;
+  const apps = (value as SuiteManifest).apps;
+  if (!Array.isArray(apps)) return null;
+  const parsed: SuiteApp[] = [];
+  for (const app of apps) {
+    if (!app || typeof app !== 'object') return null;
+    const { slug, name, site } = app as SuiteManifest['apps'][number];
+    if (typeof slug !== 'string' || !slug || typeof name !== 'string' || !name
+      || typeof site !== 'string' || !isSuiteHttpUrl(site)) return null;
+    parsed.push({ slug, name, site });
+  }
+  return parsed.length > 0 ? parsed : null;
+}
+
+async function loadSuiteApps(signal: AbortSignal): Promise<SuiteApp[]> {
+  try {
+    const response = await fetch('/suite/suite.json', { signal });
+    if (!response.ok) return SUITE_APPS;
+    const manifest = await response.json() as SuiteManifest;
+    return parseSuiteManifest(manifest) ?? SUITE_APPS;
+  } catch {
+    return SUITE_APPS;
+  }
 }
 
 interface TrayFolderShortcut {
@@ -64,6 +101,7 @@ const INITIAL_SNAPSHOT: TrayMenuSnapshot = {
   version: __APP_VERSION__,
   flyoutSide: 'left',
   verticalAlign: 'bottom',
+  showSuiteRecommendations: true,
 };
 
 const HELP_URLS = {
@@ -167,6 +205,8 @@ export function TrayMenu() {
   const [activeFlyout, setActiveFlyout] = useState<TrayFlyoutId | null>(null);
   const [pinnedFolders, setPinnedFolders] = useState<TrayFolderShortcut[]>([]);
   const [recentFolders, setRecentFolders] = useState<TrayFolderShortcut[]>([]);
+  const [suiteApps, setSuiteApps] = useState<SuiteApp[]>(SUITE_APPS);
+  const [brokenSuiteIcons, setBrokenSuiteIcons] = useState<ReadonlySet<string>>(() => new Set());
   const activeFlyoutRef = useRef<TrayFlyoutId | null>(null);
   activeFlyoutRef.current = activeFlyout;
   const stageVisibleRef = useRef(false);
@@ -204,6 +244,25 @@ export function TrayMenu() {
     : snapshot.windowState === 'minimized'
       ? 'is-minimized'
       : 'is-hidden';
+  const showSuiteRecommendations = snapshot.showSuiteRecommendations !== false;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSuiteApps(controller.signal).then(apps => {
+      if (!controller.signal.aborted) setSuiteApps(apps);
+    });
+    return () => controller.abort();
+  }, []);
+
+  const openSuiteUrl = (url: string) => {
+    cancelFlyoutTimers();
+    void invoke('open_suite_url', { url }).catch(error => {
+      console.error('open_suite_url failed:', error);
+    });
+    window.setTimeout(() => {
+      void invoke('hide_tray_menu').catch(() => {});
+    }, 250);
+  };
 
   const cancelFlyoutTimers = useCallback(() => {
     if (flyoutTimersRef.current.open !== null) window.clearTimeout(flyoutTimersRef.current.open);
@@ -600,6 +659,7 @@ export function TrayMenu() {
               <span className="tray-item-label">{t.help}</span>
               <span className="tray-nav-arrow"><ChevronRight size={14} /></span>
             </button>
+            {showSuiteRecommendations && (
             <button
               ref={suiteTriggerRef}
               type="button"
@@ -621,6 +681,7 @@ export function TrayMenu() {
               <span className="tray-item-label">{t.suite}</span>
               <span className="tray-nav-arrow"><ChevronRight size={14} /></span>
             </button>
+            )}
           </div>
 
           <div className="tray-divider" />
@@ -780,6 +841,7 @@ export function TrayMenu() {
           </div>
 
           {/* Suite flyout */}
+          {showSuiteRecommendations && (
           <div
             ref={suiteFlyoutRef}
             id="flyout-suite"
@@ -794,7 +856,7 @@ export function TrayMenu() {
                 type="button"
                 className="tray-brand-link"
                 aria-label="CyberGems"
-                onClick={() => openExternal(CYBERGEMS_SITE)}
+                onClick={() => openSuiteUrl(CYBERGEMS_SITE)}
               >
                 <img className="tray-brand-mark" src="/cybergems-logo.svg" alt="" />
                 <span className="tray-brand-name">CyberGems</span>
@@ -804,16 +866,27 @@ export function TrayMenu() {
             <div className="tray-divider" />
 
             <div className="tray-group tray-suite-list">
-              {SUITE_APPS.map(app => (
+              {suiteApps.map(app => (
                 <button
                   key={app.slug}
                   type="button"
                   role="menuitem"
                   className="tray-item tray-suite-item"
-                  onClick={() => openExternal(app.site)}
+                  onClick={() => openSuiteUrl(app.site)}
                 >
                   <span className="tray-suite-icon">
-                    <img src={`/suite/${app.slug}.png`} alt="" />
+                    {brokenSuiteIcons.has(app.slug)
+                      ? <Diamond size={14} aria-hidden="true" />
+                      : <img
+                          src={`/suite/${app.slug}.png`}
+                          alt=""
+                          onError={() => setBrokenSuiteIcons(prev => {
+                            if (prev.has(app.slug)) return prev;
+                            const next = new Set(prev);
+                            next.add(app.slug);
+                            return next;
+                          })}
+                        />}
                   </span>
                   <span className="tray-suite-copy">
                     <span className="tray-suite-name">{app.name}</span>
@@ -830,13 +903,14 @@ export function TrayMenu() {
                 type="button"
                 role="menuitem"
                 className="tray-item tray-suite-all-btn"
-                onClick={() => openExternal(CYBERGEMS_APPS)}
+                onClick={() => openSuiteUrl(CYBERGEMS_APPS)}
               >
                 <span className="tray-item-icon"><ArrowRight size={13} /></span>
                 <span className="tray-item-label">{t.suiteAll}</span>
               </button>
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>

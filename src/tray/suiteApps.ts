@@ -14,6 +14,18 @@ export interface SuiteApp {
   site: string;
 }
 
+export interface SuiteManifestApp extends SuiteApp {
+  repo?: string;
+  wiki?: string;
+  tagline?: Record<string, string>;
+}
+
+export interface SuiteManifest {
+  updated?: string;
+  count?: number;
+  apps: SuiteManifestApp[];
+}
+
 export const SUITE_UPDATED = '2026-10-24';
 
 export const SUITE_APPS: SuiteApp[] = [
