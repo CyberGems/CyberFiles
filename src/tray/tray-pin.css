@@ -10,9 +10,10 @@
   --pin-accent-light: #67e8f9;
   --pin-accent-rgb: 34, 211, 238;
   --pin-accent-dim: rgba(34, 211, 238, 0.16);
+  --pin-primary-fill: #158191;
   --pin-text: #e8f6ff;
   --pin-text-sub: #9fb4c9;
-  --pin-text-on-accent: #04131a;
+  --pin-text-on-accent: #ffffff;
   --pin-check-bg: #080d16;
 }
 
@@ -27,9 +28,10 @@
   --pin-accent-light: #e2e8f0;
   --pin-accent-rgb: 203, 213, 225;
   --pin-accent-dim: rgba(203, 213, 225, 0.16);
+  --pin-primary-fill: #72777e;
   --pin-text: #f1f3f6;
   --pin-text-sub: #a6adb8;
-  --pin-text-on-accent: #121418;
+  --pin-text-on-accent: #ffffff;
   --pin-check-bg: #121418;
 }
 
@@ -44,6 +46,7 @@
   --pin-accent-light: #0e7490;
   --pin-accent-rgb: 8, 145, 178;
   --pin-accent-dim: rgba(8, 145, 178, 0.12);
+  --pin-primary-fill: #0e7490;
   --pin-text: #0f172a;
   --pin-text-sub: #475569;
   --pin-text-on-accent: #ffffff;
@@ -501,8 +504,8 @@ body {
 }
 
 .pin-check-input:checked + .pin-check-box {
-  background: var(--pin-accent);
-  border-color: var(--pin-accent);
+  background: var(--pin-primary-fill, var(--pin-accent));
+  border-color: var(--pin-primary-fill, var(--pin-accent));
 }
 
 .pin-check-input:checked + .pin-check-box svg {
@@ -554,8 +557,8 @@ body {
 }
 
 .pin-btn-primary {
-  background: var(--pin-accent);
-  border-color: var(--pin-accent);
+  background: var(--pin-primary-fill, var(--pin-accent));
+  border-color: var(--pin-primary-fill, var(--pin-accent));
   color: var(--pin-text-on-accent);
 }
 

@@ -276,6 +276,23 @@ export function applyTrayTint(target: StyleTarget, tintId: unknown, theme: Theme
   applyBrandTokens(target, tint.id, theme, 'var(--tray-text-hi)');
 }
 
+/** Keep the accent hue, darkening only as far as white foreground ink requires. */
+export function withReadableWhiteText(hex: string): string {
+  const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
+  for (let step = 100; step >= 0; step -= 1) {
+    const rgb = channels.map((channel) => Math.round((channel * step) / 100));
+    const linear = rgb.map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    if (1.05 / (luminance + 0.05) >= 4.5) {
+      return `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+    }
+  }
+  return '#000000';
+}
+
 export function applyPinTint(target: StyleTarget, tintId: unknown, theme: ThemeMode): void {
   const tint = getTint(tintId);
   const tokens = theme === 'light' ? tint.trayLight : tint.trayDark;
@@ -285,5 +302,6 @@ export function applyPinTint(target: StyleTarget, tintId: unknown, theme: ThemeM
   target.style.setProperty('--pin-accent-dim', `rgba(${tokens.accentRgb}, ${theme === 'light' ? '0.12' : '0.16'})`);
   target.style.setProperty('--pin-border', `rgba(${tokens.accentRgb}, 0.22)`);
   target.style.setProperty('--pin-border-strong', `rgba(${tokens.accentRgb}, 0.42)`);
+  target.style.setProperty('--pin-primary-fill', withReadableWhiteText(tokens.accentLight));
   applyBrandTokens(target, tint.id, theme, 'var(--pin-text)');
 }
