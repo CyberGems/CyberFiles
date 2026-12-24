@@ -10,6 +10,7 @@ import {
   applyTrayTint,
   normalizeTintId,
   previewAccentFor,
+  withReadableWhiteText,
   type StyleTarget,
   type ThemeMode,
 } from './tints.ts';
@@ -140,11 +141,41 @@ test('applyTrayTint and applyPinTint preserve tints on gray and apply silver cle
   applyPinTint(pin.target, 'violet', 'gray');
   assert.equal(pin.props.get('--pin-accent'), '#c084fc');
   assert.equal(pin.props.get('--pin-accent-light'), '#d8b4fe');
+  assert.equal(pin.props.get('--pin-primary-fill'), '#8e62ba');
   assert.equal(pin.props.get('--brand-mid'), BRAND_ICON_PALETTES.gray.violet.mid);
   assert.equal(pin.props.get('--brand-wordmark-suffix'), 'color-mix(in srgb, var(--brand-bright) 55%, var(--pin-text))');
   applyPinTint(pin.target, 'silver', 'light');
   assert.equal(pin.props.get('--pin-accent'), '#374151');
   assert.equal(pin.props.get('--pin-accent-light'), '#4b5563');
+  assert.equal(pin.props.get('--pin-primary-fill'), '#374151');
+});
+
+test('applyPinTint sets --pin-primary-fill with WCAG AA contrast against white for every tint and theme', () => {
+  const contrastAgainstWhite = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((index) => {
+      const value = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return 1.05 / (luminance + 0.05);
+  };
+
+  assert.equal(withReadableWhiteText('#0e7490'), '#0e7490');
+  assert.equal(withReadableWhiteText('#22d3ee'), '#158191');
+  assert.equal(withReadableWhiteText('#cbd5e1'), '#72777e');
+  assert.equal(withReadableWhiteText('#ffffff'), '#757575');
+
+  const themes: ThemeMode[] = ['cyberfiles', 'gray', 'light'];
+  for (const theme of themes) {
+    for (const tintId of TINT_IDS) {
+      const { props, target } = createTarget();
+      applyPinTint(target, tintId, theme);
+      const fill = props.get('--pin-primary-fill');
+      assert.ok(fill && /^#[0-9a-f]{6}$/.test(fill), `Expected hex --pin-primary-fill for ${theme}/${tintId}, got ${fill}`);
+      const ratio = contrastAgainstWhite(fill);
+      assert.ok(ratio >= 4.5, `Expected ${theme}/${tintId} fill ${fill} contrast >= 4.5, got ${ratio.toFixed(2)}`);
+    }
+  }
 });
 
 test('BRAND_ICON_PALETTES defines every theme and tint and keeps gray silver monochrome', () => {
