@@ -38,6 +38,10 @@ interface InstancePreferencesState {
   supported?: boolean;
 }
 
+interface SuitePreferencesState {
+  showSuiteRecommendations: boolean;
+}
+
 interface SettingsModalProps {
   isOpen: boolean;
   updateNotifications: boolean;
@@ -469,6 +473,9 @@ export function SettingsModal({
   const [folderExceptionStatusMessage, setFolderExceptionStatusMessage] = useState<string | null>(null);
   const folderExceptionsImportInputRef = useRef<HTMLInputElement>(null);
   const [startMinimizedOnStartup, setStartMinimizedOnStartup] = useState(true);
+  const [internalSuitePreferences, setInternalSuitePreferences] = useState<SuitePreferencesState>({ showSuiteRecommendations: true });
+  const [internalSuitePreferencesLoaded, setInternalSuitePreferencesLoaded] = useState(false);
+  const [internalSuitePreferencesError, setInternalSuitePreferencesError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -496,7 +503,15 @@ export function SettingsModal({
           .finally(() => setInternalInstancePreferencesLoaded(true));
       }
     }
-  }, [isOpen, propGlobalShortcut, propInstancePreferences, t.settings.shortcutUnavailable, t.settings.instancePreferencesUnavailable]);
+    if (!isTauriDesktop()) {
+      setInternalSuitePreferencesLoaded(true);
+    } else {
+      void invoke<SuitePreferencesState>('get_suite_preferences')
+        .then(setInternalSuitePreferences)
+        .catch(() => setInternalSuitePreferencesError(t.settings.suiteUnavailable))
+        .finally(() => setInternalSuitePreferencesLoaded(true));
+    }
+  }, [isOpen, propGlobalShortcut, propInstancePreferences, t.settings.shortcutUnavailable, t.settings.instancePreferencesUnavailable, t.settings.suiteUnavailable]);
 
   const globalShortcut = propGlobalShortcut ?? internalGlobalShortcut;
   const globalShortcutLoaded = propGlobalShortcutLoaded ?? internalGlobalShortcutLoaded;
@@ -526,6 +541,22 @@ export function SettingsModal({
     } catch {
       setInternalGlobalShortcutError(t.settings.shortcutRegisterError);
       throw new Error(t.settings.shortcutRegisterError);
+    }
+  };
+
+  const handleSuitePreferencesChange = async (showSuiteRecommendations: boolean) => {
+    if (!isTauriDesktop()) {
+      setInternalSuitePreferencesError(t.settings.suiteDesktopOnly);
+      return;
+    }
+    setInternalSuitePreferencesError(null);
+    try {
+      const saved = await invoke<SuitePreferencesState>('set_suite_preferences', { showSuiteRecommendations });
+      setInternalSuitePreferences(saved);
+      markSaved();
+    } catch {
+      setInternalSuitePreferencesError(t.settings.suiteSaveError);
+      throw new Error(t.settings.suiteSaveError);
     }
   };
 
@@ -1501,6 +1532,29 @@ export function SettingsModal({
               )}
               {instancePreferencesSupported && !instancePreferencesLoaded && (
                 <p className="mt-1 pl-6">{t.settings.instancePreferencesUnavailable}</p>
+              )}
+            </div>
+          </div>
+
+          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
+            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.suiteSection}</div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.suiteSectionDescription}</p>
+            <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={internalSuitePreferences.showSuiteRecommendations}
+                  disabled={!internalSuitePreferencesLoaded}
+                  onChange={event => void handleSuitePreferencesChange(event.target.checked).catch(() => {})}
+                  className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400 disabled:cursor-not-allowed"
+                />
+                <span>
+                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.showSuiteRecommendations}</span>
+                  <span className="mt-1 block">{t.settings.showSuiteRecommendationsDescription}</span>
+                </span>
+              </label>
+              {internalSuitePreferencesError && (
+                <p className="mt-1 pl-6 text-rose-300">{internalSuitePreferencesError}</p>
               )}
             </div>
           </div>
