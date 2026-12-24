@@ -1719,6 +1719,7 @@ export default function App() {
   }, [isSettingsOpen, refreshWindowsFolderHandlerState]);
   const [focusTabSettingsRequest, setFocusTabSettingsRequest] = useState(0);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [aboutAutoCheckToken, setAboutAutoCheckToken] = useState(0);
   /* The release the updater found. It is kept here rather than inside the window so the
      automatic check, the About window and the toast all describe the same release. */
   const [updateNotifications, setUpdateNotifications] = useState(getAutoCheckUpdates);
@@ -5645,6 +5646,11 @@ export default function App() {
     void previous?.close().catch(console.warn);
   }, []);
 
+  const requestUpdateCheck = useCallback(() => {
+    setIsAboutOpen(true);
+    setAboutAutoCheckToken(token => token + 1);
+  }, []);
+
   // The tray menu runs in its own window and asks the main window to open these.
   useEffect(() => {
     if (!isTauriDesktop()) return;
@@ -5662,11 +5668,15 @@ export default function App() {
       if (cancelled) stop();
       else stops.push(stop);
     });
+    void listen('tray-check-updates', requestUpdateCheck).then(stop => {
+      if (cancelled) stop();
+      else stops.push(stop);
+    });
     return () => {
       cancelled = true;
       stops.forEach(stop => stop());
     };
-  }, []);
+  }, [requestUpdateCheck]);
 
   const queueNativeTransfer = useCallback((kind: TransferKind, paths: string[], targetPath: string, options: { sourcePane?: 'left' | 'right'; selectionPane?: 'left' | 'right'; clipboardSequence?: number; extractionMode?: ArchiveExtractionMode; archiveName?: string; undoActionId?: string; preserveNames?: boolean } = {}) => {
     if (paths.length === 0) return;
@@ -8673,6 +8683,7 @@ export default function App() {
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        onCheckUpdates={requestUpdateCheck}
         onOpenAbout={() => setIsAboutOpen(true)}
         onExit={() => requestQuitWithUnsavedChangesRef.current(false)}
         onWindowControlError={() => showToast(t.core.windowControlFailed)}
@@ -9883,6 +9894,7 @@ export default function App() {
           <AboutModal
             isOpen={isAboutOpen}
             updateNoticeOpen={isUpdateOpen}
+            autoCheckToken={aboutAutoCheckToken}
             onClose={() => setIsAboutOpen(false)}
             onNotify={message => showToast(message)}
             onUpdateAvailable={handleUpdateAvailable}

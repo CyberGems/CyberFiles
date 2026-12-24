@@ -35,6 +35,8 @@ type UpdateStatus =
 interface AboutModalProps {
   isOpen: boolean;
   updateNoticeOpen: boolean;
+  /** Increments when the tray or the More menu asks for a manual update check. */
+  autoCheckToken: number;
   onClose: () => void;
   /** Toast channel of the main window, so a failure is reported instead of silently ignored. */
   onNotify?: (message: string) => void;
@@ -68,7 +70,7 @@ function collectDiagnostics(language: string): Promise<string> {
     });
 }
 
-export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpdateAvailable }: AboutModalProps) {
+export function AboutModal({ isOpen, updateNoticeOpen, autoCheckToken, onClose, onNotify, onUpdateAvailable }: AboutModalProps) {
   const { language, t } = useLanguage();
   const { giveStar, starState, starLabel } = useGitHubStar(() => invoke<string>('star_repository'), language);
   const [status, setStatus] = useState<UpdateStatus>({ state: 'idle' });
@@ -76,6 +78,7 @@ export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpda
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | null>(null);
+  const lastAutoCheckToken = useRef(0);
   const [suiteApps] = useState(pickSuiteApps);
 
   // The browser preview has no access to the desktop updater.
@@ -131,6 +134,12 @@ export function AboutModal({ isOpen, updateNoticeOpen, onClose, onNotify, onUpda
       setStatus({ state: 'error', message: formatUpdaterError(error) });
     }
   }, [onUpdateAvailable]);
+
+  useEffect(() => {
+    if (!isOpen || autoCheckToken <= 0 || autoCheckToken === lastAutoCheckToken.current) return;
+    lastAutoCheckToken.current = autoCheckToken;
+    void handleCheck();
+  }, [autoCheckToken, handleCheck, isOpen]);
 
   const handleCopyDiagnostics = useCallback(async () => {
     try {

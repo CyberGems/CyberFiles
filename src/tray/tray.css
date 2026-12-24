@@ -351,8 +351,8 @@
 
 .tray-flyout-slot {
   position: relative;
-  width: 260px;
-  flex: 0 0 260px;
+  width: 360px;
+  flex: 0 0 360px;
   height: 100%;
   display: flex;
   align-items: inherit;
@@ -361,7 +361,8 @@
 
 .tray-flyout {
   position: absolute;
-  left: 0;
+  left: auto;
+  right: 0;
   width: 260px;
   box-sizing: border-box;
   max-height: calc(100vh - 40px);
@@ -395,6 +396,8 @@
 }
 
 .tray-stage[data-flyout-side="right"] .tray-flyout {
+  left: 0;
+  right: auto;
   transform: translateX(-6px);
 }
 
@@ -403,6 +406,21 @@
   visibility: visible;
   pointer-events: auto;
   transform: translateX(0);
+}
+
+.tray-stage[data-flyout-side="left"] .tray-flyout.is-open,
+.tray-stage[data-flyout-side="right"] .tray-flyout.is-open {
+  transform: translateX(0);
+}
+
+.tray-flyout.tray-flyout-help {
+  width: max-content;
+  min-width: 260px;
+}
+
+.tray-flyout-help .tray-item-label {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 /* Nav rows that open a flyout submenu */
