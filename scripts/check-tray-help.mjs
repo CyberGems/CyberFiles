@@ -164,6 +164,7 @@ const EXPECTED_TRAY = [
   { type: 'item', key: 'trayMenu.faq', icon: 'HelpCircle', action: 'openExternal(HELP_URLS.faq)' },
   { type: 'item', key: 'trayMenu.changelog', icon: 'ScrollText', action: 'openExternal(HELP_URLS.changelog)' },
   { type: 'item', key: 'trayMenu.issues', icon: 'Bug', action: 'openExternal(HELP_URLS.issues)' },
+  { type: 'item', key: 'about.copyDiagnostics', icon: 'ClipboardCopy', action: 'copyDiagnosticInfo(language)' },
   { type: 'separator' },
   { type: 'item', key: 'githubStar.idle', icon: 'Star', action: "invoke('star_repository')" },
   { type: 'item', key: 'trayMenu.website', icon: 'Gem', action: 'openExternal(HELP_URLS.website)' },
@@ -181,6 +182,7 @@ const EXPECTED_MORE = [
   { type: 'item', key: 'trayMenu.faq', icon: 'HelpCircle', action: 'openExternal(HELP_URLS.faq)' },
   { type: 'item', key: 'trayMenu.changelog', icon: 'ScrollText', action: 'openExternal(HELP_URLS.changelog)' },
   { type: 'item', key: 'trayMenu.issues', icon: 'Bug', action: 'openExternal(HELP_URLS.issues)' },
+  { type: 'item', key: 'about.copyDiagnostics', icon: 'ClipboardCopy', action: 'copyDiagnosticInfo(language)' },
   { type: 'separator' },
   { type: 'item', key: 'githubStar.idle', icon: 'Star', action: "invoke('star_repository')" },
   { type: 'item', key: 'trayMenu.website', icon: 'Gem', action: 'openExternal(HELP_URLS.website)' },
@@ -341,12 +343,12 @@ if (!/#\[tauri::command\]\s*fn show_tray_pin_tip\(/.test(rustSource)
 // ── Localized names across every shipped catalog ───────────────────────
 const registry = JSON.parse(read('src/locales/languages.json'));
 const expectedLabels = {
-  en: ['Keyboard shortcuts', 'Online documentation', 'FAQ', 'Changelog', 'Report an issue', 'Star on GitHub', 'Official website', 'Donate', 'Keep visible in tray...', 'Check for updates...', 'About CyberFiles...'],
-  es: ['Atajos de teclado', 'Documentación online', 'Preguntas frecuentes', 'Registro de cambios', 'Reportar un problema', 'Dar una estrella en GitHub', 'Sitio web oficial', 'Donar', 'Mantener visible en la bandeja...', 'Buscar actualizaciones...', 'Acerca de CyberFiles...'],
-  de: ['Tastaturkürzel', 'Online-Dokumentation', 'Häufige Fragen', 'Änderungsprotokoll', 'Ein Problem melden', 'Auf GitHub mit Stern versehen', 'Offizielle Website', 'Spenden', 'Im Infobereich sichtbar halten...', 'Nach Updates suchen...', 'Über CyberFiles...'],
-  fr: ['Raccourcis clavier', 'Documentation en ligne', 'FAQ', 'Journal des modifications', 'Signaler un problème', 'Ajouter une étoile sur GitHub', 'Site officiel', 'Faire un don', 'Garder visible dans la zone de notification...', 'Rechercher des mises à jour...', 'À propos de CyberFiles...'],
-  it: ['Scorciatoie da tastiera', 'Documentazione online', 'FAQ', 'Registro modifiche', 'Segnala un problema', 'Aggiungi una stella su GitHub', 'Sito ufficiale', 'Dona', 'Mantieni visibile nell’area di notifica...', 'Controlla gli aggiornamenti...', 'Informazioni su CyberFiles...'],
-  pt: ['Atalhos de teclado', 'Documentação online', 'Perguntas frequentes', 'Registro de alterações', 'Relatar um problema', 'Adicionar uma estrela no GitHub', 'Site oficial', 'Doar', 'Manter visível na área de notificação...', 'Verificar atualizações...', 'Sobre o CyberFiles...'],
+  en: ['Keyboard shortcuts', 'Online documentation', 'FAQ', 'Changelog', 'Report an issue', 'Copy diagnostic info', 'Star on GitHub', 'Official website', 'Donate', 'Keep visible in tray...', 'Check for updates...', 'About CyberFiles...'],
+  es: ['Atajos de teclado', 'Documentación online', 'Preguntas frecuentes', 'Registro de cambios', 'Reportar un problema', 'Copiar info de diagnóstico', 'Dar una estrella en GitHub', 'Sitio web oficial', 'Donar', 'Mantener visible en la bandeja...', 'Buscar actualizaciones...', 'Acerca de CyberFiles...'],
+  de: ['Tastaturkürzel', 'Online-Dokumentation', 'Häufige Fragen', 'Änderungsprotokoll', 'Ein Problem melden', 'Diagnoseinformationen kopieren', 'Auf GitHub mit Stern versehen', 'Offizielle Website', 'Spenden', 'Im Infobereich sichtbar halten...', 'Nach Updates suchen...', 'Über CyberFiles...'],
+  fr: ['Raccourcis clavier', 'Documentation en ligne', 'FAQ', 'Journal des modifications', 'Signaler un problème', 'Copier les informations de diagnostic', 'Ajouter une étoile sur GitHub', 'Site officiel', 'Faire un don', 'Garder visible dans la zone de notification...', 'Rechercher des mises à jour...', 'À propos de CyberFiles...'],
+  it: ['Scorciatoie da tastiera', 'Documentazione online', 'FAQ', 'Registro modifiche', 'Segnala un problema', 'Copia informazioni diagnostiche', 'Aggiungi una stella su GitHub', 'Sito ufficiale', 'Dona', 'Mantieni visibile nell’area di notifica...', 'Controlla gli aggiornamenti...', 'Informazioni su CyberFiles...'],
+  pt: ['Atalhos de teclado', 'Documentação online', 'Perguntas frequentes', 'Registro de alterações', 'Relatar um problema', 'Copiar informações de diagnóstico', 'Adicionar uma estrela no GitHub', 'Site oficial', 'Doar', 'Manter visível na área de notificação...', 'Verificar atualizações...', 'Sobre o CyberFiles...'],
 };
 const labelPaths = [
   'trayMenu.shortcuts',
@@ -354,6 +356,7 @@ const labelPaths = [
   'trayMenu.faq',
   'trayMenu.changelog',
   'trayMenu.issues',
+  'about.copyDiagnostics',
   'githubStar.idle',
   'trayMenu.website',
   'trayMenu.donate',

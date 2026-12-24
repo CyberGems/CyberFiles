@@ -8,6 +8,7 @@ import {
   BookOpen,
   Bug,
   ChevronRight,
+  ClipboardCopy,
   Clock,
   Diamond,
   Eye,
@@ -30,6 +31,7 @@ import {
 import { translations, type Language } from '../locales/translations';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from '../locales/languages';
 import { HELP_URLS } from '../utils/helpLinks';
+import { copyDiagnosticInfo } from '../utils/diagnostics';
 import { DEFAULT_TINT, TINT_STORAGE_KEY, applyTrayTint, normalizeTintId, type ThemeMode, type TintId } from '../themes/tints';
 import { NETWORK_PATH, RECENT_PATH, SYSTEM_HOME_PATH } from '../types';
 import { CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS, type SuiteApp, type SuiteManifest } from './suiteApps';
@@ -808,6 +810,19 @@ export function TrayMenu() {
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.issues)}>
                 <span className="tray-item-icon"><Bug size={14} /></span>
                 <span className="tray-item-label">{t.issues}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="tray-item tray-sub-item"
+                onClick={() => {
+                  void copyDiagnosticInfo(language).finally(() => {
+                    void invoke('hide_tray_menu').catch(() => {});
+                  });
+                }}
+              >
+                <span className="tray-item-icon"><ClipboardCopy size={14} /></span>
+                <span className="tray-item-label">{catalog.about.copyDiagnostics}</span>
               </button>
               <div role="separator" className="tray-sub-sep" />
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => void invoke('hide_tray_menu').then(() => invoke('star_repository')).catch(console.error)}>
