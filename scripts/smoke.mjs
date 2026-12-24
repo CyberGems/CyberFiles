@@ -230,6 +230,10 @@ execFileSync(process.execPath, ['scripts/check-hook-dependencies.mjs'], { stdio:
 // tests/e2e/keyboard.e2e.mjs; it stays out of smoke because it needs the
 // e2e build and WebDriver, and smoke must remain fast and deterministic.
 execFileSync(process.execPath, ['scripts/check-keyboard.mjs'], { stdio: 'inherit' });
+// The suite Help standard: order, names, icons, destinations, the wide flyout
+// slot and the no-clipping CSS, checked against every shipped catalog. The
+// runtime layout measurement lives in tests/e2e/desktop.e2e.mjs.
+execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking

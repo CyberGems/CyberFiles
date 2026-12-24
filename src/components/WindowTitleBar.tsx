@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { ChevronRight, HelpCircle, Star, Globe, Info, Keyboard, Minus, MoreHorizontal, Power, Search, Settings, X } from 'lucide-react';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { BookOpen, Bug, ChevronRight, Gem, Globe, Heart, HelpCircle, Info, Keyboard, Minus, MoreHorizontal, Pin, Power, RefreshCw, ScrollText, Search, Settings, Star, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
+import { HELP_URLS } from '../utils/helpLinks';
 import { dismissAllTooltips, Tooltip } from './Tooltip';
 import { TitleBarUpdateButton } from './TitleBarUpdateButton';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
+
+const MENU_ITEM_CLASS = 'flex w-full items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
+const MENU_DIVIDER_CLASS = 'mx-2 my-1 border-t border-neutral-800';
 
 interface WindowTitleBarProps {
   showWindowControls: boolean;
@@ -13,6 +18,7 @@ interface WindowTitleBarProps {
   onOpenSearch: () => void;
   onOpenCommandPalette: () => void;
   onOpenShortcuts: () => void;
+  onCheckUpdates: () => void;
   onOpenAbout: () => void;
   onExit: () => void;
   onWindowControlError: () => void;
@@ -21,7 +27,7 @@ interface WindowTitleBarProps {
   onOpenUpdate?: () => void;
 }
 
-export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearch, onOpenCommandPalette, onOpenShortcuts, onOpenAbout, onExit, onWindowControlError, updateVersion, onOpenUpdate }: WindowTitleBarProps) {
+export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearch, onOpenCommandPalette, onOpenShortcuts, onCheckUpdates, onOpenAbout, onExit, onWindowControlError, updateVersion, onOpenUpdate }: WindowTitleBarProps) {
   const { t, language, toggleLanguage } = useLanguage();
   const [appWindow, setAppWindow] = useState<ReturnType<typeof getCurrentWindow> | null>(null);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -30,7 +36,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
   useEffect(() => { if (!moreMenuOpen) setHelpMenuOpen(false); }, [moreMenuOpen]);
   const moreRegionRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const shortcutsItemRef = useRef<HTMLButtonElement>(null);
+  const firstMenuItemRef = useRef<HTMLButtonElement>(null);
   const dragStartRef = useRef<{ pointerId: number; x: number; y: number; fromInteractive: boolean } | null>(null);
   /* Set when a drag begins over a button: its click must not fire on release.
      Cleared by that click or by the next pointerdown, whichever comes first. */
@@ -109,7 +115,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
   useEffect(() => {
     if (!moreMenuOpen) return;
 
-    shortcutsItemRef.current?.focus();
+    firstMenuItemRef.current?.focus();
     const closeFromOutside = (event: PointerEvent) => {
       if (!moreRegionRef.current?.contains(event.target as Node)) setMoreMenuOpen(false);
     };
@@ -256,6 +262,10 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
     action();
   };
 
+  const openExternal = (url: string) => {
+    void openUrl(url).catch(error => console.error('CyberFiles openUrl failed:', error));
+  };
+
 
   return (
     <header
@@ -330,65 +340,157 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
               <div
                 role="menu"
                 aria-label={t.windowTitleBar.more_options}
-                className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-2xl"
+                className="absolute right-0 top-[calc(100%+8px)] z-50 w-max min-w-56 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-2xl"
               >
-                <Tooltip label={t.header.shortcutsTooltip} placement="left">
-                  <button
-                    ref={shortcutsItemRef}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => closeMenuAnd(onOpenShortcuts)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-200 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-                  >
-                    <Keyboard className="h-4 w-4 text-cyan-400" />
-                    <span className="flex-1">{t.windowTitleBar.keyboard_shortcuts}</span>
-                    <kbd className="keyboard-hint">?</kbd>
-                  </button>
-                </Tooltip>
-                <div className="mx-2 my-1 border-t border-neutral-800" />
+                <button
+                  ref={firstMenuItemRef}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.donate))}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Heart className="h-4 w-4 text-rose-400" />
+                  <span className="flex-1">{t.trayMenu.donate}</span>
+                </button>
+                <div role="separator" className={MENU_DIVIDER_CLASS} />
                 <Tooltip label={t.header.switchLanguage} placement="left">
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => closeMenuAnd(toggleLanguage)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+                    className={MENU_ITEM_CLASS}
                   >
                     <Globe className="h-4 w-4 text-cyan-400" />
                     <span className="flex-1">{t.header.switchLanguage}</span>
                     <span className="font-sans text-[10px] text-neutral-500">{t.windowTitleBar.otherLanguageLabel}</span>
                   </button>
                 </Tooltip>
-                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none" aria-haspopup="menu" aria-expanded={helpMenuOpen}
-                  onClick={() => setHelpMenuOpen(!helpMenuOpen)}>
-                  <HelpCircle className="h-4 w-4" /><span>{t.windowTitleBar.help}</span><ChevronRight className="ml-auto h-4 w-4" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={helpMenuOpen}
+                  onClick={() => setHelpMenuOpen(!helpMenuOpen)}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <HelpCircle className="h-4 w-4" />
+                  <span className="flex-1">{t.windowTitleBar.help}</span>
+                  <ChevronRight className="h-4 w-4" />
                 </button>
-                {helpMenuOpen && <div role="menu" aria-label={t.windowTitleBar.help}
-                  onKeyDown={event => { if (event.key === 'ArrowLeft') { setHelpMenuOpen(false); (event.currentTarget.previousElementSibling as HTMLButtonElement)?.focus(); } }}>
-                  <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-                    onClick={() => closeMenuAnd(() => { void invoke('star_repository').catch(console.error); })}>
-                    <Star className="h-4 w-4" /><span>{t.windowTitleBar.star_on_github}</span>
-                  </button>
-                  <div role="separator" className="mx-2 my-1 border-t border-neutral-800" />
-
-                <Tooltip label={t.windowTitleBar.about_cyberfiles} placement="left">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => closeMenuAnd(onOpenAbout)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+                {helpMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t.windowTitleBar.help}
+                    onKeyDown={event => {
+                      if (event.key === 'ArrowLeft') {
+                        setHelpMenuOpen(false);
+                        (event.currentTarget.previousElementSibling as HTMLButtonElement)?.focus();
+                      }
+                    }}
                   >
-                    <Info className="h-4 w-4 text-neutral-400" />
-                    <span className="flex-1">{t.windowTitleBar.about_cyberfiles}</span>
-                  </button>
-                </Tooltip>
-                </div>}
-                <div className="mx-2 my-1 border-t border-neutral-800" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(onOpenShortcuts)}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <Keyboard className="h-4 w-4 text-cyan-400" />
+                      <span className="flex-1">{t.trayMenu.shortcuts}</span>
+                      <kbd className="keyboard-hint">?</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.docs))}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.docs}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.faq))}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <HelpCircle className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.faq}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.changelog))}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <ScrollText className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.changelog}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.issues))}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <Bug className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.issues}</span>
+                    </button>
+                    <div role="separator" className={MENU_DIVIDER_CLASS} />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => { void invoke('star_repository').catch(console.error); })}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <Star className="h-4 w-4" />
+                      <span className="flex-1">{t.githubStar.idle}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.website))}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <Gem className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.website}</span>
+                    </button>
+                    <div role="separator" className={MENU_DIVIDER_CLASS} />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(() => { void invoke('show_tray_pin_tip').catch(console.error); })}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <Pin className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.pinTray}</span>
+                    </button>
+                    <div role="separator" className={MENU_DIVIDER_CLASS} />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(onCheckUpdates)}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.checkUpdates}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => closeMenuAnd(onOpenAbout)}
+                      className={MENU_ITEM_CLASS}
+                    >
+                      <Info className="h-4 w-4" />
+                      <span className="flex-1">{t.trayMenu.about}</span>
+                    </button>
+                  </div>
+                )}
+                <div role="separator" className={MENU_DIVIDER_CLASS} />
                 <Tooltip label={t.closeWindow.exit} placement="left">
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => closeMenuAnd(onExit)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-neutral-300 transition-colors hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+                    className={MENU_ITEM_CLASS}
                   >
                     <Power className="h-4 w-4 text-rose-400" />
                     <span className="flex-1">{t.closeWindow.exit}</span>

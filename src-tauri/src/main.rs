@@ -6899,8 +6899,8 @@ fn set_tray_language(language: String, app: tauri::AppHandle) -> Result<(), Stri
 
 const TRAY_MENU_EST_WIDTH: f64 = 292.0;
 const TRAY_MENU_EST_HEIGHT: f64 = 284.0;
-/// Logical width of the side-by-side flyout panel plus the gap between cards (260 + 4).
-const TRAY_MENU_FLYOUT_EXTRA_WIDTH: f64 = 264.0;
+/// Logical width of the side-by-side flyout slot plus the gap between cards (360 + 4).
+const TRAY_MENU_FLYOUT_EXTRA_WIDTH: f64 = 364.0;
 const TRAY_MENU_CANVAS_EST_HEIGHT: f64 = 424.0;
 /// Transparent padding around the card, reserved for its drop shadow.
 const TRAY_MENU_SHADOW_PAD: f64 = 12.0;
@@ -7387,6 +7387,11 @@ fn hide_tray_menu(app: tauri::AppHandle) {
     hide_tray_menu_window(&app);
 }
 
+#[tauri::command]
+fn show_tray_pin_tip(app: tauri::AppHandle) {
+    show_tray_pin_tip_window(&app, false);
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TrayPinTipStatePayload {
@@ -7616,6 +7621,10 @@ fn tray_menu_action(app: tauri::AppHandle, action: String) {
         "shortcuts" => {
             reveal_main_window(&app);
             let _ = app.emit("tray-open-shortcuts", ());
+        }
+        "check-updates" => {
+            reveal_main_window(&app);
+            let _ = app.emit("tray-check-updates", ());
         }
         "pin-tray" => {
             show_tray_pin_tip_window(&app, false);
@@ -12042,6 +12051,7 @@ fn main() {
             tray_menu_action,
             tray_menu_ready,
             hide_tray_menu,
+            show_tray_pin_tip,
             resize_tray_pin_tip,
             hide_tray_pin_tip,
             open_tray_pin_settings,
@@ -12090,7 +12100,7 @@ mod tests {
         expand_windows_environment_path, normalize_external_drop_paths, normalize_restored_state,
         plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
         tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
-        MonitorDescriptor, StoredWindowState,
+        MonitorDescriptor, StoredWindowState, TRAY_MENU_FLYOUT_EXTRA_WIDTH,
     };
     use std::path::{Path, PathBuf};
 
@@ -12735,6 +12745,29 @@ mod tests {
     }
 
     #[test]
+    fn reserves_the_wide_help_flyout_slot_without_moving_the_main_card() {
+        let bounds = (0, 0, 1920, 1080);
+        let (main_x, main_y, main_w, main_h) = tray_menu_bounds(1.0, bounds, 1805, 1000, 292.0, 284.0);
+        let (canvas_x, canvas_y, canvas_w, canvas_h, side, v_align) =
+            tray_menu_flyout_canvas_bounds(
+                1.0,
+                bounds,
+                1805,
+                1000,
+                292.0,
+                284.0,
+                TRAY_MENU_FLYOUT_EXTRA_WIDTH,
+                424.0,
+            );
+        assert_eq!(side, "left");
+        assert_eq!(v_align, "bottom");
+        assert_eq!(TRAY_MENU_FLYOUT_EXTRA_WIDTH, 364.0);
+        assert_eq!(canvas_w as i32, main_w as i32 + 364);
+        assert_eq!(canvas_x + canvas_w as i32, main_x + main_w as i32);
+        assert_eq!(canvas_y + canvas_h as i32, main_y + main_h as i32);
+    }
+
+    #[test]
     fn centers_beside_left_and_right_vertical_taskbars_at_mixed_dpi() {
         // Left monitor at 150% with a left vertical taskbar strip (-1920..-1811)
         let left_work = (-1811, 0, 0, 1080);
@@ -13060,6 +13093,7 @@ mod tray_language_tests {
             version: "0.0.0",
             flyout_side: "left",
             vertical_align: "bottom",
+            show_suite_recommendations: true,
         };
         let json = serde_json::to_value(&snapshot).expect("the snapshot serializes");
         assert_eq!(json["language"], languages::DEFAULT_LANGUAGE);

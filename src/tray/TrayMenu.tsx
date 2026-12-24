@@ -14,7 +14,6 @@ import {
   EyeOff,
   FolderOpen,
   Gem,
-  Globe,
   HardDrive,
   Heart,
   HelpCircle,
@@ -23,15 +22,17 @@ import {
   Network,
   Pin,
   Power,
+  RefreshCw,
   ScrollText,
   Settings,
   Star,
 } from 'lucide-react';
 import { translations, type Language } from '../locales/translations';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from '../locales/languages';
+import { HELP_URLS } from '../utils/helpLinks';
 import { DEFAULT_TINT, TINT_STORAGE_KEY, applyTrayTint, normalizeTintId, type ThemeMode, type TintId } from '../themes/tints';
 import { NETWORK_PATH, RECENT_PATH, SYSTEM_HOME_PATH } from '../types';
-import { CYBERFILES_REPO, CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS, type SuiteApp, type SuiteManifest } from './suiteApps';
+import { CYBERGEMS_APPS, CYBERGEMS_SITE, SUITE_APPS, type SuiteApp, type SuiteManifest } from './suiteApps';
 import { BrandIcon } from '../components/BrandIcon';
 import './tray.css';
 
@@ -90,7 +91,7 @@ interface TrayFolderShortcut {
   path: string;
 }
 
-const FLYOUT_EXTRA_LOGICAL_WIDTH = 264; // 260px flyout card + 4px gap
+const FLYOUT_EXTRA_LOGICAL_WIDTH = 364; // 360px flyout slot + 4px gap
 const CUSTOM_QUICK_ACCESS_KEY = 'cyberfiles_custom_quick_access_v1';
 const RECENT_FOLDER_PATHS_KEY = 'cyberfiles_recent_folder_paths_v1';
 
@@ -102,15 +103,6 @@ const INITIAL_SNAPSHOT: TrayMenuSnapshot = {
   flyoutSide: 'left',
   verticalAlign: 'bottom',
   showSuiteRecommendations: true,
-};
-
-const HELP_URLS = {
-  docs: `${CYBERFILES_REPO}/wiki`,
-  faq: `${CYBERFILES_REPO}/wiki#faq`,
-  changelog: `${CYBERFILES_REPO}/releases`,
-  website: CYBERGEMS_SITE,
-  donate: `${CYBERFILES_REPO}#%EF%B8%8F-donate`,
-  issues: `${CYBERFILES_REPO}/issues`,
 };
 
 function folderLeafName(rawPath: string): string {
@@ -612,6 +604,7 @@ export function TrayMenu() {
               type="button"
               role="menuitem"
               aria-haspopup="menu"
+              aria-controls="flyout-quick"
               aria-expanded={activeFlyout === 'quick'}
               className={`tray-item tray-nav-item ${activeFlyout === 'quick' ? 'is-open' : ''}`}
               onMouseEnter={() => scheduleFlyoutOpen('quick')}
@@ -643,6 +636,7 @@ export function TrayMenu() {
               type="button"
               role="menuitem"
               aria-haspopup="menu"
+              aria-controls="flyout-help"
               aria-expanded={activeFlyout === 'help'}
               className={`tray-item tray-nav-item ${activeFlyout === 'help' ? 'is-open' : ''}`}
               onMouseEnter={() => scheduleFlyoutOpen('help')}
@@ -665,6 +659,7 @@ export function TrayMenu() {
               type="button"
               role="menuitem"
               aria-haspopup="menu"
+              aria-controls="flyout-suite"
               aria-expanded={activeFlyout === 'suite'}
               className={`tray-item tray-nav-item ${activeFlyout === 'suite' ? 'is-open' : ''}`}
               onMouseEnter={() => scheduleFlyoutOpen('suite')}
@@ -791,14 +786,13 @@ export function TrayMenu() {
             aria-label={t.help}
             aria-hidden={activeFlyout !== 'help'}
             onMouseEnter={cancelFlyoutTimers}
-            className={`tray-flyout ${activeFlyout === 'help' ? 'is-open' : ''}`}
+            className={`tray-flyout tray-flyout-help ${activeFlyout === 'help' ? 'is-open' : ''}`}
           >
             <div className="tray-group">
-              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => void invoke('hide_tray_menu').then(() => invoke('star_repository')).catch(console.error)}>
-                <span className="tray-item-icon"><Star size={14} /></span>
-                <span className="tray-item-label">{catalog.githubStar.idle}</span>
+              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('shortcuts')}>
+                <span className="tray-item-icon"><Keyboard size={14} /></span>
+                <span className="tray-item-label">{t.shortcuts}</span>
               </button>
-              <div role="separator" className="tray-sub-sep" />
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.docs)}>
                 <span className="tray-item-icon"><BookOpen size={14} /></span>
                 <span className="tray-item-label">{t.docs}</span>
@@ -811,27 +805,32 @@ export function TrayMenu() {
                 <span className="tray-item-icon"><ScrollText size={14} /></span>
                 <span className="tray-item-label">{t.changelog}</span>
               </button>
-              <div className="tray-sub-sep" />
+              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.issues)}>
+                <span className="tray-item-icon"><Bug size={14} /></span>
+                <span className="tray-item-label">{t.issues}</span>
+              </button>
+              <div role="separator" className="tray-sub-sep" />
+              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => void invoke('hide_tray_menu').then(() => invoke('star_repository')).catch(console.error)}>
+                <span className="tray-item-icon"><Star size={14} /></span>
+                <span className="tray-item-label">{catalog.githubStar.idle}</span>
+              </button>
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.website)}>
-                <span className="tray-item-icon"><Globe size={14} /></span>
+                <span className="tray-item-icon"><Gem size={14} /></span>
                 <span className="tray-item-label">{t.website}</span>
               </button>
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.donate)}>
                 <span className="tray-item-icon tray-item-icon-heart"><Heart size={14} /></span>
                 <span className="tray-item-label">{t.donate}</span>
               </button>
-              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => openExternal(HELP_URLS.issues)}>
-                <span className="tray-item-icon"><Bug size={14} /></span>
-                <span className="tray-item-label">{t.issues}</span>
-              </button>
-              <div className="tray-sub-sep" />
+              <div role="separator" className="tray-sub-sep" />
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('pin-tray')}>
                 <span className="tray-item-icon"><Pin size={14} /></span>
                 <span className="tray-item-label">{t.pinTray}</span>
               </button>
-              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('shortcuts')}>
-                <span className="tray-item-icon"><Keyboard size={14} /></span>
-                <span className="tray-item-label">{t.shortcuts}</span>
+              <div role="separator" className="tray-sub-sep" />
+              <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('check-updates')}>
+                <span className="tray-item-icon"><RefreshCw size={14} /></span>
+                <span className="tray-item-label">{t.checkUpdates}</span>
               </button>
               <button type="button" role="menuitem" className="tray-item tray-sub-item" onClick={() => runAction('about')}>
                 <span className="tray-item-icon"><Info size={14} /></span>

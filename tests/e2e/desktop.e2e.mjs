@@ -63,6 +63,39 @@ const WINDOW_STATE_FILE = 'cyberfiles-window.json';
 const RECOVERY_SNAPSHOT_FILE = 'cyberfiles-recovery.json';
 const ONBOARDING_STATE_FILE = 'cyberfiles-onboarding.json';
 
+const HELP_LANGUAGES = ['en', 'es', 'de', 'fr', 'it', 'pt'];
+const HELP_TRAY_KEYS = [
+  'trayMenu.shortcuts',
+  'trayMenu.docs',
+  'trayMenu.faq',
+  'trayMenu.changelog',
+  'trayMenu.issues',
+  null,
+  'githubStar.idle',
+  'trayMenu.website',
+  'trayMenu.donate',
+  null,
+  'trayMenu.pinTray',
+  null,
+  'trayMenu.checkUpdates',
+  'trayMenu.about',
+];
+const HELP_MORE_KEYS = [
+  'trayMenu.shortcuts',
+  'trayMenu.docs',
+  'trayMenu.faq',
+  'trayMenu.changelog',
+  'trayMenu.issues',
+  null,
+  'githubStar.idle',
+  'trayMenu.website',
+  null,
+  'trayMenu.pinTray',
+  null,
+  'trayMenu.checkUpdates',
+  'trayMenu.about',
+];
+
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 function log(message) {
@@ -700,6 +733,289 @@ async function waitForPathGone(filePath, label = filePath) {
   return waitFor(() => !fs.existsSync(filePath), { timeoutMs: 25_000, label: `${label} to disappear from disk` });
 }
 
+function catalogValue(catalog, dottedPath) {
+  return dottedPath.split('.').reduce((value, segment) => value?.[segment], catalog);
+}
+
+function assertHelpRows(label, rows, catalog, keys) {
+  if (rows.length !== keys.length) {
+    fail(`${label} has ${rows.length} rows, expected ${keys.length}: ${JSON.stringify(rows)}`);
+  }
+  keys.forEach((key, index) => {
+    const row = rows[index];
+    if (key === null) {
+      if (row.type !== 'separator') fail(`${label} row ${index + 1} must be a separator, got ${JSON.stringify(row)}`);
+      return;
+    }
+    if (row.type !== 'item') fail(`${label} row ${index + 1} must be an item, got ${JSON.stringify(row)}`);
+    const expected = catalogValue(catalog, key);
+    if (row.label !== expected) {
+      fail(`${label} row ${index + 1} is ${JSON.stringify(row.label)}, expected ${JSON.stringify(expected)}`);
+    }
+    if (row.clipped) fail(`${label} row ${index + 1} (${row.label}) is clipped`);
+    if (!row.nowrap) fail(`${label} row ${index + 1} (${row.label}) allows wrapping`);
+    if (key === 'trayMenu.website' && (!row.icon.includes('gem') || row.icon.includes('globe'))) {
+      fail(`${label} website icon is ${JSON.stringify(row.icon)}, expected the suite gem glyph`);
+    }
+  });
+}
+
+async function switchToWindow(session, selector, label) {
+  const { webdriver } = session;
+  return waitFor(async () => {
+    let handles;
+    try {
+      handles = await webdriver.raw('GET', webdriver.path('/window/handles'));
+    } catch {
+      return null;
+    }
+    for (const handle of handles) {
+      try {
+        await webdriver.raw('POST', webdriver.path('/window'), { handle });
+        const matches = await webdriver.execute(`return Boolean(document.querySelector(${JSON.stringify(selector)}));`);
+        if (matches) return handle;
+      } catch {
+        // A closed webview handle is skipped; the retry catches a window that is still loading.
+      }
+    }
+    return null;
+  }, { timeoutMs: 30_000, label });
+}
+
+async function reloadMainInLanguage(session, code) {
+  const { webdriver } = session;
+  await switchToWindow(session, SELECTORS.activePane, 'the main window for the Help checks');
+  await webdriver.execute(`localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});`);
+  await webdriver.refresh();
+  await waitFor(async () => {
+    try {
+      return await webdriver.execute(`
+        return Boolean(document.querySelector('[data-active-pane="true"]'))
+          && Boolean(document.querySelector('header.cyberfiles-title-bar button[aria-haspopup="menu"]'));
+      `);
+    } catch {
+      return false;
+    }
+  }, { timeoutMs: 60_000, label: `the main window in ${code}` });
+}
+
+async function reloadTrayInLanguage(session, code) {
+  const { webdriver } = session;
+  await switchToWindow(session, '.tray-root', 'the tray menu window for the Help checks');
+  await webdriver.execute(`localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});`);
+  await webdriver.refresh();
+  await waitFor(async () => {
+    try {
+      return await webdriver.execute(`
+        return Boolean(document.querySelector('.tray-card'))
+          && Boolean(document.querySelector('[aria-controls="flyout-help"]'));
+      `);
+    } catch {
+      return false;
+    }
+  }, { timeoutMs: 30_000, label: `the tray menu in ${code}` });
+}
+
+async function measureMoreHelp(session, code) {
+  const { webdriver } = session;
+  const opened = await webdriver.execute(`
+    const button = document.querySelector('header.cyberfiles-title-bar button[aria-haspopup="menu"]');
+    if (!button) return false;
+    button.click();
+    return true;
+  `);
+  if (!opened) fail(`the More menu button is missing in ${code}`);
+  await waitFor(async () => {
+    try {
+      return await webdriver.execute(`return Boolean(document.querySelector('header.cyberfiles-title-bar [role="menu"]'));`);
+    } catch {
+      return false;
+    }
+  }, { timeoutMs: 5_000, label: `the More menu in ${code}` });
+  const helpOpened = await webdriver.execute(`
+    const menu = document.querySelector('header.cyberfiles-title-bar [role="menu"]');
+    const trigger = menu?.querySelector('button[aria-haspopup="menu"]');
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  `);
+  if (!helpOpened) fail(`the More Help trigger is missing in ${code}`);
+  await waitFor(async () => {
+    try {
+      return await webdriver.execute(`
+        const menu = document.querySelector('header.cyberfiles-title-bar [role="menu"]');
+        return Boolean(menu && [...menu.children].some(child => child.getAttribute('role') === 'menu'));
+      `);
+    } catch {
+      return false;
+    }
+  }, { timeoutMs: 5_000, label: `the More Help submenu in ${code}` });
+  const measurement = await webdriver.execute(`
+    const header = document.querySelector('header.cyberfiles-title-bar');
+    const menu = header.querySelector('[role="menu"]');
+    const help = [...menu.children].find(child => child.getAttribute('role') === 'menu');
+    const labelOf = (child) => child.querySelector('span.flex-1') ?? child.querySelector('span');
+    const rowFor = (child) => {
+      if (child.getAttribute('role') === 'separator') return { type: 'separator' };
+      if (!child.matches('button[role="menuitem"]')) return null;
+      const labelEl = labelOf(child);
+      const label = (labelEl?.textContent ?? child.textContent ?? '').trim();
+      const labelRect = labelEl?.getBoundingClientRect();
+      const childRect = child.getBoundingClientRect();
+      const clipped = !labelEl
+        || labelEl.scrollWidth > labelEl.clientWidth + 1
+        || child.scrollWidth > child.clientWidth + 1
+        || (labelRect && labelRect.right > childRect.right + 0.5);
+      const svg = child.querySelector('svg');
+      return {
+        type: 'item',
+        label,
+        icon: svg ? (svg.getAttribute('class') || '') : '',
+        clipped,
+        nowrap: labelEl ? getComputedStyle(labelEl).whiteSpace === 'nowrap' : false,
+      };
+    };
+    const topRows = [...menu.children]
+      .filter(child => child.matches('button[role="menuitem"]'))
+      .map(rowFor);
+    const helpRows = [...help.children].map(rowFor).filter(Boolean);
+    const menuRect = menu.getBoundingClientRect();
+    return {
+      topLabels: topRows.map(row => row.label),
+      topRows,
+      helpRows,
+      menuWidth: menuRect.width,
+      menuLeft: menuRect.left,
+      menuRight: menuRect.right,
+      viewportWidth: window.innerWidth,
+      scrollWidth: menu.scrollWidth,
+      clientWidth: menu.clientWidth,
+    };
+  `);
+  await webdriver.execute(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`).catch(() => {});
+  return measurement;
+}
+
+async function measureTrayHelp(session, code) {
+  const { webdriver } = session;
+  const opened = await webdriver.execute(`
+    const trigger = document.querySelector('[aria-controls="flyout-help"]');
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  `);
+  if (!opened) fail(`the tray Help trigger is missing in ${code}`);
+  await waitFor(async () => {
+    try {
+      return await webdriver.execute(`
+        const help = document.getElementById('flyout-help');
+        if (!help?.classList.contains('is-open')) return false;
+        const transform = getComputedStyle(help).transform;
+        return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)';
+      `);
+    } catch {
+      return false;
+    }
+  }, { timeoutMs: 5_000, label: `the tray Help flyout in ${code}` });
+  return webdriver.execute(`
+    const card = document.querySelector('.tray-card');
+    const slot = document.querySelector('.tray-flyout-slot');
+    const help = document.getElementById('flyout-help');
+    const stage = document.querySelector('.tray-stage');
+    const group = help?.querySelector(':scope > .tray-group') ?? help;
+    const rowFor = (child) => {
+      if (child.getAttribute('role') === 'separator' || child.classList.contains('tray-sub-sep')) {
+        return { type: 'separator' };
+      }
+      if (!child.matches('button[role="menuitem"]')) return null;
+      const labelEl = child.querySelector('.tray-item-label');
+      const label = (labelEl?.textContent ?? child.textContent ?? '').trim();
+      const labelRect = labelEl?.getBoundingClientRect();
+      const childRect = child.getBoundingClientRect();
+      const clipped = !labelEl
+        || labelEl.scrollWidth > labelEl.clientWidth + 1
+        || child.scrollWidth > child.clientWidth + 1
+        || (labelRect && labelRect.right > childRect.right + 0.5);
+      const svg = child.querySelector('svg');
+      return {
+        type: 'item',
+        label,
+        icon: svg ? (svg.getAttribute('class') || '') : '',
+        clipped,
+        nowrap: labelEl ? getComputedStyle(labelEl).whiteSpace === 'nowrap' : false,
+      };
+    };
+    const rows = [...group.children].map(rowFor).filter(Boolean);
+    const cardRect = card.getBoundingClientRect();
+    const slotRect = slot.getBoundingClientRect();
+    const helpRect = help.getBoundingClientRect();
+    const side = stage?.dataset.flyoutSide || 'left';
+    const gap = side === 'left' ? cardRect.left - helpRect.right : helpRect.left - cardRect.right;
+    return {
+      rows,
+      side,
+      cardWidth: cardRect.width,
+      slotWidth: slotRect.width,
+      helpWidth: helpRect.width,
+      gap,
+      cardRect: { left: cardRect.left, right: cardRect.right },
+      slotRect: { left: slotRect.left, right: slotRect.right },
+      helpRect: { left: helpRect.left, right: helpRect.right },
+      insideSlot: helpRect.left >= slotRect.left - 0.5 && helpRect.right <= slotRect.right + 0.5,
+      scrollWidth: help.scrollWidth,
+      clientWidth: help.clientWidth,
+    };
+  `);
+}
+
+async function checkHelpMenus(session) {
+  const catalogs = Object.fromEntries(HELP_LANGUAGES.map(code => [
+    code,
+    JSON.parse(fs.readFileSync(path.join(repoRoot, 'src', 'locales', `${code}.json`), 'utf8')),
+  ]));
+  for (const code of HELP_LANGUAGES) {
+    const catalog = catalogs[code];
+    await reloadMainInLanguage(session, code);
+    const more = await measureMoreHelp(session, code);
+    const donate = catalogValue(catalog, 'trayMenu.donate');
+    if (more.topLabels[0] !== donate) {
+      fail(`More menu in ${code} must start with ${JSON.stringify(donate)}, got ${JSON.stringify(more.topLabels)}`);
+    }
+    if (more.topRows.some(row => row.clipped)) {
+      fail(`More menu in ${code} clips a top-level label: ${JSON.stringify(more.topRows)}`);
+    }
+    if (more.topRows.some(row => !row.nowrap)) {
+      fail(`More menu in ${code} allows a label to wrap: ${JSON.stringify(more.topRows)}`);
+    }
+    if (more.menuLeft < -1 || more.menuRight > more.viewportWidth + 1) {
+      fail(`More menu in ${code} leaves the viewport: left=${more.menuLeft} right=${more.menuRight} viewport=${more.viewportWidth}`);
+    }
+    if (more.scrollWidth > more.clientWidth + 1) {
+      fail(`More menu in ${code} overflows: ${more.scrollWidth} > ${more.clientWidth}`);
+    }
+    assertHelpRows(`More Help in ${code}`, more.helpRows, catalog, HELP_MORE_KEYS);
+
+    await reloadTrayInLanguage(session, code);
+    const tray = await measureTrayHelp(session, code);
+    if (Math.abs(tray.slotWidth - 360) > 0.5) {
+      fail(`tray flyout slot in ${code} is ${tray.slotWidth}px, expected 360px`);
+    }
+    if (tray.helpWidth > tray.slotWidth + 0.5) {
+      fail(`tray Help card in ${code} is ${tray.helpWidth}px, wider than the ${tray.slotWidth}px slot`);
+    }
+    if (!tray.insideSlot) fail(`tray Help card in ${code} leaves the flyout slot: ${JSON.stringify(tray)}`);
+    if (Math.abs(tray.gap - 4) > 0.75) {
+      fail(`tray Help card in ${code} sits ${tray.gap}px from the main card, expected 4px: ${JSON.stringify(tray)}`);
+    }
+    if (tray.scrollWidth > tray.clientWidth + 1) {
+      fail(`tray Help card in ${code} overflows: ${tray.scrollWidth} > ${tray.clientWidth}`);
+    }
+    assertHelpRows(`tray Help in ${code}`, tray.rows, catalog, HELP_TRAY_KEYS);
+    log(`Help menus ${code}: tray card ${Math.round(tray.helpWidth)}px / slot ${Math.round(tray.slotWidth)}px, More ${Math.round(more.menuWidth)}px`);
+  }
+  await switchToWindow(session, SELECTORS.activePane, 'the main window after the Help checks');
+}
+
 function createProfile() {
   // %TEMP% on the CI runner contains an 8.3 short name (RUNNER~1). Keeping it
   // as-is exercises the canonical-path handling in the listing: the pane must
@@ -957,6 +1273,10 @@ async function runScenario({ profile, drivers }) {
     await waitForPathOnDisk(copiedFolder);
     if (!fs.statSync(copiedFolder).isDirectory()) fail(`${copiedFolder} is not a directory after the copy`);
     log('copied it to the opposite pane with F5 and verified it on disk');
+
+    // 6b. The Help submenu standard in both surfaces, in every shipped language.
+    await checkHelpMenus(session);
+    log('Help menus match the suite standard in six languages without clipping');
 
     // 7. The live recovery snapshot exists before quitting...
     const recoveryPath = path.join(profile.appdata, CONFIG_IDENTIFIER, RECOVERY_SNAPSHOT_FILE);
