@@ -535,7 +535,7 @@
     "preserveSearchDiscardDescription": "Clears the search automatically upon closing to start fresh.",
     "close": "Close",
     "openTooltip": "Open settings",
-    "showOnboarding": "Open welcome guide",
+    "showOnboarding": "Open quick setup",
     "resetSection": "Reset",
     "resetDescription": "Returns everything to its initial value: settings, styles, quick access, and history.",
     "resetAction": "Reset to factory settings",
@@ -764,8 +764,8 @@
     "deletionSectionDescription": "Confirmation and permanent delete defaults.",
     "themeSection": "Interface Theme",
     "themeSectionDescription": "Toggle between CyberFiles, Gray and Light Theme",
-    "welcomeGuideTitle": "Welcome guide",
-    "welcomeGuideDescription": "Replay the introduction to review language, appearance, startup, folder style and Explorer options."
+    "welcomeGuideTitle": "Quick setup",
+    "welcomeGuideDescription": "Replay the quick setup to review language, appearance, startup, folder style and Explorer options."
   },
   "closeWindow": {
     "title": "Close CyberFiles",
@@ -821,7 +821,7 @@
     "back": "Back",
     "next": "Next",
     "finish": "Start",
-    "close": "Close welcome"
+    "close": "Close quick setup"
   },
   "toolbar": {
     "navigation": "Navigation",

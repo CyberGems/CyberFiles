@@ -535,7 +535,7 @@
     "preserveSearchDiscardDescription": "Limpia la búsqueda automáticamente al cerrar para empezar en blanco.",
     "close": "Cerrar",
     "openTooltip": "Abrir configuración",
-    "showOnboarding": "Abrir guía de bienvenida",
+    "showOnboarding": "Abrir configuración rápida",
     "resetSection": "Restablecer",
     "resetDescription": "Vuelve todo a su valor inicial: ajustes, estilos, accesos rápidos e historial.",
     "resetAction": "Restablecer ajustes de fábrica",
@@ -764,8 +764,8 @@
     "deletionSectionDescription": "Confirmación y borrado permanente predeterminados.",
     "themeSection": "Tema de la interfaz",
     "themeSectionDescription": "Alterna entre CyberFiles, Gris y Claro",
-    "welcomeGuideTitle": "Guía de bienvenida",
-    "welcomeGuideDescription": "Vuelve a abrir la introducción para revisar el idioma, la apariencia, el inicio, el estilo de carpetas y las opciones del Explorador."
+    "welcomeGuideTitle": "Configuración rápida",
+    "welcomeGuideDescription": "Repite la configuración rápida para revisar el idioma, la apariencia, el inicio, el estilo de carpetas y las opciones del Explorador."
   },
   "closeWindow": {
     "title": "Cerrar CyberFiles",
@@ -821,7 +821,7 @@
     "back": "Atrás",
     "next": "Siguiente",
     "finish": "Comenzar",
-    "close": "Cerrar bienvenida"
+    "close": "Cerrar configuración rápida"
   },
   "toolbar": {
     "navigation": "Navegación",

@@ -535,7 +535,7 @@
     "preserveSearchDiscardDescription": "Efface automatiquement la recherche à la fermeture pour repartir de zéro.",
     "close": "Fermer",
     "openTooltip": "Ouvrir les paramètres",
-    "showOnboarding": "Ouvrir le guide de bienvenue",
+    "showOnboarding": "Ouvrir la configuration rapide",
     "resetSection": "Réinitialisation",
     "resetDescription": "Rétablit toutes les valeurs initiales : paramètres, styles, accès rapide et historique.",
     "resetAction": "Rétablir les paramètres d’usine",
@@ -764,8 +764,8 @@
     "deletionSectionDescription": "Confirmation et suppression définitive par défaut.",
     "themeSection": "Thème de l'interface",
     "themeSectionDescription": "Basculez entre CyberFiles, Gris et Clair",
-    "welcomeGuideTitle": "Guide de bienvenue",
-    "welcomeGuideDescription": "Rouvrez l’introduction pour revoir la langue, l’apparence, le démarrage, le style des dossiers et les options de l’Explorateur."
+    "welcomeGuideTitle": "Configuration rapide",
+    "welcomeGuideDescription": "Rejouez la configuration rapide pour revoir la langue, l’apparence, le démarrage, le style des dossiers et les options de l’Explorateur."
   },
   "toolbar": {
     "navigation": "Navigation",
@@ -1807,7 +1807,7 @@
     "back": "Retour",
     "next": "Suivant",
     "finish": "Démarrer",
-    "close": "Fermer la bienvenue"
+    "close": "Fermer la configuration rapide"
   },
   "operations": {
     "just_now": "À l’instant",
