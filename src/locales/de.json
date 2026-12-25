@@ -535,7 +535,7 @@
     "preserveSearchDiscardDescription": "Löscht die Suche beim Schließen automatisch, um neu zu beginnen.",
     "close": "Schließen",
     "openTooltip": "Einstellungen öffnen",
-    "showOnboarding": "Willkommensleitfaden öffnen",
+    "showOnboarding": "Schnelleinrichtung öffnen",
     "resetSection": "Zurücksetzen",
     "resetDescription": "Setzt alles auf den Anfangswert zurück: Einstellungen, Stile, Schnellzugriff und Verlauf.",
     "resetAction": "Auf Werkseinstellungen zurücksetzen",
@@ -764,8 +764,8 @@
     "deletionSectionDescription": "Bestätigung und dauerhaftes Löschen als Standard.",
     "themeSection": "Oberflächenthema",
     "themeSectionDescription": "Wechselt zwischen CyberFiles, Grau und Hell",
-    "welcomeGuideTitle": "Willkommensleitfaden",
-    "welcomeGuideDescription": "Öffne die Einführung erneut, um Sprache, Aussehen, Start, Ordnerstil und Explorer-Optionen zu prüfen."
+    "welcomeGuideTitle": "Schnelleinrichtung",
+    "welcomeGuideDescription": "Wiederhole die Schnelleinrichtung, um Sprache, Aussehen, Start, Ordnerstil und Explorer-Optionen zu prüfen."
   },
   "closeWindow": {
     "title": "CyberFiles schließen",
@@ -821,7 +821,7 @@
     "back": "Zurück",
     "next": "Weiter",
     "finish": "Starten",
-    "close": "Willkommensfenster schließen"
+    "close": "Schnelleinrichtung schließen"
   },
   "toolbar": {
     "navigation": "Navigation",

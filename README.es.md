@@ -186,7 +186,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 - **Comportamiento al escribir**: elige si la primera letra escrita en un panel rellena el filtro o salta al primer nombre que coincide
 - **Búsqueda en la configuración**: filtra los ajustes de todas las pestañas desde un solo campo
 - **Restablecimiento de fábrica**: Configuración › General devuelve cada preferencia, estilo de carpeta, acceso rápido e historial a su valor inicial, sin tocar tus archivos
-- **Guía de bienvenida**: configuración inicial de tres pasos (Apariencia, Configuración y Listo) para idioma, tema, tinte de acento, estilo de carpetas, comportamiento al iniciar y menú contextual del Explorador, reabrible desde Configuración
+- **Configuración rápida**: asistente inicial de tres pasos (Apariencia, Configuración y Listo) para idioma, tema, tinte de acento, estilo de carpetas, comportamiento al iniciar y menú contextual del Explorador, reabrible desde Configuración
 
 ---
 
@@ -196,7 +196,7 @@ La mayoría de los gestores de archivos de Windows esconden el segundo panel tra
 
 1. Descarga la [última versión](https://github.com/CyberGems/CyberFiles/releases/latest)
 2. Ejecuta el instalador NSIS, o extrae el ZIP portable y abre `CyberFiles.exe`
-3. Sigue la guía de bienvenida para elegir idioma, tema, tinte de acento, estilo de carpetas, comportamiento al iniciar y menú contextual del Explorador
+3. Sigue la configuración rápida para elegir idioma, tema, tinte de acento, estilo de carpetas, comportamiento al iniciar y menú contextual del Explorador
 
 El instalador ofrece una instalación por usuario o para todo el sistema; la opción para todo el sistema puede pedir aprobación de administrador. El instalador usa la ilustración de CyberFiles y ofrece los seis idiomas de la suite en un diálogo de selección que solo se aplica al instalador; la app conserva su propio ajuste de idioma y sigue Windows en el primer inicio. Una página localizada de Opciones de inicio ofrece iniciar CyberFiles con Windows y refleja una entrada existente al reinstalar. La página final de instalación ofrece ejecutar CyberFiles en cuanto termine. Si falta el entorno Microsoft Edge WebView2 Evergreen Runtime, el instalador descarga su bootstrapper, por lo que necesitas conexión a internet durante la instalación.
 

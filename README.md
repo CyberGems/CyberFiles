@@ -186,7 +186,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Typing behavior**: choose whether the first letter typed in a pane fills the filter or jumps to the first matching name
 - **Settings search**: filter settings across every tab from a single field
 - **Factory reset**: Settings › General returns every preference, folder style, quick access entry and history to its initial value, without touching your files
-- **Welcome guide**: three-step first-run setup (Appearance, Setup, Ready) for language, theme, accent tint, folder style, startup behavior and the Explorer context menu, reopenable from Settings
+- **Quick setup**: three-step first-run assistant (Appearance, Setup, Ready) for language, theme, accent tint, folder style, startup behavior and the Explorer context menu, reopenable from Settings
 
 ---
 
@@ -196,7 +196,7 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 
 1. Download the [latest release](https://github.com/CyberGems/CyberFiles/releases/latest)
 2. Run the NSIS installer, or extract the portable ZIP and start `CyberFiles.exe`
-3. Follow the welcome guide to choose language, theme, accent tint, folder style, startup behavior and the Explorer context menu
+3. Follow the quick setup to choose language, theme, accent tint, folder style, startup behavior and the Explorer context menu
 
 The installer offers a per-user or a system-wide installation; the system-wide option may ask for administrator approval. Setup is branded with the CyberFiles artwork and offers the six suite languages in a selection dialog that applies to the installer only; the app keeps its own language setting and follows Windows on first run. A localized Startup options page offers to launch CyberFiles with Windows, mirroring an existing entry on reinstall. The final setup page offers to run CyberFiles as soon as setup finishes. When the Microsoft Edge WebView2 Evergreen Runtime is missing, setup downloads its bootstrapper, so an internet connection is needed during installation.
 
