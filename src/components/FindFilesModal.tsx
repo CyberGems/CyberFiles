@@ -89,6 +89,20 @@ function addSearchHistoryEntry(history: string[], value: string): string[] {
   return next.slice(0, SEARCH_HISTORY_LIMIT);
 }
 
+type SizeFilter = NonNullable<SearchOptions['sizeFilter']>;
+type TypeFilter = NonNullable<SearchOptions['typeFilter']>;
+
+const SIZE_FILTER_OPTIONS: SizeFilter[] = ['all', 'tiny', 'small', 'medium', 'large', 'huge'];
+const TYPE_FILTER_OPTIONS: TypeFilter[] = ['all', 'code', 'text', 'image', 'audio', 'video', 'executable', 'folder', 'document'];
+
+function parseSizeFilter(value: string): SizeFilter {
+  return SIZE_FILTER_OPTIONS.find(option => option === value) ?? 'all';
+}
+
+function parseTypeFilter(value: string): TypeFilter {
+  return TYPE_FILTER_OPTIONS.find(option => option === value) ?? 'all';
+}
+
 interface FindFilesModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -118,8 +132,8 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
   const [useRegex, setUseRegex] = useState(false);
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [scope, setScope] = useState<'all' | 'current'>('current');
-  const [sizeFilter, setSizeFilter] = useState<'all' | 'tiny' | 'small' | 'medium' | 'large' | 'huge'>('all');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'code' | 'text' | 'image' | 'audio' | 'video' | 'executable' | 'folder' | 'document'>('all');
+  const [sizeFilter, setSizeFilter] = useState<SizeFilter>('all');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [extensionFilter, setExtensionFilter] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -700,7 +714,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
               <span className="text-[11px] text-neutral-400">{t.findFiles.size}</span>
               <select
                 value={sizeFilter}
-                onChange={(e) => setSizeFilter(e.target.value as any)}
+                onChange={(e) => setSizeFilter(parseSizeFilter(e.target.value))}
                 className="bg-neutral-950 text-neutral-300 border border-neutral-800 rounded px-1.5 py-0.5 text-[11px] outline-none"
               >
                 <option value="all">{t.findFiles.anySize}</option>
@@ -717,7 +731,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
               <span className="text-[11px] text-neutral-400">{t.findFiles.type}</span>
               <select
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as any)}
+                onChange={(e) => setTypeFilter(parseTypeFilter(e.target.value))}
                 className="bg-neutral-950 text-neutral-300 border border-neutral-800 rounded px-1.5 py-0.5 text-[11px] outline-none"
               >
                 <option value="all">{t.findFiles.allTypes}</option>

@@ -23,7 +23,7 @@ import { ConfirmActionModal } from './ConfirmActionModal';
 import { ColorValueEditor } from './ColorValueEditor';
 import { TOOLBAR_LABEL_POSITIONS, type ToolbarLabelPosition } from './CommandBarControl';
 import { readPreserveSearchPreference, writePreserveSearchPreference, type PreserveSearchPreference } from './FindFilesModal';
-import { LISTER_TEXT_SCALES, listerTextScaleFactor, LISTER_TEXT_SCALE_CSS_VAR, type ListerTextScale } from '../utils/listerTextScale';
+import { listerTextScaleFactor, type ListerTextScale } from '../utils/listerTextScale';
 
 import { getUpdateSupport } from '../utils/updates';
 

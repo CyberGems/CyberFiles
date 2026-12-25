@@ -112,6 +112,21 @@ interface TooltipProps {
   onClose?: () => void;
 }
 
+/* The handlers the tooltip composes onto its single trigger element. */
+interface TooltipTriggerProps {
+  onMouseEnter?: (event: ReactMouseEvent<HTMLElement>) => void;
+  onMouseMove?: (event: ReactMouseEvent<HTMLElement>) => void;
+  onMouseLeave?: (event: ReactMouseEvent<HTMLElement>) => void;
+  onFocus?: (event: ReactFocusEvent<HTMLElement>) => void;
+  onBlur?: (event: ReactFocusEvent<HTMLElement>) => void;
+  onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onDragStart?: (event: ReactDragEvent<HTMLElement>) => void;
+  onDragEnd?: (event: ReactDragEvent<HTMLElement>) => void;
+  'aria-describedby'?: string;
+  'data-has-tooltip'?: string;
+}
+
 interface VerticalBounds {
   top: number;
   bottom: number;
@@ -435,7 +450,7 @@ export function Tooltip({ label, shortcut, placement = 'bottom', children, disab
 
   if (isDisabled || !label || !isValidElement(children)) return children;
 
-  const child = children as ReactElement<any>;
+  const child = children as ReactElement<TooltipTriggerProps>;
   const onMouseEnter = (event: ReactMouseEvent<HTMLElement>) => {
     child.props.onMouseEnter?.(event);
     scheduleShow(event.currentTarget, followPointer ? { x: event.clientX, y: event.clientY } : null);

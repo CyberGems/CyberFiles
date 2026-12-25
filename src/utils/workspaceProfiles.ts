@@ -270,6 +270,20 @@ export function normalizeSessionSnapshot(value: unknown): TabSessionSnapshot {
   };
 }
 
+type StoredProfileRecord = Record<string, unknown> & { id: string; name: string };
+type StoredWorkspaceRecord = StoredProfileRecord & { layoutId: string; sessionId: string };
+
+function isStoredProfile(value: unknown): value is StoredProfileRecord {
+  if (!value || typeof value !== 'object') return false;
+  const profile = value as Record<string, unknown>;
+  return typeof profile.id === 'string' && typeof profile.name === 'string';
+}
+
+function isStoredWorkspace(value: unknown): value is StoredWorkspaceRecord {
+  if (!isStoredProfile(value)) return false;
+  return typeof value.layoutId === 'string' && typeof value.sessionId === 'string';
+}
+
 export function readWorkspaceProfileStore(): WorkspaceProfileStore {
   const fallback: WorkspaceProfileStore = {
     layouts: [],
@@ -280,36 +294,47 @@ export function readWorkspaceProfileStore(): WorkspaceProfileStore {
     lastWorkspaceId: null,
   };
   try {
-    const raw = JSON.parse(window.localStorage.getItem(WORKSPACE_PROFILES_STORAGE_KEY) || 'null');
+    const raw: unknown = JSON.parse(window.localStorage.getItem(WORKSPACE_PROFILES_STORAGE_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return fallback;
-    const layouts: LayoutProfile[] = Array.isArray(raw.layouts) ? raw.layouts.filter((profile: any) => profile && typeof profile.id === 'string' && typeof profile.name === 'string').map((profile: any) => ({
-      id: profile.id,
-      name: profile.name,
-      snapshot: normalizeLayoutSnapshot(profile.snapshot),
-      updatedAt: clampNumber(profile.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
-    })) : [];
-    const sessions: TabSessionProfile[] = Array.isArray(raw.sessions) ? raw.sessions.filter((profile: any) => profile && typeof profile.id === 'string' && typeof profile.name === 'string').map((profile: any) => ({
-      id: profile.id,
-      name: profile.name,
-      snapshot: normalizeSessionSnapshot(profile.snapshot),
-      updatedAt: clampNumber(profile.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
-    })) : [];
+    const stored = raw as Record<string, unknown>;
+    const layouts: LayoutProfile[] = Array.isArray(stored.layouts)
+      ? stored.layouts.filter(isStoredProfile).map(profile => ({
+          id: profile.id,
+          name: profile.name,
+          snapshot: normalizeLayoutSnapshot(profile.snapshot),
+          updatedAt: clampNumber(profile.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
+        }))
+      : [];
+    const sessions: TabSessionProfile[] = Array.isArray(stored.sessions)
+      ? stored.sessions.filter(isStoredProfile).map(profile => ({
+          id: profile.id,
+          name: profile.name,
+          snapshot: normalizeSessionSnapshot(profile.snapshot),
+          updatedAt: clampNumber(profile.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
+        }))
+      : [];
     const sessionIds = new Set<string>([DEFAULT_SESSION_PROFILE_ID, ...sessions.map(profile => profile.id)]);
     const layoutIds = new Set<string>([DEFAULT_LAYOUT_PROFILE_ID, ...layouts.map(profile => profile.id)]);
-    const workspaces: WorkspaceProfile[] = Array.isArray(raw.workspaces) ? raw.workspaces.filter((profile: any) => profile && typeof profile.id === 'string' && typeof profile.name === 'string' && layoutIds.has(profile.layoutId) && sessionIds.has(profile.sessionId)).map((profile: any) => ({
-      id: profile.id,
-      name: profile.name,
-      layoutId: profile.layoutId,
-      sessionId: profile.sessionId,
-      updatedAt: clampNumber(profile.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
-    })) : [];
+    const workspaces: WorkspaceProfile[] = Array.isArray(stored.workspaces)
+      ? stored.workspaces
+          .filter(isStoredWorkspace)
+          .filter(profile => layoutIds.has(profile.layoutId) && sessionIds.has(profile.sessionId))
+          .map(profile => ({
+            id: profile.id,
+            name: profile.name,
+            layoutId: profile.layoutId,
+            sessionId: profile.sessionId,
+            updatedAt: clampNumber(profile.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
+          }))
+      : [];
+    const lastWorkspaceId = typeof stored.lastWorkspaceId === 'string' ? stored.lastWorkspaceId : null;
     return {
       layouts,
       sessions,
       workspaces,
-      lastLayoutId: layoutIds.has(raw.lastLayoutId) ? raw.lastLayoutId : DEFAULT_LAYOUT_PROFILE_ID,
-      lastSessionId: sessionIds.has(raw.lastSessionId) ? raw.lastSessionId : DEFAULT_SESSION_PROFILE_ID,
-      lastWorkspaceId: typeof raw.lastWorkspaceId === 'string' && workspaces.some(profile => profile.id === raw.lastWorkspaceId) ? raw.lastWorkspaceId : null,
+      lastLayoutId: typeof stored.lastLayoutId === 'string' && layoutIds.has(stored.lastLayoutId) ? stored.lastLayoutId : DEFAULT_LAYOUT_PROFILE_ID,
+      lastSessionId: typeof stored.lastSessionId === 'string' && sessionIds.has(stored.lastSessionId) ? stored.lastSessionId : DEFAULT_SESSION_PROFILE_ID,
+      lastWorkspaceId: lastWorkspaceId !== null && workspaces.some(profile => profile.id === lastWorkspaceId) ? lastWorkspaceId : null,
     };
   } catch {
     return fallback;

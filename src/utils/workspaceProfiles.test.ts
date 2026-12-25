@@ -272,6 +272,31 @@ test('a profile without an id or a name is skipped', () => {
   }
 });
 
+test('non-string selection ids fall back to defaults and malformed workspaces are dropped', () => {
+  const env = installWindow({
+    [WORKSPACE_PROFILES_STORAGE_KEY]: JSON.stringify({
+      layouts: [],
+      sessions: [],
+      workspaces: [
+        { id: 'ws-bad-ids', name: 'Bad ids', layoutId: 1, sessionId: 'builtin-default-session' },
+        { id: 'ws-no-layout', name: 'No layout', layoutId: 'missing', sessionId: 'builtin-default-session' },
+      ],
+      lastLayoutId: 42,
+      lastSessionId: null,
+      lastWorkspaceId: 7,
+    }),
+  });
+  try {
+    const store = readWorkspaceProfileStore();
+    assert.deepEqual(store.workspaces, []);
+    assert.equal(store.lastLayoutId, DEFAULT_LAYOUT_PROFILE_ID);
+    assert.equal(store.lastSessionId, DEFAULT_SESSION_PROFILE_ID);
+    assert.equal(store.lastWorkspaceId, null);
+  } finally {
+    env.restore();
+  }
+});
+
 test('the default session points both panes at the system home', () => {
   const session = defaultSessionSnapshot('C:\\Users\\Carlos', 'Carlos');
   assert.equal(session.leftTabs[0].currentPath, 'C:\\Users\\Carlos');

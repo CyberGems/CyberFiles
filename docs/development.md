@@ -65,3 +65,11 @@ dependency is used (the other half of `exhaustive-deps`).
 Revisit the ESLint adoption when this project moves to a supported TypeScript
 line, or when `typescript-eslint` adds TS 7 support. `npm run lint` (tsc) still
 catches type errors; it does not catch hook-order or dependency mistakes.
+
+## TypeScript unused checks
+
+`tsconfig.json` enables `noUnusedLocals` and `noUnusedParameters`, so
+`npm run lint` rejects unused imports, locals and parameters. A leading
+underscore marks a parameter that is intentionally unused. These checks cover
+dead code while ESLint stays blocked, and the hook rules remain with the project
+guards above.
