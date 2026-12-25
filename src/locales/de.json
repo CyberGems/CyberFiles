@@ -273,7 +273,8 @@
     "archiveExtracted": "{archive} wurde nach {target} entpackt.",
     "archiveUnsafeExtraction": "Das Archiv enthält einen unsicheren Pfad oder Link. Es wurde nichts entpackt.",
     "archiveRequiresVolumes": "Dieses RAR ist unvollständig oder benötigt weitere Volumes. Halte alle Volumes zusammen und versuche es erneut.",
-    "archiveSizeLimit": "Das Archiv überschreitet die sichere Entpackgrenze (50 GB pro Element und 100 GB insgesamt).",
+    "archiveSizeLimit": "Das Archiv überschreitet die sichere Entpackgrenze (2 GB pro Element und 4 GB insgesamt).",
+    "archiveSuspiciousCompression": "Das Komprimierungsverhältnis des Archivs wirkt unsicher, daher wurde nichts entpackt.",
     "archiveTooManyEntries": "Das Archiv enthält mehr als 50 000 Einträge.",
     "archiveOutputName": "Der Archivname konnte nicht für den Entpackordner verwendet werden.",
     "archiveZipOutputName": "Dieser Name kann nicht für das ZIP-Archiv verwendet werden.",
@@ -1339,6 +1340,7 @@
     "used": "Belegt",
     "free": "Frei",
     "total": "Gesamt",
+    "totalLabel": "Gesamt:",
     "currentPath": "Aktueller Pfad",
     "pathLength": "Pfadlänge",
     "characters": "{count} Zeichen",
@@ -1678,6 +1680,10 @@
     "offsetUnitHours": "Stunden",
     "offsetUnitDays": "Tage",
     "offsetApplyTo": "Auf:",
+    "dateInputLabel": "{label} Datum",
+    "timeInputLabel": "{label} Uhrzeit",
+    "offsetAmountLabel": "Betrag zum Verschieben von Zeitstempeln",
+    "offsetUnitLabel": "Einheit zum Verschieben von Zeitstempeln",
     "offsetInvalidAmount": "Gib eine ganze Zahl größer als 0 ein, um Zeitstempel zu verschieben.",
     "offsetNoTarget": "Wähle mindestens einen Zeitstempel zum Verschieben aus.",
     "attributesSection": "Windows-Attribute",
@@ -1917,6 +1923,9 @@
     "starred": "Mit Stern versehen, danke",
     "opened": "Stern auf GitHub abschließen",
     "error": "GitHub konnte nicht geöffnet werden. Erneut versuchen"
+  },
+  "meta": {
+    "description": "Hochleistungs-Datei-Explorer mit zwei Bereichen für Windows, inspiriert von Directory Opus, mit Stapelumbenennung, Sofortfilter und Schnellvorschau."
   },
   "suiteAppShort": {
     "cyberclock": "Desktop-Uhr",

@@ -183,18 +183,42 @@ export async function loadNativeArchivePreview(path: string, password?: string, 
   if (!isTauriDesktop()) throw new Error('Archive previews are only available in the desktop app.');
   return invoke<NativeArchivePreview>('read_archive_preview', { path, password: password ?? null, jobId: jobId ?? null });
 }
-export async function loadNativePdfPreviewUrl(path: string): Promise<string> {
-  if (!isTauriDesktop()) throw new Error('Native PDF previews are unavailable.');
-  const authorizedPath = await invoke<string>('prepare_pdf_preview', { path });
-  return convertFileSrc(authorizedPath);
+export interface NativePreviewHandle {
+  url: string;
+  /** Revokes access to the staged preview copy and deletes it. Safe to call more than once. */
+  release: () => Promise<void>;
 }
 
-/// Authorizes an audio/video file for in-place playback through the asset protocol: the file
-/// streams from disk, nothing is copied or buffered whole.
-export async function loadNativeMediaPreviewUrl(path: string): Promise<string> {
+function createNativePreviewHandle(authorizedPath: string): NativePreviewHandle {
+  let released = false;
+  return {
+    url: convertFileSrc(authorizedPath),
+    release: async () => {
+      if (released) return;
+      released = true;
+      try {
+        await invoke('release_preview_file', { path: authorizedPath });
+      } catch {
+        // The backend revokes and deletes best-effort; a closed preview is already gone.
+      }
+    },
+  };
+}
+
+/// Stages a private snapshot of the PDF in the preview cache and grants the asset protocol
+/// access only to that copy. Release the returned handle when the preview closes.
+export async function loadNativePdfPreviewUrl(path: string): Promise<NativePreviewHandle> {
+  if (!isTauriDesktop()) throw new Error('Native PDF previews are unavailable.');
+  const authorizedPath = await invoke<string>('prepare_pdf_preview', { path });
+  return createNativePreviewHandle(authorizedPath);
+}
+
+/// Stages a private snapshot of the audio/video file in the preview cache and grants the
+/// asset protocol access only to that copy. Release the returned handle when playback ends.
+export async function loadNativeMediaPreviewUrl(path: string): Promise<NativePreviewHandle> {
   if (!isTauriDesktop()) throw new Error('Native media playback is unavailable.');
   const authorizedPath = await invoke<string>('prepare_media_preview', { path });
-  return convertFileSrc(authorizedPath);
+  return createNativePreviewHandle(authorizedPath);
 }
 
 export async function chooseNativeFolder(title = 'Open a folder in CyberFiles'): Promise<string | null> {
@@ -218,8 +242,8 @@ export async function expandNativeEnvironmentPath(path: string): Promise<string>
   return invoke<string>('expand_environment_path', { path });
 }
 
-export async function listNativeDirectory(path: string): Promise<{ rootPath: string; rootName: string; entries: FileItem[]; counts: NativeDirectoryCounts; hasMore: boolean; nextOffset: number; viewStateMode?: string | null }> {
-  const result = await invoke<LoadedNativeFolder>('list_directory', { path });
+export async function listNativeDirectory(path: string, offset = 0): Promise<{ rootPath: string; rootName: string; entries: FileItem[]; counts: NativeDirectoryCounts; hasMore: boolean; nextOffset: number; viewStateMode?: string | null }> {
+  const result = await invoke<LoadedNativeFolder>('list_directory', { path, offset });
   return {
     rootPath: result.rootPath,
     rootName: result.rootName,

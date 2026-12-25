@@ -273,7 +273,8 @@
     "archiveExtracted": "{archive} è stato estratto in {target}.",
     "archiveUnsafeExtraction": "L'archivio contiene un percorso o un link non sicuri. Non è stato estratto nulla.",
     "archiveRequiresVolumes": "Questo RAR è incompleto o ha bisogno di volumi aggiuntivi. Tenere tutti i volumi insieme e riprovare.",
-    "archiveSizeLimit": "L'archivio supera il limite di estrazione sicuro (50 GB per elemento e 100 GB totali).",
+    "archiveSizeLimit": "L'archivio supera il limite di estrazione sicuro (2 GB per elemento e 4 GB totali).",
+    "archiveSuspiciousCompression": "Il rapporto di compressione dell'archivio sembra non sicuro, quindi non è stato estratto nulla.",
     "archiveTooManyEntries": "L'archivio contiene più di 50.000 voci.",
     "archiveOutputName": "Impossibile usare il nome dell'archivio per creare la cartella di estrazione.",
     "archiveZipOutputName": "Questo nome non può essere usato per l'archivio ZIP.",
@@ -1339,6 +1340,7 @@
     "used": "Usato",
     "free": "Libero",
     "total": "Totale",
+    "totalLabel": "Totale:",
     "currentPath": "Percorso attuale",
     "pathLength": "Lunghezza tracciato",
     "characters": "{count} caratteri",
@@ -1678,6 +1680,10 @@
     "offsetUnitHours": "Ore",
     "offsetUnitDays": "Giorni",
     "offsetApplyTo": "Su:",
+    "dateInputLabel": "Data {label}",
+    "timeInputLabel": "Ora {label}",
+    "offsetAmountLabel": "Quantità di spostamento dell'orario",
+    "offsetUnitLabel": "Unità di spostamento dell'orario",
     "offsetInvalidAmount": "Inserire un numero intero maggiore di 0 per spostare il timestamp.",
     "offsetNoTarget": "Selezionare almeno un timestamp per spostare.",
     "attributesSection": "Attributi di Windows",
@@ -1917,6 +1923,9 @@
     "starred": "Stella aggiunta, grazie",
     "opened": "Completa la stella su GitHub",
     "error": "Impossibile aprire GitHub. Riprova"
+  },
+  "meta": {
+    "description": "Esploratore di file a doppio pannello ad alte prestazioni per Windows ispirato a Directory Opus, con rinomina collettiva, filtro istantaneo e anteprima rapida."
   },
   "suiteAppShort": {
     "cyberclock": "Orologio da scrivania",

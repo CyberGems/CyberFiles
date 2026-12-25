@@ -193,10 +193,15 @@ fn status_in(classes: &RegKey, command: &str) -> io::Result<Status> {
 fn register(classes: &RegKey, executable: &Path, command: &str) -> io::Result<()> {
     for path in SHELL_KEYS {
         let (shell, _) = classes.create_subkey(path)?;
+        let already_ours = uses_cyberfiles(&shell)?;
         let previous = optional(shell.get_raw_value(""))?;
         let (verb, _) = shell.create_subkey(VERB)?;
-        if let Some(value) = previous {
-            verb.set_raw_value(PREVIOUS_DEFAULT, &value)?;
+        // Re-registering while ours is already the default must not overwrite
+        // the original handler saved for restoration.
+        if !already_ours {
+            if let Some(value) = previous {
+                verb.set_raw_value(PREVIOUS_DEFAULT, &value)?;
+            }
         }
         verb.set_value("", &"CyberFiles")?;
         verb.set_value("Icon", &format!("\"{}\",0", executable.display()))?;
@@ -561,6 +566,7 @@ mod tests {
         let command = command_for(exe);
 
         assert_eq!(status_in(&classes, &command)?, Status::Off);
+        register(&classes, exe, &command)?;
         register(&classes, exe, &command)?;
         assert_eq!(status_in(&classes, &command)?, Status::On);
         restore(&classes, Some("another installation"))?;

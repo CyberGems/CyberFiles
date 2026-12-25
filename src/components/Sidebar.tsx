@@ -195,7 +195,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       };
     });
     try {
-      const page = await listNativeDirectory(path);
+      const page = await listNativeDirectory(path, offset);
       setFolderTreeStates(previous => {
         const current = previous[path];
         const folders = page.entries.filter(entry => entry.isFolder);

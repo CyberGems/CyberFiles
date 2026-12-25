@@ -3,7 +3,7 @@ import { X, FileText, Folder, Image as ImageIcon, Code2, Copy, Check, Info, Musi
 import { FileItem } from '../types';
 import { formatDateTimeForDisplay, type DateFormatMode } from '../utils/dateTime';
 import { formatFileSize, isPortablePath, isTextPreviewableFile } from '../utils/fileSystem';
-import { isTauriDesktop, loadNativeImageThumbnail, loadNativePdfPreviewUrl, loadNativeMediaPreviewUrl, loadNativeArchivePreview, calculateNativeFolderSizeBounded, cancelNativeFolderSizeCalculation, MAX_PDF_PREVIEW_BYTES, type NativeArchivePreview } from '../utils/nativeFileSystem';
+import { isTauriDesktop, loadNativeImageThumbnail, loadNativePdfPreviewUrl, loadNativeMediaPreviewUrl, loadNativeArchivePreview, calculateNativeFolderSizeBounded, cancelNativeFolderSizeCalculation, MAX_PDF_PREVIEW_BYTES, type NativeArchivePreview, type NativePreviewHandle } from '../utils/nativeFileSystem';
 import { formatFolderContentLabel, loadFolderContentSummary, type FolderContentSummary } from '../utils/folderContent';
 import { useLanguage } from '../locales/LanguageContext';
 import { intlLocale } from '../locales/languages';
@@ -256,6 +256,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
     }
 
     let cancelled = false;
+    let previewHandle: NativePreviewHandle | null = null;
     setPdfPreviewSource(null);
     if (item.size > MAX_PDF_PREVIEW_BYTES) {
       setPdfPreviewState('too-large');
@@ -263,14 +264,25 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
     }
     setPdfPreviewState('loading');
 
-    void loadNativePdfPreviewUrl(item.path).then(source => {
-      if (cancelled) return;
-      setPdfPreviewSource({ itemId: item.id, url: source });
+    void loadNativePdfPreviewUrl(item.path).then(handle => {
+      if (cancelled) {
+        void handle.release();
+        return;
+      }
+      previewHandle = handle;
+      setPdfPreviewSource({ itemId: item.id, url: handle.url });
     }).catch(() => {
       if (!cancelled) setPdfPreviewState('unavailable');
     });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (previewHandle) {
+        const handle = previewHandle;
+        previewHandle = null;
+        void handle.release();
+      }
+    };
   }, [item?.id, item?.path, item?.extension, item?.isFolder, item?.size]);
 
   /* Audio/video playback: the desktop app authorizes the file through the asset protocol and
@@ -311,17 +323,28 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
     }
 
     let cancelled = false;
+    let previewHandle: NativePreviewHandle | null = null;
     setMediaPreview(null);
     setMediaPreviewState('loading');
-    void loadNativeMediaPreviewUrl(item.path).then(url => {
-      if (!cancelled) {
-        setMediaPreview({ itemId: item.id, url, kind });
-        setMediaPreviewState('ready');
+    void loadNativeMediaPreviewUrl(item.path).then(handle => {
+      if (cancelled) {
+        void handle.release();
+        return;
       }
+      previewHandle = handle;
+      setMediaPreview({ itemId: item.id, url: handle.url, kind });
+      setMediaPreviewState('ready');
     }).catch(() => {
       if (!cancelled) setMediaPreviewState('unavailable');
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (previewHandle) {
+        const handle = previewHandle;
+        previewHandle = null;
+        void handle.release();
+      }
+    };
   }, [item?.id, item?.path, item?.handle, item?.type, item?.isFolder]);
 
   useEffect(() => {

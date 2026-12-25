@@ -1,8 +1,28 @@
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// Resolves GitHub CLI only from its standard per-machine installation
+/// locations, never through PATH, so a planted executable cannot be launched.
+fn locate_github_cli(program_files: Option<&Path>, program_files_x86: Option<&Path>) -> Option<PathBuf> {
+    [program_files, program_files_x86]
+        .into_iter()
+        .flatten()
+        .map(|root| root.join("GitHub CLI").join("gh.exe"))
+        .find(|candidate| candidate.is_file())
+}
+
+fn github_cli_path() -> Option<PathBuf> {
+    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
+    let program_files_x86 = std::env::var_os("ProgramFiles(x86)").map(PathBuf::from);
+    locate_github_cli(program_files.as_deref(), program_files_x86.as_deref())
+}
+
 pub fn try_star(repository: &str) -> Result<bool, String> {
-    let mut command = Command::new("gh");
+    let Some(executable) = github_cli_path() else {
+        return Ok(false);
+    };
+    let mut command = Command::new(executable);
     command.args(["api", "--hostname", "github.com", "--method", "PUT", &format!("user/starred/{repository}")])
         .env("GH_PROMPT_DISABLED", "1")
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -50,6 +70,20 @@ mod tests {
             command.creation_flags(0x08000000);
         }
         command.spawn().unwrap()
+    }
+
+    #[test]
+    fn resolves_github_cli_only_from_standard_program_locations() {
+        let temp = std::env::temp_dir().join(format!("cyberfiles-gh-locate-{}", std::process::id()));
+        let root = temp.join("Program Files");
+        let cli_dir = root.join("GitHub CLI");
+        std::fs::create_dir_all(&cli_dir).unwrap();
+        let executable = cli_dir.join("gh.exe");
+        std::fs::write(&executable, b"stub").unwrap();
+        assert_eq!(locate_github_cli(Some(&root), None), Some(executable.clone()));
+        assert_eq!(locate_github_cli(None, Some(&root)), Some(executable));
+        assert_eq!(locate_github_cli(None, None), None);
+        let _ = std::fs::remove_dir_all(&temp);
     }
 
     #[test]

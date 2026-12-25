@@ -137,8 +137,10 @@ fn app_config_directory<R: tauri::Runtime, M: Manager<R>>(app: &M) -> Result<Pat
 fn configure_portable_webview_data_directory() {
     if let Some(data_directory) = portable_data_directory_from_executable() {
         let webview_directory = data_directory.join("WebView2");
-        fs::create_dir_all(&webview_directory)
-            .expect("Could not create CyberFiles portable WebView2 data directory");
+        if let Err(error) = fs::create_dir_all(&webview_directory) {
+            eprintln!("Could not create the portable WebView2 data directory: {error}");
+            return;
+        }
         std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", webview_directory);
     }
 }
@@ -370,6 +372,7 @@ fn load_global_shortcut_preferences(path: &Path) -> GlobalShortcutPreferences {
         return GlobalShortcutPreferences::default();
     };
     let Ok(preferences) = serde_json::from_slice::<GlobalShortcutPreferences>(&contents) else {
+        preserve_corrupt_file(path, &contents);
         return GlobalShortcutPreferences::default();
     };
     if preferences.shortcut.contains('+')
@@ -380,6 +383,7 @@ fn load_global_shortcut_preferences(path: &Path) -> GlobalShortcutPreferences {
     {
         preferences
     } else {
+        preserve_corrupt_file(path, &contents);
         GlobalShortcutPreferences::default()
     }
 }
@@ -388,12 +392,8 @@ fn save_global_shortcut_preferences(
     path: &Path,
     preferences: &GlobalShortcutPreferences,
 ) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or("Global shortcut config path has no parent directory")?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let contents = serde_json::to_vec(preferences).map_err(|error| error.to_string())?;
-    fs::write(path, contents).map_err(|error| error.to_string())
+    atomic_write_file(path, &contents)
 }
 
 fn global_shortcut_status(state: &GlobalShortcutState) -> Result<GlobalShortcutStatus, String> {
@@ -423,19 +423,18 @@ fn startup_global_shortcut_config_path() -> Result<PathBuf, String> {
 
 
 fn load_instance_preferences(path: &Path) -> InstancePreferences {
-    fs::read(path)
-        .ok()
-        .and_then(|contents| serde_json::from_slice(&contents).ok())
-        .unwrap_or_default()
+    let Ok(contents) = fs::read(path) else {
+        return InstancePreferences::default();
+    };
+    serde_json::from_slice(&contents).unwrap_or_else(|_| {
+        preserve_corrupt_file(path, &contents);
+        InstancePreferences::default()
+    })
 }
 
 fn save_instance_preferences(path: &Path, preferences: &InstancePreferences) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or("Instance preference path has no parent directory")?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let contents = serde_json::to_vec(preferences).map_err(|error| error.to_string())?;
-    fs::write(path, contents).map_err(|error| error.to_string())
+    atomic_write_file(path, &contents)
 }
 
 #[derive(Clone, Deserialize, Serialize, Default)]
@@ -451,11 +450,16 @@ fn onboarding_state_path() -> Result<PathBuf, String> {
 }
 
 fn read_onboarding_state() -> OnboardingState {
-    onboarding_state_path()
-        .ok()
-        .and_then(|path| fs::read(path).ok())
-        .and_then(|contents| serde_json::from_slice::<OnboardingState>(&contents).ok())
-        .unwrap_or_default()
+    let Ok(path) = onboarding_state_path() else {
+        return OnboardingState::default();
+    };
+    let Ok(contents) = fs::read(&path) else {
+        return OnboardingState::default();
+    };
+    serde_json::from_slice(&contents).unwrap_or_else(|_| {
+        preserve_corrupt_file(&path, &contents);
+        OnboardingState::default()
+    })
 }
 
 fn write_onboarding_state(state: &OnboardingState) -> Result<(), String> {
@@ -586,19 +590,18 @@ struct SuitePreferencesStatus {
 }
 
 fn load_suite_preferences(path: &Path) -> SuitePreferences {
-    fs::read(path)
-        .ok()
-        .and_then(|contents| serde_json::from_slice(&contents).ok())
-        .unwrap_or_default()
+    let Ok(contents) = fs::read(path) else {
+        return SuitePreferences::default();
+    };
+    serde_json::from_slice(&contents).unwrap_or_else(|_| {
+        preserve_corrupt_file(path, &contents);
+        SuitePreferences::default()
+    })
 }
 
 fn save_suite_preferences(path: &Path, preferences: &SuitePreferences) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or("Suite preference path has no parent directory")?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let contents = serde_json::to_vec(preferences).map_err(|error| error.to_string())?;
-    fs::write(path, contents).map_err(|error| error.to_string())
+    atomic_write_file(path, &contents)
 }
 
 fn startup_suite_preferences_path() -> Result<PathBuf, String> {
@@ -688,6 +691,17 @@ fn atomic_write_file(path: &Path, contents: &[u8]) -> Result<(), String> {
         let _ = fs::remove_file(&temp_path);
         error.to_string()
     })
+}
+
+/// Keeps an unreadable preference payload beside the original before a loader
+/// falls back to defaults, so the user's settings can be inspected or recovered.
+fn preserve_corrupt_file(path: &Path, contents: &[u8]) {
+    if contents.is_empty() {
+        return;
+    }
+    let mut backup_name = path.as_os_str().to_owned();
+    backup_name.push(".bak");
+    let _ = atomic_write_file(&PathBuf::from(backup_name), contents);
 }
 
 fn recovery_snapshot_path() -> Result<PathBuf, String> {
@@ -963,6 +977,86 @@ fn take_pending_open_paths() -> Result<Vec<String>, String> {
 }
 
 #[cfg(target_os = "windows")]
+struct PipeSecurity {
+    _sid: Vec<u64>,
+    _acl: Vec<u64>,
+    _descriptor: Box<windows_sys::Win32::Security::SECURITY_DESCRIPTOR>,
+    attributes: windows_sys::Win32::Security::SECURITY_ATTRIBUTES,
+}
+
+/// Builds a DACL that grants pipe access only to the current user, so another
+/// local account cannot inject paths into this instance.
+#[cfg(target_os = "windows")]
+fn current_user_pipe_security() -> Option<PipeSecurity> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, FALSE, GENERIC_ALL, HANDLE, TRUE},
+        Security::{
+            AddAccessAllowedAce, GetTokenInformation, InitializeAcl, InitializeSecurityDescriptor,
+            SetSecurityDescriptorDacl, TokenUser, ACL, ACL_REVISION, SECURITY_ATTRIBUTES,
+            SECURITY_DESCRIPTOR, TOKEN_QUERY, TOKEN_USER,
+        },
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+
+    let mut token: HANDLE = std::ptr::null_mut();
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+        return None;
+    }
+    let mut needed = 0u32;
+    unsafe {
+        GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut needed);
+    }
+    if needed == 0 {
+        unsafe { CloseHandle(token) };
+        return None;
+    }
+    let mut sid_buffer = vec![0u64; (needed as usize).div_ceil(8)];
+    let sid_info = sid_buffer.as_mut_ptr() as *mut core::ffi::c_void;
+    let queried = unsafe {
+        GetTokenInformation(token, TokenUser, sid_info, needed, &mut needed) != 0
+    };
+    unsafe { CloseHandle(token) };
+    if !queried {
+        return None;
+    }
+    let sid = unsafe { (*(sid_info as *const TOKEN_USER)).User.Sid };
+    if sid.is_null() {
+        return None;
+    }
+
+    let mut acl_storage = vec![0u64; 64];
+    let acl = acl_storage.as_mut_ptr() as *mut ACL;
+    let acl_len = (acl_storage.len() * std::mem::size_of::<u64>()) as u32;
+    let mut descriptor = Box::new(SECURITY_DESCRIPTOR::default());
+    let descriptor_ptr = (&mut *descriptor) as *mut SECURITY_DESCRIPTOR as *mut core::ffi::c_void;
+    let ok = unsafe {
+        InitializeAcl(acl, acl_len, ACL_REVISION) != 0
+            && AddAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL, sid) != 0
+            && InitializeSecurityDescriptor(descriptor_ptr, 1) != 0
+            && SetSecurityDescriptorDacl(descriptor_ptr, TRUE, acl, FALSE) != 0
+    };
+    if !ok {
+        return None;
+    }
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor_ptr,
+        bInheritHandle: FALSE,
+    };
+    Some(PipeSecurity {
+        _sid: sid_buffer,
+        _acl: acl_storage,
+        _descriptor: descriptor,
+        attributes,
+    })
+}
+
+fn pipe_open_path_is_valid(message: &str) -> bool {
+    let path = Path::new(message);
+    path.is_absolute() && path.exists()
+}
+
+#[cfg(target_os = "windows")]
 fn start_single_instance_listener(app: tauri::AppHandle, portable: bool) {
     use std::os::windows::io::FromRawHandle;
     use windows_sys::Win32::{
@@ -980,6 +1074,10 @@ fn start_single_instance_listener(app: tauri::AppHandle, portable: bool) {
     let name_utf16: Vec<u16> = pipe_name.encode_utf16().chain(Some(0)).collect();
 
     std::thread::spawn(move || {
+        let Some(security) = current_user_pipe_security() else {
+            eprintln!("Could not create the CyberFiles single-instance pipe security descriptor");
+            return;
+        };
         loop {
             let pipe = unsafe {
                 CreateNamedPipeW(
@@ -990,7 +1088,7 @@ fn start_single_instance_listener(app: tauri::AppHandle, portable: bool) {
                     4096,
                     4096,
                     0,
-                    std::ptr::null(),
+                    &security.attributes,
                 )
             };
 
@@ -1019,6 +1117,9 @@ fn start_single_instance_listener(app: tauri::AppHandle, portable: bool) {
             if message == "__WIN_E__" {
                 let _ = app.emit("win-e-activated", ());
             } else if message != "__FOCUS__" {
+                if !pipe_open_path_is_valid(message) {
+                    continue;
+                }
                 if let Ok(mut paths) = PENDING_OPEN_PATHS.lock() {
                     paths.push(message.to_string());
                 }
@@ -1104,7 +1205,13 @@ fn set_global_shortcut_settings(
 
 /* Restore the folder association and reset the native preferences before reloading the webview. */
 #[tauri::command]
-fn reset_app_preferences(app: tauri::AppHandle) -> Result<(), String> {
+async fn reset_app_preferences(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || reset_app_preferences_blocking(app))
+        .await
+        .map_err(|error| format!("Preference reset worker failed: {error}"))?
+}
+
+fn reset_app_preferences_blocking(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         windows_folder_handler::set_enabled(false).map_err(|error| error.to_string())?;
@@ -1413,53 +1520,67 @@ fn copy_path_with_progress(
     tracker: &mut TransferProgressTracker,
     buffer: &mut [u8],
 ) -> Result<(), String> {
-    wait_for_transfer_job(control)?;
-    let metadata = fs::symlink_metadata(source).map_err(|error| error.to_string())?;
-    tracker.current_item = source.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_else(|| display_path(source));
-    tracker.current_file_bytes = 0;
-    tracker.current_file_total = 0;
-    if metadata.file_type().is_symlink() {
-        return Err("Symbolic links are not followed by file operations.".to_string());
-    }
-    if metadata.is_dir() {
-        fs::create_dir(destination).map_err(|error| error.to_string())?;
-        tracker.items_completed += 1;
-        tracker.emit(false);
-        for entry in fs::read_dir(source).map_err(|error| error.to_string())? {
-            wait_for_transfer_job(control)?;
-            let entry = entry.map_err(|error| error.to_string())?;
-            copy_path_with_progress(
-                &entry.path(),
-                &destination.join(entry.file_name()),
-                control,
-                tracker,
-                buffer,
-            )?;
-        }
-        Ok(())
-    } else if metadata.is_file() {
+    /* Explicit work stack: a deeply nested tree must not exhaust the blocking worker's stack. */
+    let mut pending = vec![(source.to_path_buf(), destination.to_path_buf())];
+    while let Some((source, destination)) = pending.pop() {
+        wait_for_transfer_job(control)?;
+        let metadata = fs::symlink_metadata(&source).map_err(|error| error.to_string())?;
+        tracker.current_item = source
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_else(|| display_path(&source));
         tracker.current_file_bytes = 0;
-        tracker.current_file_total = metadata.len();
-        tracker.emit(false);
-        let mut input = fs::File::open(source).map_err(|error| error.to_string())?;
-        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(destination).map_err(|error| error.to_string())?;
-        loop {
-            wait_for_transfer_job(control)?;
-            let count = input.read(buffer).map_err(|error| error.to_string())?;
-            if count == 0 { break; }
-            output.write_all(&buffer[..count]).map_err(|error| error.to_string())?;
-            tracker.bytes_copied = tracker.bytes_copied.saturating_add(count as u64);
-            tracker.current_file_bytes = tracker.current_file_bytes.saturating_add(count as u64);
-            tracker.emit(false);
+        tracker.current_file_total = 0;
+        if metadata.file_type().is_symlink() {
+            return Err("Symbolic links are not followed by file operations.".to_string());
         }
-        drop(output);
-        fs::set_permissions(destination, metadata.permissions()).map_err(|error| error.to_string())?;
-        tracker.items_completed += 1;
-        tracker.emit(false);
-        Ok(())
-    } else {
-        Err("This filesystem item type is not supported.".to_string())
+        if metadata.is_dir() {
+            fs::create_dir(&destination).map_err(|error| error.to_string())?;
+            tracker.items_completed += 1;
+            tracker.emit(false);
+            let entries = fs::read_dir(&source).map_err(|error| error.to_string())?;
+            let mut children = Vec::new();
+            for entry in entries {
+                wait_for_transfer_job(control)?;
+                let entry = entry.map_err(|error| error.to_string())?;
+                children.push((entry.path(), destination.join(entry.file_name())));
+            }
+            for child in children.into_iter().rev() {
+                pending.push(child);
+            }
+        } else if metadata.is_file() {
+            tracker.current_file_bytes = 0;
+            tracker.current_file_total = metadata.len();
+            tracker.emit(false);
+            let mut input = fs::File::open(&source).map_err(|error| error.to_string())?;
+            let mut output = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&destination)
+                .map_err(|error| error.to_string())?;
+            loop {
+                wait_for_transfer_job(control)?;
+                let count = input.read(buffer).map_err(|error| error.to_string())?;
+                if count == 0 {
+                    break;
+                }
+                output
+                    .write_all(&buffer[..count])
+                    .map_err(|error| error.to_string())?;
+                tracker.bytes_copied = tracker.bytes_copied.saturating_add(count as u64);
+                tracker.current_file_bytes = tracker.current_file_bytes.saturating_add(count as u64);
+                tracker.emit(false);
+            }
+            drop(output);
+            fs::set_permissions(&destination, metadata.permissions())
+                .map_err(|error| error.to_string())?;
+            tracker.items_completed += 1;
+            tracker.emit(false);
+        } else {
+            return Err("This filesystem item type is not supported.".to_string());
+        }
     }
+    Ok(())
 }
 
 fn portable_item_label(path: &str) -> String {
@@ -2654,10 +2775,9 @@ fn same_or_descendant_path(candidate: &Path, root: &Path) -> bool {
     candidate == root || candidate.starts_with(&format!("{root}\\"))
 }
 
-fn unique_child_path(parent: &Path, desired_name: &str) -> PathBuf {
-    let first = parent.join(desired_name);
-    if !first.exists() {
-        return first;
+fn unique_child_name(desired_name: &str, index: u32) -> String {
+    if index == 0 {
+        return desired_name.to_string();
     }
     let desired = Path::new(desired_name);
     let stem = desired.file_stem().unwrap_or_default().to_string_lossy();
@@ -2665,13 +2785,34 @@ fn unique_child_path(parent: &Path, desired_name: &str) -> PathBuf {
         .extension()
         .map(|v| format!(".{}", v.to_string_lossy()))
         .unwrap_or_default();
-    for index in 1..=1_000_000u32 {
-        let candidate = parent.join(format!("{stem} ({index}){extension}"));
-        if !candidate.exists() {
+    format!("{stem} ({index}){extension}")
+}
+
+fn unique_child_path(parent: &Path, desired_name: &str) -> PathBuf {
+    for index in 0..=1_000_000u32 {
+        let candidate = parent.join(unique_child_name(desired_name, index));
+        if fs::symlink_metadata(&candidate).is_err() {
             return candidate;
         }
     }
-    first
+    parent.join(desired_name)
+}
+
+/* Reserve a name with an atomic create_new/create_dir call so two concurrent operations never
+   pick the same destination; AlreadyExists moves on to the next numbered candidate. */
+fn create_unique_path<F>(parent: &Path, desired_name: &str, mut create: F) -> Result<PathBuf, String>
+where
+    F: FnMut(&Path) -> io::Result<()>,
+{
+    for index in 0..=1_000_000u32 {
+        let candidate = parent.join(unique_child_name(desired_name, index));
+        match create(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Err("Could not find an unused item name.".to_string())
 }
 
 fn remove_path_without_following_links(path: &Path) -> Result<(), String> {
@@ -2690,13 +2831,8 @@ fn create_native_directory(parent_path: &str, name: &str) -> Result<NativeCreate
         return Ok(NativeCreatedFolder { path, name });
     }
     let parent = canonical_directory(parent_path)?;
-    let requested = unique_child_path(&parent, name);
-    fs::create_dir(&requested).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
-            "An item with that name already exists.".to_string()
-        } else {
-            e.to_string()
-        }
+    let requested = create_unique_path(&parent, name, |candidate| {
+        fs::create_dir(candidate)
     })?;
     let created = fs::canonicalize(&requested).map_err(|e| e.to_string())?;
     Ok(NativeCreatedFolder {
@@ -2727,18 +2863,13 @@ fn create_native_text_file(parent_path: &str, name: &str) -> Result<NativeCreate
         return Ok(NativeCreatedFolder { path, name });
     }
     let parent = canonical_directory(parent_path)?;
-    let requested = unique_child_path(&parent, name);
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&requested)
-        .map_err(|error| {
-            if error.kind() == std::io::ErrorKind::AlreadyExists {
-                "An item with that name already exists.".to_string()
-            } else {
-                error.to_string()
-            }
-        })?;
+    let requested = create_unique_path(&parent, name, |candidate| {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(candidate)
+            .map(|_| ())
+    })?;
     created_native_entry(&requested, name)
 }
 
@@ -2764,39 +2895,53 @@ fn create_native_shortcut(
     }
     let parent = canonical_directory(parent_path)?;
     let target = canonical_item(target_path)?;
-    let requested = unique_child_path(&parent, name);
-    let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    if initialized.is_err() {
-        return Err(format!(
-            "Could not initialize the Windows Shell apartment (HRESULT 0x{:08X}).",
-            initialized.0 as u32
-        ));
-    }
-    struct ComApartment;
-    impl Drop for ComApartment {
-        fn drop(&mut self) {
-            unsafe { CoUninitialize() };
+    /* Reserve the .lnk path first: IPersistFile::Save overwrites the file, so an existing
+       shortcut must never be selected by a check-then-write race. */
+    let requested = create_unique_path(&parent, name, |candidate| {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(candidate)
+            .map(|_| ())
+    })?;
+    let result = (|| -> Result<NativeCreatedFolder, String> {
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        if initialized.is_err() {
+            return Err(format!(
+                "Could not initialize the Windows Shell apartment (HRESULT 0x{:08X}).",
+                initialized.0 as u32
+            ));
         }
-    }
-    let _apartment = ComApartment;
+        struct ComApartment;
+        impl Drop for ComApartment {
+            fn drop(&mut self) {
+                unsafe { CoUninitialize() };
+            }
+        }
+        let _apartment = ComApartment;
 
-    let target_wide: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
-    let shortcut_wide: Vec<u16> = requested.as_os_str().encode_wide().chain(Some(0)).collect();
-    let shortcut: IShellLinkW =
-        unsafe { CoCreateInstance(&ShellLink, None::<&IUnknown>, CLSCTX_INPROC_SERVER) }
-            .map_err(|error| format!("Windows could not create the shortcut: {error}"))?;
-    unsafe {
-        shortcut
-            .SetPath(PCWSTR(target_wide.as_ptr()))
-            .map_err(|error| format!("Windows could not set the shortcut target: {error}"))?;
-        let persist: IPersistFile = shortcut
-            .cast()
-            .map_err(|error| format!("Windows could not save the shortcut: {error}"))?;
-        persist
-            .Save(PCWSTR(shortcut_wide.as_ptr()), true)
-            .map_err(|error| format!("Windows could not save the shortcut: {error}"))?;
+        let target_wide: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+        let shortcut_wide: Vec<u16> = requested.as_os_str().encode_wide().chain(Some(0)).collect();
+        let shortcut: IShellLinkW =
+            unsafe { CoCreateInstance(&ShellLink, None::<&IUnknown>, CLSCTX_INPROC_SERVER) }
+                .map_err(|error| format!("Windows could not create the shortcut: {error}"))?;
+        unsafe {
+            shortcut
+                .SetPath(PCWSTR(target_wide.as_ptr()))
+                .map_err(|error| format!("Windows could not set the shortcut target: {error}"))?;
+            let persist: IPersistFile = shortcut
+                .cast()
+                .map_err(|error| format!("Windows could not save the shortcut: {error}"))?;
+            persist
+                .Save(PCWSTR(shortcut_wide.as_ptr()), true)
+                .map_err(|error| format!("Windows could not save the shortcut: {error}"))?;
+        }
+        created_native_entry(&requested, name)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&requested);
     }
-    created_native_entry(&requested, name)
+    result
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -3831,7 +3976,21 @@ extern "system" {
 }
 
 #[cfg(target_os = "windows")]
-fn list_unc_server_shares(server_root: &str) -> Result<DirectoryListing, String> {
+fn list_unc_server_shares(server_root: &str, offset: usize) -> Result<DirectoryListing, String> {
+    list_unc_server_shares_paged(server_root, offset, DIRECTORY_PAGE_SIZE)
+}
+
+#[cfg(target_os = "windows")]
+fn list_all_unc_server_shares(server_root: &str) -> Result<DirectoryListing, String> {
+    list_unc_server_shares_paged(server_root, 0, usize::MAX)
+}
+
+#[cfg(target_os = "windows")]
+fn list_unc_server_shares_paged(
+    server_root: &str,
+    offset: usize,
+    page_size: usize,
+) -> Result<DirectoryListing, String> {
     let server_name = server_root.trim_start_matches('\\').to_string();
     let server_wide: Vec<u16> = server_root.encode_utf16().chain(Some(0)).collect();
     let mut buf_ptr: *mut u8 = std::ptr::null_mut();
@@ -3983,20 +4142,29 @@ fn list_unc_server_shares(server_root: &str) -> Result<DirectoryListing, String>
         }
     }
 
-    let next_offset = entries.len();
+    let total = entries.len();
+    let start = offset.min(total);
+    let end = start.saturating_add(page_size).min(total);
+    let page: Vec<NativeFolderEntry> = entries.into_iter().skip(start).take(end - start).collect();
+    let next_offset = end;
     Ok(DirectoryListing {
         root_path: server_root.to_string(),
         root_name: server_name,
-        entries,
+        entries: page,
         counts,
-        has_more: false,
+        has_more: next_offset < total,
         next_offset,
         view_state_mode: None,
     })
 }
 
 #[cfg(not(target_os = "windows"))]
-fn list_unc_server_shares(_server_root: &str) -> Result<DirectoryListing, String> {
+fn list_unc_server_shares(_server_root: &str, _offset: usize) -> Result<DirectoryListing, String> {
+    Err("SMB share enumeration is available only on Windows.".to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn list_all_unc_server_shares(_server_root: &str) -> Result<DirectoryListing, String> {
     Err("SMB share enumeration is available only on Windows.".to_string())
 }
 
@@ -4057,13 +4225,23 @@ fn read_view_state_mode(root: &Path) -> Option<String> {
     }
 }
 
+/// Maximum number of entries a single directory page carries over IPC. The
+/// folder is still scanned to keep counts accurate, but only one bounded page
+/// is materialized and transmitted; the renderer asks for the next offset.
+const DIRECTORY_PAGE_SIZE: usize = 1000;
+
 #[tauri::command]
-async fn list_directory(path: String) -> Result<DirectoryListing, String> {
+async fn list_directory(path: String, offset: usize) -> Result<DirectoryListing, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let expanded = expand_windows_environment_path(&path);
         if windows_portable_devices::is_portable_path(&expanded) {
             let (root_path, root_name, portable_entries) =
                 windows_portable_devices::list_portable_directory(&expanded)?;
+            let total = portable_entries.len();
+            let start = offset.min(total);
+            let end = start
+                .saturating_add(DIRECTORY_PAGE_SIZE)
+                .min(total);
             let mut counts = DirectoryCounts {
                 file_count: 0,
                 folder_count: 0,
@@ -4071,8 +4249,8 @@ async fn list_directory(path: String) -> Result<DirectoryListing, String> {
                 visible_folder_count: 0,
                 hidden_count: 0,
             };
-            let mut entries = Vec::with_capacity(portable_entries.len());
-            for entry in portable_entries {
+            let mut entries = Vec::with_capacity(end.saturating_sub(start));
+            for (index, entry) in portable_entries.into_iter().enumerate() {
                 if entry.is_hidden {
                     counts.hidden_count += 1;
                 }
@@ -4087,31 +4265,33 @@ async fn list_directory(path: String) -> Result<DirectoryListing, String> {
                         counts.visible_file_count += 1;
                     }
                 }
-                entries.push(NativeFolderEntry {
-                    name: entry.name,
-                    path: entry.path,
-                    is_folder: entry.is_folder,
-                    is_hidden: entry.is_hidden,
-                    is_read_only: false,
-                    is_system: false,
-                    size: entry.size,
-                    modified_ms: entry.modified_ms,
-                    created_ms: entry.created_ms,
-                });
+                if index >= start && index < end {
+                    entries.push(NativeFolderEntry {
+                        name: entry.name,
+                        path: entry.path,
+                        is_folder: entry.is_folder,
+                        is_hidden: entry.is_hidden,
+                        is_read_only: false,
+                        is_system: false,
+                        size: entry.size,
+                        modified_ms: entry.modified_ms,
+                        created_ms: entry.created_ms,
+                    });
+                }
             }
-            let next_offset = entries.len();
+            let next_offset = end;
             return Ok(DirectoryListing {
                 root_path,
                 root_name,
                 entries,
                 counts,
-                has_more: false,
+                has_more: next_offset < total,
                 next_offset,
                 view_state_mode: None,
             });
         }
         if let Some(server_root) = is_unc_server_root(&expanded) {
-            return list_unc_server_shares(&server_root);
+            return list_unc_server_shares(&server_root, offset);
         }
         let root = resolve_accessible_directory(&expanded)?;
 
@@ -4129,9 +4309,11 @@ async fn list_directory(path: String) -> Result<DirectoryListing, String> {
             .unwrap_or_else(|| root.to_string_lossy().to_string());
         let read_dir = fs::read_dir(&root)
             .map_err(|error| format_network_access_error(&expanded, &error, "Cannot read folder"))?;
-        // Enumerate the complete folder off the UI thread. The frontend renders
-        // only the visible rows, but selection and sorting need every entry.
-        let mut entries = Vec::new();
+        // Count every valid entry so the status bar totals stay exact, but keep
+        // only the requested page in memory and in the IPC payload. A folder
+        // with hundreds of thousands of files therefore cannot allocate a giant
+        // Vec or serialize a giant response.
+        let mut entries = Vec::with_capacity(DIRECTORY_PAGE_SIZE);
         let mut counts = DirectoryCounts {
             file_count: 0,
             folder_count: 0,
@@ -4139,6 +4321,7 @@ async fn list_directory(path: String) -> Result<DirectoryListing, String> {
             visible_folder_count: 0,
             hidden_count: 0,
         };
+        let mut valid_index = 0usize;
 
         for entry in read_dir {
             // One unreadable child must not take the whole folder down. An entry can vanish
@@ -4174,6 +4357,11 @@ async fn list_directory(path: String) -> Result<DirectoryListing, String> {
                     counts.visible_file_count += 1;
                 }
             }
+            let collect = valid_index >= offset && entries.len() < DIRECTORY_PAGE_SIZE;
+            valid_index += 1;
+            if !collect {
+                continue;
+            }
             let modified_ms = metadata
                 .modified()
                 .ok()
@@ -4199,13 +4387,14 @@ async fn list_directory(path: String) -> Result<DirectoryListing, String> {
             });
         }
 
-        let next_offset = entries.len();
+        let total = valid_index;
+        let next_offset = offset.min(total).saturating_add(entries.len());
         Ok(DirectoryListing {
             root_path: display_path(&root),
             root_name,
             entries,
             counts,
-            has_more: false,
+            has_more: next_offset < total,
             next_offset,
             view_state_mode,
         })
@@ -4230,7 +4419,7 @@ async fn list_flat_directory(path: String) -> Result<FlatDirectoryListing, Strin
             return Err("Flat view is not supported on portable devices.".to_string());
         }
         if let Some(server_root) = is_unc_server_root(&expanded) {
-            let listing = list_unc_server_shares(&server_root)?;
+            let listing = list_all_unc_server_shares(&server_root)?;
             return Ok(FlatDirectoryListing {
                 entries: listing.entries,
                 counts: listing.counts,
@@ -4415,7 +4604,7 @@ async fn count_folder_children(path: String, job_id: Option<String>) -> Result<F
             return Ok(counts);
         }
         if let Some(server_root) = is_unc_server_root(&expanded) {
-            let listing = list_unc_server_shares(&server_root)?;
+            let listing = list_all_unc_server_shares(&server_root)?;
             return Ok(FolderChildCounts {
                 file_count: 0,
                 folder_count: listing.counts.folder_count,
@@ -4488,7 +4677,7 @@ async fn count_hidden_items(path: String) -> Result<usize, String> {
             return Ok(entries.into_iter().filter(|entry| entry.is_hidden).count());
         }
         if let Some(server_root) = is_unc_server_root(&expanded) {
-            let listing = list_unc_server_shares(&server_root)?;
+            let listing = list_all_unc_server_shares(&server_root)?;
             return Ok(listing.counts.hidden_count);
         }
         let root = resolve_accessible_directory(&expanded)?;
@@ -4548,6 +4737,7 @@ struct FolderSizeJobProgress {
 struct FolderSizeJobResult {
     job_id: String,
     size: Option<u64>,
+    complete: bool,
     error: Option<String>,
 }
 
@@ -4604,9 +4794,12 @@ fn cancel_folder_scan_job(job_id: &str) -> Result<(), String> {
     Ok(())
 }
 
+const MAX_FOLDER_SIZE_SCAN_ENTRIES: usize = 50_000;
+const MAX_FOLDER_SIZE_SCAN_DEPTH: usize = 64;
+
 #[derive(Debug, PartialEq, Eq)]
 enum CancellableSizeOutcome {
-    Completed(u64),
+    Completed { size: u64, complete: bool },
     Cancelled,
 }
 
@@ -4618,12 +4811,12 @@ fn walk_directory_size_cancellable<F>(
 where
     F: FnMut(u64, usize),
 {
-    let mut pending = vec![root.to_path_buf()];
+    let mut pending = vec![(root.to_path_buf(), 0usize)];
     let mut total = 0u64;
     let mut entries_scanned = 0usize;
     let mut last_emit = std::time::Instant::now() - std::time::Duration::from_secs(1);
 
-    while let Some(directory) = pending.pop() {
+    while let Some((directory, depth)) = pending.pop() {
         if cancelled.load(Ordering::Relaxed) {
             return Ok(CancellableSizeOutcome::Cancelled);
         }
@@ -4632,6 +4825,13 @@ where
         for entry in entries {
             if cancelled.load(Ordering::Relaxed) {
                 return Ok(CancellableSizeOutcome::Cancelled);
+            }
+            if entries_scanned >= MAX_FOLDER_SIZE_SCAN_ENTRIES {
+                on_progress(total, entries_scanned);
+                return Ok(CancellableSizeOutcome::Completed {
+                    size: total,
+                    complete: false,
+                });
             }
 
             let entry = entry.map_err(|error| {
@@ -4654,7 +4854,14 @@ where
                     continue;
                 }
                 if file_type.is_dir() {
-                    pending.push(path);
+                    if depth >= MAX_FOLDER_SIZE_SCAN_DEPTH {
+                        on_progress(total, entries_scanned);
+                        return Ok(CancellableSizeOutcome::Completed {
+                            size: total,
+                            complete: false,
+                        });
+                    }
+                    pending.push((path, depth + 1));
                 } else if file_type.is_file() {
                     let metadata = entry
                         .metadata()
@@ -4670,7 +4877,14 @@ where
                     .map_err(|error| format!("Cannot inspect {}: {error}", display_path(&path)))?;
                 if !metadata.file_type().is_symlink() {
                     if metadata.is_dir() {
-                        pending.push(path);
+                        if depth >= MAX_FOLDER_SIZE_SCAN_DEPTH {
+                            on_progress(total, entries_scanned);
+                            return Ok(CancellableSizeOutcome::Completed {
+                                size: total,
+                                complete: false,
+                            });
+                        }
+                        pending.push((path, depth + 1));
                     } else if metadata.is_file() {
                         total = total
                             .checked_add(metadata.len())
@@ -4691,7 +4905,10 @@ where
     }
 
     on_progress(total, entries_scanned);
-    Ok(CancellableSizeOutcome::Completed(total))
+    Ok(CancellableSizeOutcome::Completed {
+        size: total,
+        complete: true,
+    })
 }
 
 fn calculate_directory_size_controlled(
@@ -4731,6 +4948,7 @@ fn start_folder_size_calculation(app: tauri::AppHandle, path: String, job_id: St
                 FolderSizeJobResult {
                     job_id,
                     size: None,
+                    complete: false,
                     error: Some("Folder size calculation is not supported on portable devices.".to_string()),
                 },
             );
@@ -4746,6 +4964,7 @@ fn start_folder_size_calculation(app: tauri::AppHandle, path: String, job_id: St
                         FolderSizeJobResult {
                             job_id,
                             size: None,
+                            complete: false,
                             error: Some(format!("Cannot access folder: {error}")),
                         },
                     );
@@ -4764,6 +4983,7 @@ fn start_folder_size_calculation(app: tauri::AppHandle, path: String, job_id: St
                 FolderSizeJobResult {
                     job_id,
                     size: None,
+                    complete: false,
                     error: Some("The selected location is not a folder.".to_string()),
                 },
             );
@@ -4771,9 +4991,10 @@ fn start_folder_size_calculation(app: tauri::AppHandle, path: String, job_id: St
         }
 
         let payload = match calculate_directory_size_controlled(&root, &cancelled, &app, &job_id) {
-            Ok(CancellableSizeOutcome::Completed(size)) => Some(FolderSizeJobResult {
+            Ok(CancellableSizeOutcome::Completed { size, complete }) => Some(FolderSizeJobResult {
                 job_id,
                 size: Some(size),
+                complete,
                 error: None,
             }),
             Ok(CancellableSizeOutcome::Cancelled) => None,
@@ -4784,6 +5005,7 @@ fn start_folder_size_calculation(app: tauri::AppHandle, path: String, job_id: St
                     Some(FolderSizeJobResult {
                         job_id,
                         size: None,
+                        complete: false,
                         error: Some(error),
                     })
                 }
@@ -4998,8 +5220,10 @@ fn is_text_preview_extension_allowed(path: &Path) -> bool {
 
 const MAX_ARCHIVE_MEMBERS: usize = 50_000;
 const MAX_ARCHIVE_PREVIEW_ENTRIES: usize = 500;
-const MAX_ARCHIVE_TOTAL_BYTES: u64 = 100 * 1024 * 1024 * 1024;
-const MAX_ARCHIVE_FILE_BYTES: u64 = 50 * 1024 * 1024 * 1024;
+const MAX_ARCHIVE_TOTAL_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+const MAX_ARCHIVE_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MIN_ARCHIVE_RATIO_CHECK_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_ARCHIVE_COMPRESSION_RATIO: u64 = 200;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -5032,6 +5256,46 @@ struct ArchiveMember {
     is_link: bool,
     extractable: bool,
     encrypted: bool,
+}
+
+fn archive_metadata_is_link_like(metadata: &fs::Metadata) -> bool {
+    if metadata.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // FILE_ATTRIBUTE_REPARSE_POINT: symlinks, junctions, mount points and
+        // other reparse tags must not be traversed as ordinary folders.
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+fn archive_compression_ratio_is_suspicious(size: u64, compressed_size: u64) -> bool {
+    size >= MIN_ARCHIVE_RATIO_CHECK_BYTES
+        && (compressed_size == 0
+            || size
+                > compressed_size.saturating_mul(MAX_ARCHIVE_COMPRESSION_RATIO))
+}
+
+fn archive_members_exceed_compression_policy(members: &[ArchiveMember]) -> bool {
+    let mut total_size = 0u64;
+    let mut total_compressed = 0u64;
+    for member in members.iter().filter(|member| !member.is_directory) {
+        if archive_compression_ratio_is_suspicious(member.size, member.compressed_size) {
+            return true;
+        }
+        total_size = total_size.saturating_add(member.size);
+        total_compressed = total_compressed.saturating_add(member.compressed_size);
+    }
+    total_size >= MIN_ARCHIVE_RATIO_CHECK_BYTES
+        && (total_compressed == 0
+            || total_size
+                > total_compressed.saturating_mul(MAX_ARCHIVE_COMPRESSION_RATIO))
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -5362,9 +5626,30 @@ fn archive_failure(path: &str, error: String) -> NativeOperationResult {
     }
 }
 
+fn validate_archive_directory(root: &Path, directory: &Path) -> Result<fs::Metadata, String> {
+    let metadata = fs::symlink_metadata(directory).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
+    if !metadata.is_dir() || archive_metadata_is_link_like(&metadata) {
+        return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
+    }
+    let resolved = fs::canonicalize(directory).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
+    if !same_or_descendant_path(&resolved, root) {
+        return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
+    }
+    Ok(metadata)
+}
+
 fn ensure_archive_directory(root: &Path, directory: &Path, created: &mut Vec<PathBuf>) -> Result<(), String> {
-    let relative = directory.strip_prefix(root).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
-    let mut current = root.to_path_buf();
+    // Resolve the root once, then verify each component with a no-follow check
+    // immediately before the caller creates or opens the output beneath it.
+    let root_metadata = fs::symlink_metadata(root).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
+    if !root_metadata.is_dir() || archive_metadata_is_link_like(&root_metadata) {
+        return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
+    }
+    let canonical_root = fs::canonicalize(root).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
+    let relative = directory
+        .strip_prefix(root)
+        .map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
+    let mut current = canonical_root.clone();
     for component in relative.components() {
         let std::path::Component::Normal(part) = component else {
             return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
@@ -5372,28 +5657,38 @@ fn ensure_archive_directory(root: &Path, directory: &Path, created: &mut Vec<Pat
         current.push(part);
         match fs::symlink_metadata(&current) {
             Ok(metadata) => {
-                if !metadata.is_dir() || metadata.file_type().is_symlink() {
+                if !metadata.is_dir() || archive_metadata_is_link_like(&metadata) {
                     return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
                 }
-                let resolved = fs::canonicalize(&current).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
-                if !same_or_descendant_path(&resolved, root) {
-                    return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
-                }
+                validate_archive_directory(&canonical_root, &current)?;
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => match fs::create_dir(&current) {
-                Ok(()) => created.push(current.clone()),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                    let metadata = fs::symlink_metadata(&current).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
-                    let resolved = fs::canonicalize(&current).map_err(|_| "ARCHIVE_UNSAFE_ENTRY".to_string())?;
-                    if !metadata.is_dir() || metadata.file_type().is_symlink() || !same_or_descendant_path(&resolved, root) {
-                        return Err("ARCHIVE_UNSAFE_ENTRY".to_string());
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                match fs::create_dir(&current) {
+                    Ok(()) => {
+                        created.push(current.clone());
+                        validate_archive_directory(&canonical_root, &current)?;
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                        validate_archive_directory(&canonical_root, &current)?;
+                    }
+                    Err(error) => {
+                        return Err(format!(
+                            "Cannot create folder {}: {error}",
+                            display_path(&current)
+                        ))
                     }
                 }
-                Err(error) => return Err(format!("Cannot create folder {}: {error}", display_path(&current))),
-            },
-            Err(error) => return Err(format!("Cannot inspect folder {}: {error}", display_path(&current))),
+            }
+            Err(error) => {
+                return Err(format!(
+                    "Cannot inspect folder {}: {error}",
+                    display_path(&current)
+                ))
+            }
         }
     }
+    // Re-check the final directory right before the caller opens its output.
+    validate_archive_directory(&canonical_root, &current)?;
     Ok(())
 }
 
@@ -5466,6 +5761,9 @@ fn extract_archive_with_progress(
             .any(|member| member.size > MAX_ARCHIVE_FILE_BYTES)
     {
         return archive_failure(archive_path, "ARCHIVE_SIZE_LIMIT".to_string());
+    }
+    if archive_members_exceed_compression_policy(&members) {
+        return archive_failure(archive_path, "ARCHIVE_SUSPICIOUS_COMPRESSION".to_string());
     }
     if let Err(error) = wait_for_transfer_job(control) {
         return archive_failure(archive_path, error);
@@ -5820,41 +6118,213 @@ async fn read_text_preview(path: String) -> Result<String, String> {
     .map_err(|error| format!("Text preview worker failed: {error}"))?
 }
 
+const MAX_MEDIA_PREVIEW_BYTES: u64 = 1024 * 1024 * 1024;
+const PORTABLE_MEDIA_PREVIEW_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_PREVIEW_CACHE_ENTRIES: usize = 128;
+const MAX_PREVIEW_CACHE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+static PREVIEW_STAGING_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn preview_staging_root() -> PathBuf {
+    std::env::temp_dir().join("CyberFiles").join("preview-cache")
+}
+
+fn prune_preview_staging_cache(cache_dir: &Path) {
+    let Ok(entries) = fs::read_dir(cache_dir) else {
+        return;
+    };
+    struct CacheEntry {
+        path: PathBuf,
+        size: u64,
+        modified: std::time::SystemTime,
+    }
+    let mut dirs: Vec<CacheEntry> = Vec::new();
+    let mut total_size = 0u64;
+    for entry in entries.flatten() {
+        let entry_path = entry.path();
+        let Ok(dir_metadata) = fs::symlink_metadata(&entry_path) else {
+            continue;
+        };
+        if !dir_metadata.is_dir() || dir_metadata.file_type().is_symlink() {
+            continue;
+        }
+        let Ok(children) = fs::read_dir(&entry_path) else {
+            continue;
+        };
+        let mut dir_size = 0u64;
+        for child in children.flatten() {
+            if let Ok(meta) = child.metadata() {
+                dir_size = dir_size.saturating_add(meta.len());
+            }
+        }
+        total_size = total_size.saturating_add(dir_size);
+        let modified = dir_metadata
+            .modified()
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        dirs.push(CacheEntry {
+            path: entry_path,
+            size: dir_size,
+            modified,
+        });
+    }
+    if dirs.len() <= MAX_PREVIEW_CACHE_ENTRIES && total_size <= MAX_PREVIEW_CACHE_BYTES {
+        return;
+    }
+    dirs.sort_by_key(|entry| entry.modified);
+    let mut remaining_count = dirs.len();
+    for dir in dirs {
+        if remaining_count <= MAX_PREVIEW_CACHE_ENTRIES && total_size <= MAX_PREVIEW_CACHE_BYTES {
+            break;
+        }
+        if fs::remove_dir_all(&dir.path).is_ok() {
+            remaining_count = remaining_count.saturating_sub(1);
+            total_size = total_size.saturating_sub(dir.size);
+        }
+    }
+}
+
+fn create_unique_preview_dir(root: &Path) -> Result<PathBuf, String> {
+    let pid = std::process::id();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    for _ in 0..16 {
+        let counter = PREVIEW_STAGING_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = root.join(format!("preview-{pid}-{nanos}-{counter}"));
+        match fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(format!("Could not create preview cache folder: {error}"))
+            }
+        }
+    }
+    Err("Could not allocate a unique preview cache folder.".to_string())
+}
+
+/// Stages a private snapshot of a preview source into the per-request cache
+/// directory. The asset-protocol scope grants only this staged path, so a
+/// preview never authorizes the user's original file path.
+fn stage_preview_file(source: &Path, extension: &str, max_bytes: u64) -> Result<PathBuf, String> {
+    let metadata = fs::symlink_metadata(source)
+        .map_err(|error| format!("Cannot inspect preview file: {error}"))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err("Only regular files can be previewed.".to_string());
+    }
+    if metadata.len() > max_bytes {
+        return Err("The file is too large to preview.".to_string());
+    }
+    let mut reader = fs::File::open(source)
+        .map_err(|error| format!("Cannot open preview file: {error}"))?;
+    let opened_metadata = reader
+        .metadata()
+        .map_err(|error| format!("Cannot inspect preview file: {error}"))?;
+    if !opened_metadata.is_file() {
+        return Err("Only regular files can be previewed.".to_string());
+    }
+    if opened_metadata.len() > max_bytes {
+        return Err("The file is too large to preview.".to_string());
+    }
+    let cache_root = preview_staging_root();
+    fs::create_dir_all(&cache_root)
+        .map_err(|error| format!("Could not create preview cache: {error}"))?;
+    prune_preview_staging_cache(&cache_root);
+    let entry_dir = create_unique_preview_dir(&cache_root)?;
+    let staged_path = entry_dir.join(format!("preview.{extension}"));
+    let result = (|| -> Result<(), String> {
+        // Always copy from the already-opened handle: a hard link would share the
+        // original file's data and could race with a path replacement after the
+        // size check above.
+        let mut output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&staged_path)
+            .map_err(|error| format!("Could not create preview copy: {error}"))?;
+        let mut limited = (&mut reader).take(max_bytes.saturating_add(1));
+        let copied = io::copy(&mut limited, &mut output)
+            .map_err(|error| format!("Could not copy preview file: {error}"))?;
+        if copied > max_bytes {
+            return Err("The file is too large to preview.".to_string());
+        }
+        output.sync_data().ok();
+        Ok(())
+    })();
+    if let Err(error) = result {
+        let _ = fs::remove_file(&staged_path);
+        let _ = fs::remove_dir(&entry_dir);
+        return Err(error);
+    }
+    Ok(staged_path)
+}
+
+fn resolve_preview_cache_path(path: &Path) -> Option<PathBuf> {
+    let cache_root = preview_staging_root().canonicalize().ok()?;
+    let resolved = match path.canonicalize() {
+        Ok(resolved) => resolved,
+        Err(_) => {
+            let parent = path.parent()?.canonicalize().ok()?;
+            let name = path.file_name()?;
+            parent.join(name)
+        }
+    };
+    if !resolved.starts_with(&cache_root) {
+        return None;
+    }
+    let relative = resolved.strip_prefix(&cache_root).ok()?;
+    let mut components = relative.components();
+    let std::path::Component::Normal(_entry_dir) = components.next()? else {
+        return None;
+    };
+    let std::path::Component::Normal(_file_name) = components.next()? else {
+        return None;
+    };
+    if components.next().is_some() {
+        return None;
+    }
+    Some(resolved)
+}
+
+#[tauri::command]
+async fn release_preview_file(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let requested = Path::new(&path);
+    if !requested.is_absolute() {
+        return Err("Preview release requires an absolute path.".to_string());
+    }
+    let Some(resolved) = resolve_preview_cache_path(requested) else {
+        return Err("The preview path is outside the preview cache.".to_string());
+    };
+    app.asset_protocol_scope()
+        .forbid_file(&resolved)
+        .map_err(|error| format!("Could not revoke preview file access: {error}"))?;
+    let _ = fs::remove_file(&resolved);
+    if let Some(parent) = resolved.parent() {
+        let _ = fs::remove_dir(parent);
+    }
+    Ok(())
+}
+
+fn authorize_staged_preview_file(
+    app: &tauri::AppHandle,
+    staged: &Path,
+    kind: &str,
+) -> Result<String, String> {
+    let resolved = staged
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve {kind} preview file: {error}"))?;
+    if let Err(error) = app.asset_protocol_scope().allow_file(&resolved) {
+        let _ = fs::remove_file(&resolved);
+        if let Some(parent) = resolved.parent() {
+            let _ = fs::remove_dir(parent);
+        }
+        return Err(format!("Could not authorize {kind} preview file: {error}"));
+    }
+    Ok(resolved.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 async fn prepare_pdf_preview(app: tauri::AppHandle, path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let source = Path::new(&path);
-        if windows_portable_devices::is_portable_path(&path) {
-            if source
-                .extension()
-                .and_then(|value| value.to_str())
-                .map_or(true, |extension| !extension.eq_ignore_ascii_case("pdf"))
-            {
-                return Err("Only PDF files can be previewed here.".to_string());
-            }
-            let staged = windows_portable_devices::stage_portable_file_to_temp(
-                &path,
-                Some(MAX_PDF_PREVIEW_BYTES),
-            )?;
-            let resolved = staged
-                .canonicalize()
-                .map_err(|error| format!("Could not resolve PDF preview file: {error}"))?;
-            app.asset_protocol_scope()
-                .allow_file(&resolved)
-                .map_err(|error| format!("Could not authorize PDF preview file: {error}"))?;
-            return Ok(resolved.to_string_lossy().into_owned());
-        }
-        if !source.is_absolute() {
-            return Err("Only fully qualified PDF paths can be previewed.".to_string());
-        }
-        let metadata = fs::symlink_metadata(source)
-            .map_err(|error| format!("Cannot inspect PDF preview file: {error}"))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err("Only regular PDF files can be previewed.".to_string());
-        }
-        if metadata.len() > MAX_PDF_PREVIEW_BYTES {
-            return Err("The PDF is too large to preview.".to_string());
-        }
         if source
             .extension()
             .and_then(|value| value.to_str())
@@ -5862,14 +6332,27 @@ async fn prepare_pdf_preview(app: tauri::AppHandle, path: String) -> Result<Stri
         {
             return Err("Only PDF files can be previewed here.".to_string());
         }
-
-        let resolved = source
-            .canonicalize()
-            .map_err(|error| format!("Could not resolve PDF preview file: {error}"))?;
-        app.asset_protocol_scope()
-            .allow_file(&resolved)
-            .map_err(|error| format!("Could not authorize PDF preview file: {error}"))?;
-        Ok(resolved.to_string_lossy().into_owned())
+        let staged = if windows_portable_devices::is_portable_path(&path) {
+            let portable_staged = windows_portable_devices::stage_portable_file_to_temp(
+                &path,
+                Some(MAX_PDF_PREVIEW_BYTES),
+            )?;
+            stage_preview_file(&portable_staged, "pdf", MAX_PDF_PREVIEW_BYTES)?
+        } else {
+            if !source.is_absolute() {
+                return Err("Only fully qualified PDF paths can be previewed.".to_string());
+            }
+            let metadata = fs::symlink_metadata(source)
+                .map_err(|error| format!("Cannot inspect PDF preview file: {error}"))?;
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err("Only regular PDF files can be previewed.".to_string());
+            }
+            if metadata.len() > MAX_PDF_PREVIEW_BYTES {
+                return Err("The PDF is too large to preview.".to_string());
+            }
+            stage_preview_file(source, "pdf", MAX_PDF_PREVIEW_BYTES)?
+        };
+        authorize_staged_preview_file(&app, &staged, "PDF")
     })
     .await
     .map_err(|error| format!("PDF preview worker failed: {error}"))?
@@ -5914,63 +6397,44 @@ fn svg_thumbnail_data_url(file_path: &Path) -> Option<String> {
 
 #[tauri::command]
 async fn prepare_media_preview(app: tauri::AppHandle, path: String) -> Result<String, String> {
-    /// Audio/video containers the webview or the installed codecs can usually play. The
-    /// frontend plays the file in place through the asset protocol, so nothing is copied.
+    /// Audio/video containers the webview or the installed codecs can usually play.
     const MEDIA_PREVIEW_EXTENSIONS: &[&str] = &[
         "mp3", "wav", "flac", "ogg", "aac", "m4a", "opus", "wma", "aif", "aiff", "alac", "ape",
         "mp4", "mkv", "mov", "avi", "webm", "wmv", "mpeg", "mpg", "m4v", "flv", "3gp", "ogv",
     ];
     tauri::async_runtime::spawn_blocking(move || {
         let source = Path::new(&path);
-        if windows_portable_devices::is_portable_path(&path) {
-            if source
-                .extension()
-                .and_then(|value| value.to_str())
-                .map_or(true, |extension| {
-                    !MEDIA_PREVIEW_EXTENSIONS
-                        .iter()
-                        .any(|allowed| extension.eq_ignore_ascii_case(allowed))
-                })
-            {
-                return Err("Only audio and video files can be previewed here.".to_string());
-            }
-            let staged = windows_portable_devices::stage_portable_file_to_temp(
-                &path,
-                Some(256 * 1024 * 1024),
-            )?;
-            let resolved = staged
-                .canonicalize()
-                .map_err(|error| format!("Could not resolve media preview file: {error}"))?;
-            app.asset_protocol_scope()
-                .allow_file(&resolved)
-                .map_err(|error| format!("Could not authorize media preview file: {error}"))?;
-            return Ok(resolved.to_string_lossy().into_owned());
-        }
-        if !source.is_absolute() {
-            return Err("Only fully qualified media paths can be previewed.".to_string());
-        }
-        let metadata = fs::symlink_metadata(source)
-            .map_err(|error| format!("Cannot inspect media preview file: {error}"))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err("Only regular media files can be previewed.".to_string());
-        }
-        if source
+        let extension = source
             .extension()
             .and_then(|value| value.to_str())
-            .map_or(true, |extension| {
-                !MEDIA_PREVIEW_EXTENSIONS.iter().any(|allowed| extension.eq_ignore_ascii_case(allowed))
+            .filter(|extension| {
+                MEDIA_PREVIEW_EXTENSIONS
+                    .iter()
+                    .any(|allowed| extension.eq_ignore_ascii_case(allowed))
             })
-        {
-            return Err("Only audio and video files can be previewed here.".to_string());
-        }
-
-        let resolved = source
-            .canonicalize()
-            .map_err(|error| format!("Could not resolve media preview file: {error}"))?;
-        app.asset_protocol_scope()
-            .allow_file(&resolved)
-            .map_err(|error| format!("Could not authorize media preview file: {error}"))?;
-        Ok(resolved.to_string_lossy().into_owned())
+            .ok_or_else(|| "Only audio and video files can be previewed here.".to_string())?
+            .to_ascii_lowercase();
+        let staged = if windows_portable_devices::is_portable_path(&path) {
+            let portable_staged = windows_portable_devices::stage_portable_file_to_temp(
+                &path,
+                Some(PORTABLE_MEDIA_PREVIEW_BYTES),
+            )?;
+            stage_preview_file(&portable_staged, &extension, PORTABLE_MEDIA_PREVIEW_BYTES)?
+        } else {
+            if !source.is_absolute() {
+                return Err("Only fully qualified media paths can be previewed.".to_string());
+            }
+            let metadata = fs::symlink_metadata(source)
+                .map_err(|error| format!("Cannot inspect media preview file: {error}"))?;
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err("Only regular media files can be previewed.".to_string());
+            }
+            if metadata.len() > MAX_MEDIA_PREVIEW_BYTES {
+                return Err("The file is too large to preview.".to_string());
+            }
+            stage_preview_file(source, &extension, MAX_MEDIA_PREVIEW_BYTES)?
+        };
+        authorize_staged_preview_file(&app, &staged, "media")
     })
     .await
     .map_err(|error| format!("Media preview worker failed: {error}"))?
@@ -6345,15 +6809,16 @@ fn window_state_path<R: tauri::Runtime, M: Manager<R>>(app: &M) -> Result<PathBu
 }
 
 fn write_window_state(path: &PathBuf, state: &StoredWindowState) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or("Window state path has no parent directory")?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    fs::write(
-        path,
-        serde_json::to_vec(state).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())
+    let encoded = serde_json::to_vec(state).map_err(|error| error.to_string())?;
+    atomic_write_file(path, &encoded)
+}
+
+fn load_window_state(path: &Path) -> Option<StoredWindowState> {
+    let contents = fs::read(path).ok()?;
+    serde_json::from_slice(&contents).ok().or_else(|| {
+        preserve_corrupt_file(path, &contents);
+        None
+    })
 }
 
 fn default_window_state(
@@ -6458,9 +6923,7 @@ fn save_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<()
     let monitor_size = monitor.size();
     let maximized = window.is_maximized().map_err(|error| error.to_string())?;
     let minimized = window.is_minimized().map_err(|error| error.to_string())?;
-    let previous_state = fs::read(path)
-        .ok()
-        .and_then(|encoded| serde_json::from_slice::<StoredWindowState>(&encoded).ok());
+    let previous_state = load_window_state(path);
     let work_size = monitor.work_area().size;
     let save = plan_saved_window_state(
         size.width,
@@ -6554,9 +7017,7 @@ fn choose_monitor_index(
 }
 
 fn restore_window_state(window: &tauri::WebviewWindow, path: &PathBuf) -> Result<(), String> {
-    let mut saved_state = fs::read(path)
-        .ok()
-        .and_then(|encoded| serde_json::from_slice::<StoredWindowState>(&encoded).ok());
+    let mut saved_state = load_window_state(path);
     let monitors = window
         .available_monitors()
         .map_err(|error| error.to_string())?;
@@ -8580,15 +9041,43 @@ async fn list_network_resources() -> Result<Vec<NativeNetworkResource>, String> 
         .map_err(|error| format!("Network discovery worker failed: {error}"))
 }
 
-#[cfg(target_os = "windows")]
-fn save_windows_domain_credential(host: &str, username: &str, password: &str) {
-    let mut target_wide: Vec<u16> = host.encode_utf16().chain(Some(0)).collect();
-    let mut user_wide: Vec<u16> = username.encode_utf16().chain(Some(0)).collect();
-    let password_utf16: Vec<u16> = password.encode_utf16().collect();
-    let mut password_bytes: Vec<u8> = Vec::with_capacity(password_utf16.len() * 2);
-    for unit in password_utf16 {
-        password_bytes.extend_from_slice(&unit.to_le_bytes());
+fn wipe_secret_bytes(bytes: &mut [u8]) {
+    for byte in bytes.iter_mut() {
+        unsafe {
+            std::ptr::write_volatile(byte, 0);
+        }
     }
+    std::sync::atomic::compiler_fence(Ordering::SeqCst);
+}
+
+fn wipe_secret_wide(units: &mut [u16]) {
+    for unit in units.iter_mut() {
+        unsafe {
+            std::ptr::write_volatile(unit, 0);
+        }
+    }
+    std::sync::atomic::compiler_fence(Ordering::SeqCst);
+}
+
+fn wipe_secret_string(value: &mut String) {
+    // SAFETY: replacing bytes with NUL keeps the buffer valid UTF-8.
+    unsafe {
+        wipe_secret_bytes(value.as_mut_vec());
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn save_windows_domain_credential(
+    target: &str,
+    username: &str,
+    password: &str,
+) -> Result<(), String> {
+    let mut target_wide: Vec<u16> = target.encode_utf16().chain(Some(0)).collect();
+    let mut user_wide: Vec<u16> = username.encode_utf16().chain(Some(0)).collect();
+    let mut password_bytes: Vec<u8> = password
+        .encode_utf16()
+        .flat_map(|unit| unit.to_le_bytes())
+        .collect();
     let cred = CredentialW {
         flags: 0,
         cred_type: 2, // CRED_TYPE_DOMAIN_PASSWORD
@@ -8602,14 +9091,25 @@ fn save_windows_domain_credential(host: &str, username: &str, password: &str) {
         } else {
             password_bytes.as_mut_ptr()
         },
-        persist: 3, // CRED_PERSIST_ENTERPRISE
+        persist: 2, // CRED_PERSIST_LOCAL_MACHINE
         attribute_count: 0,
         attributes: std::ptr::null_mut(),
         target_alias: std::ptr::null_mut(),
         user_name: user_wide.as_mut_ptr(),
     };
-    unsafe {
-        CredWriteW(&cred, 0);
+    let written = unsafe { CredWriteW(&cred, 0) };
+    let error_code = if written == 0 {
+        io::Error::last_os_error().raw_os_error().unwrap_or(0)
+    } else {
+        0
+    };
+    wipe_secret_bytes(&mut password_bytes);
+    if written != 0 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Could not save network credentials for {target} (Windows error {error_code})."
+        ))
     }
 }
 
@@ -8623,7 +9123,7 @@ fn add_wnet_connection(
 ) -> u32 {
     let mut remote_wide: Vec<u16> = remote_target.encode_utf16().chain(Some(0)).collect();
     let user_wide: Vec<u16> = username.encode_utf16().chain(Some(0)).collect();
-    let pass_wide: Vec<u16> = password.encode_utf16().chain(Some(0)).collect();
+    let mut pass_wide: Vec<u16> = password.encode_utf16().chain(Some(0)).collect();
     let resource = NetResourceW {
         dw_scope: 0,
         dw_type: res_type,
@@ -8639,12 +9139,12 @@ fn add_wnet_connection(
     } else {
         user_wide.as_ptr()
     };
-    let status = unsafe { WNetAddConnection2W(&resource, pass_wide.as_ptr(), user_ptr, flags) };
+    let mut status = unsafe { WNetAddConnection2W(&resource, pass_wide.as_ptr(), user_ptr, flags) };
     if status == 87 && flags != 0 {
-        unsafe { WNetAddConnection2W(&resource, pass_wide.as_ptr(), user_ptr, 0) }
-    } else {
-        status
+        status = unsafe { WNetAddConnection2W(&resource, pass_wide.as_ptr(), user_ptr, 0) };
     }
+    wipe_secret_wide(&mut pass_wide);
+    status
 }
 
 #[cfg(target_os = "windows")]
@@ -8682,6 +9182,10 @@ fn authenticate_network_resource_blocking(
     let share = segments.get(1).copied();
     let flags = if remember_credentials { 0x0000_1000 } else { 0 }; // CONNECT_CMD_SAVECRED
 
+    let credential_target = match share {
+        Some(share_name) => format!("\\\\{host}\\{share_name}"),
+        None => format!("\\\\{host}"),
+    };
     let candidates: Vec<(String, u32)> = match share {
         Some(share_name) => vec![
             (format!("\\\\{host}\\{share_name}"), 1), // RESOURCETYPE_DISK
@@ -8704,7 +9208,11 @@ fn authenticate_network_resource_blocking(
         }
         if status == 0 {
             if remember_credentials && !username.trim().is_empty() {
-                save_windows_domain_credential(host, username.trim(), password);
+                save_windows_domain_credential(
+                    &credential_target,
+                    username.trim(),
+                    password,
+                )?;
             }
             return Ok(());
         }
@@ -8734,11 +9242,14 @@ fn authenticate_network_resource_blocking(
 async fn authenticate_network_resource(
     path: String,
     username: String,
-    password: String,
+    mut password: String,
     remember_credentials: bool,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        authenticate_network_resource_blocking(&path, &username, &password, remember_credentials)
+        let result =
+            authenticate_network_resource_blocking(&path, &username, &password, remember_credentials);
+        wipe_secret_string(&mut password);
+        result
     })
     .await
     .map_err(|error| format!("Network authentication worker failed: {error}"))?
@@ -8793,7 +9304,7 @@ fn map_network_drive_blocking(
         .encode_utf16()
         .chain(Some(0))
         .collect();
-    let pass_wide: Vec<u16> = password
+    let mut pass_wide: Vec<u16> = password
         .unwrap_or_default()
         .encode_utf16()
         .chain(Some(0))
@@ -8830,11 +9341,17 @@ fn map_network_drive_blocking(
         cancel_conflicting_unc_connections(host, Some(share));
         status = unsafe { WNetAddConnection2W(&resource, pass_ptr, user_ptr, flags & !0x0000_1000) };
     }
+    wipe_secret_wide(&mut pass_wide);
 
     if status == 0 {
         if remember_credentials {
             if let Some(user_value) = user_trimmed {
-                save_windows_domain_credential(host, user_value, password.unwrap_or_default());
+                let credential_target = format!("\\\\{host}\\{share}");
+                save_windows_domain_credential(
+                    &credential_target,
+                    user_value,
+                    password.unwrap_or_default(),
+                )?;
             }
         }
         Ok(format!("{local_drive}\\"))
@@ -8863,18 +9380,22 @@ async fn map_network_drive(
     drive_letter: String,
     reconnect_at_sign_in: bool,
     username: Option<String>,
-    password: Option<String>,
+    mut password: Option<String>,
     remember_credentials: bool,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        map_network_drive_blocking(
+        let result = map_network_drive_blocking(
             &remote_path,
             &drive_letter,
             reconnect_at_sign_in,
             username.as_deref(),
             password.as_deref(),
             remember_credentials,
-        )
+        );
+        if let Some(value) = password.as_mut() {
+            wipe_secret_string(value);
+        }
+        result
     })
     .await
     .map_err(|error| format!("Map network drive worker failed: {error}"))?
@@ -11059,8 +11580,21 @@ fn launch_terminal_in_folder(_path: &str, _terminal: &str) -> Result<(), String>
     Err("Windows terminals are available only in the Windows desktop app.".to_string())
 }
 
+fn require_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() == "main" {
+        Ok(())
+    } else {
+        Err("This action is available only from the main CyberFiles window.".to_string())
+    }
+}
+
 #[tauri::command]
-async fn open_terminal_here(path: String, terminal: String) -> Result<(), String> {
+async fn open_terminal_here(
+    window: tauri::WebviewWindow,
+    path: String,
+    terminal: String,
+) -> Result<(), String> {
+    require_main_window(&window)?;
     tauri::async_runtime::spawn_blocking(move || launch_terminal_in_folder(&path, &terminal))
         .await
         .map_err(|error| format!("Terminal launch worker failed: {error}"))?
@@ -11203,7 +11737,8 @@ fn edit_windows_hosts_file() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn edit_hosts_file() -> Result<(), String> {
+async fn edit_hosts_file(window: tauri::WebviewWindow) -> Result<(), String> {
+    require_main_window(&window)?;
     tauri::async_runtime::spawn_blocking(edit_windows_hosts_file)
         .await
         .map_err(|error| format!("Hosts file worker failed: {error}"))?
@@ -11384,47 +11919,61 @@ fn get_launch_context() -> LaunchContext {
 }
 
 #[tauri::command]
-fn get_autostart_status() -> bool {
-    query_reg_value(AUTOSTART_RUN_KEY, Some(AUTOSTART_RUN_VALUE))
+async fn get_autostart_status() -> bool {
+    tauri::async_runtime::spawn_blocking(|| {
+        query_reg_value(AUTOSTART_RUN_KEY, Some(AUTOSTART_RUN_VALUE))
+    })
+    .await
+    .unwrap_or(false)
 }
 
 #[tauri::command]
-fn set_autostart(enabled: bool) -> Result<bool, String> {
-    if enabled {
-        let value = autostart_command_value()?;
-        run_reg_command(&[
-            "add", AUTOSTART_RUN_KEY, "/v", AUTOSTART_RUN_VALUE, "/d", &value, "/f",
-        ])?;
-    } else {
-        run_reg_command(&["delete", AUTOSTART_RUN_KEY, "/v", AUTOSTART_RUN_VALUE, "/f"])?;
-    }
-    Ok(query_reg_value(AUTOSTART_RUN_KEY, Some(AUTOSTART_RUN_VALUE)))
-}
-
-#[tauri::command]
-fn get_explorer_integration_status() -> bool {
-    query_reg_value(EXPLORER_MENU_DIRECTORY_KEY, None)
-}
-
-#[tauri::command]
-fn set_explorer_integration(enabled: bool) -> Result<bool, String> {
-    if enabled {
-        let command = explorer_menu_command_value()?;
-        let exe = std::env::current_exe()
-            .map(|path| path.to_string_lossy().to_string())
-            .map_err(|error| format!("Could not resolve the CyberFiles executable: {error}"))?;
-        for key in explorer_menu_keys() {
-            let command_key = format!("{key}\\command");
-            run_reg_command(&["add", key, "/ve", "/d", EXPLORER_MENU_LABEL, "/f"])?;
-            run_reg_command(&["add", key, "/v", "Icon", "/d", &exe, "/f"])?;
-            run_reg_command(&["add", &command_key, "/ve", "/d", &command, "/f"])?;
+async fn set_autostart(enabled: bool) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if enabled {
+            let value = autostart_command_value()?;
+            run_reg_command(&[
+                "add", AUTOSTART_RUN_KEY, "/v", AUTOSTART_RUN_VALUE, "/d", &value, "/f",
+            ])?;
+        } else {
+            run_reg_command(&["delete", AUTOSTART_RUN_KEY, "/v", AUTOSTART_RUN_VALUE, "/f"])?;
         }
-    } else {
-        for key in explorer_menu_keys() {
-            run_reg_command(&["delete", key, "/f"])?;
+        Ok(query_reg_value(AUTOSTART_RUN_KEY, Some(AUTOSTART_RUN_VALUE)))
+    })
+    .await
+    .map_err(|error| format!("Autostart worker failed: {error}"))?
+}
+
+#[tauri::command]
+async fn get_explorer_integration_status() -> bool {
+    tauri::async_runtime::spawn_blocking(|| query_reg_value(EXPLORER_MENU_DIRECTORY_KEY, None))
+        .await
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+async fn set_explorer_integration(enabled: bool) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if enabled {
+            let command = explorer_menu_command_value()?;
+            let exe = std::env::current_exe()
+                .map(|path| path.to_string_lossy().to_string())
+                .map_err(|error| format!("Could not resolve the CyberFiles executable: {error}"))?;
+            for key in explorer_menu_keys() {
+                let command_key = format!("{key}\\command");
+                run_reg_command(&["add", key, "/ve", "/d", EXPLORER_MENU_LABEL, "/f"])?;
+                run_reg_command(&["add", key, "/v", "Icon", "/d", &exe, "/f"])?;
+                run_reg_command(&["add", &command_key, "/ve", "/d", &command, "/f"])?;
+            }
+        } else {
+            for key in explorer_menu_keys() {
+                run_reg_command(&["delete", key, "/f"])?;
+            }
         }
-    }
-    Ok(query_reg_value(EXPLORER_MENU_DIRECTORY_KEY, None))
+        Ok(query_reg_value(EXPLORER_MENU_DIRECTORY_KEY, None))
+    })
+    .await
+    .map_err(|error| format!("Explorer integration worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
@@ -11440,12 +11989,13 @@ fn load_folder_handler_exceptions() -> Vec<windows_folder_handler::FolderHandler
     let Ok(path) = folder_handler_exceptions_path() else {
         return Vec::new();
     };
-    let Ok(contents) = fs::read(path) else {
+    let Ok(contents) = fs::read(&path) else {
         return Vec::new();
     };
     let Ok(entries) =
         serde_json::from_slice::<Vec<windows_folder_handler::FolderHandlerException>>(&contents)
     else {
+        preserve_corrupt_file(&path, &contents);
         return Vec::new();
     };
     windows_folder_handler::sanitize_exceptions(entries)
@@ -11464,41 +12014,65 @@ fn save_folder_handler_exceptions(
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-fn get_windows_folder_handler() -> Result<windows_folder_handler::Status, String> {
-    windows_folder_handler::status().map_err(|error| error.to_string())
+async fn get_windows_folder_handler() -> Result<windows_folder_handler::Status, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        windows_folder_handler::status().map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("Folder handler worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-fn set_windows_folder_handler(enabled: bool) -> Result<windows_folder_handler::Status, String> {
-    windows_folder_handler::set_enabled(enabled).map_err(|error| error.to_string())
+async fn set_windows_folder_handler(
+    enabled: bool,
+) -> Result<windows_folder_handler::Status, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        windows_folder_handler::set_enabled(enabled).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("Folder handler worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-fn get_windows_folder_handler_exceptions(
+async fn get_windows_folder_handler_exceptions(
 ) -> Result<Vec<windows_folder_handler::FolderHandlerException>, String> {
-    Ok(load_folder_handler_exceptions())
+    tauri::async_runtime::spawn_blocking(|| Ok(load_folder_handler_exceptions()))
+        .await
+        .map_err(|error| format!("Folder handler worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-fn set_windows_folder_handler_exceptions(
+async fn set_windows_folder_handler_exceptions(
     exceptions: Vec<windows_folder_handler::FolderHandlerException>,
 ) -> Result<Vec<windows_folder_handler::FolderHandlerException>, String> {
-    save_folder_handler_exceptions(exceptions)
+    tauri::async_runtime::spawn_blocking(move || save_folder_handler_exceptions(exceptions))
+        .await
+        .map_err(|error| format!("Folder handler worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-fn get_windows_win_e_handler() -> Result<windows_folder_handler::Status, String> {
-    windows_folder_handler::win_e_status().map_err(|error| error.to_string())
+async fn get_windows_win_e_handler() -> Result<windows_folder_handler::Status, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        windows_folder_handler::win_e_status().map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("Win+E handler worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-fn set_windows_win_e_handler(enabled: bool) -> Result<windows_folder_handler::Status, String> {
-    windows_folder_handler::set_win_e_enabled(enabled).map_err(|error| error.to_string())
+async fn set_windows_win_e_handler(
+    enabled: bool,
+) -> Result<windows_folder_handler::Status, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        windows_folder_handler::set_win_e_enabled(enabled).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("Win+E handler worker failed: {error}"))?
 }
 
 #[cfg(all(debug_assertions, target_os = "windows"))]
@@ -11708,8 +12282,13 @@ fn main() {
     #[cfg(target_os = "windows")]
     configure_portable_webview_data_directory();
 
-    let instance_config_path = startup_instance_preferences_path()
-        .expect("Could not locate CyberFiles instance preferences");
+    let fallback_config_file = |file_name: &str| {
+        std::env::temp_dir().join(APP_IDENTIFIER).join(file_name)
+    };
+    let instance_config_path = startup_instance_preferences_path().unwrap_or_else(|error| {
+        eprintln!("Could not locate CyberFiles instance preferences ({error}); using the temporary directory");
+        fallback_config_file(INSTANCE_PREFERENCES_FILE)
+    });
     let instance_preferences = load_instance_preferences(&instance_config_path);
 
     #[cfg(target_os = "windows")]
@@ -11718,45 +12297,53 @@ fn main() {
             None
         } else {
             let portable = portable_data_directory_from_executable().is_some();
-            let guard = acquire_single_instance_guard(portable)
-                .expect("Could not enforce CyberFiles single-instance mode");
-            if guard.is_none() {
-                let launch_ctx = LAUNCH_CONTEXT.get().cloned();
-                let target = launch_ctx.as_ref().and_then(|c| c.target_path.as_deref());
-                if launch_ctx.as_ref().is_some_and(|context| context.startup) && target.is_none() {
-                    // A logon launch that finds the app already running hands off silently.
-                    // The normal handoff restores and focuses the existing window, which would
-                    // defeat "start minimized" on a boot where the user has the app in the tray.
+            match acquire_single_instance_guard(portable) {
+                Ok(Some(guard)) => Some(guard),
+                Ok(None) => {
+                    let launch_ctx = LAUNCH_CONTEXT.get().cloned();
+                    let target = launch_ctx.as_ref().and_then(|c| c.target_path.as_deref());
+                    if launch_ctx.as_ref().is_some_and(|context| context.startup) && target.is_none() {
+                        // A logon launch that finds the app already running hands off silently.
+                        // The normal handoff restores and focuses the existing window, which would
+                        // defeat "start minimized" on a boot where the user has the app in the tray.
+                        return;
+                    }
+                    let message = if let Some(target) = target {
+                        target
+                    } else if launch_ctx.as_ref().is_some_and(|context| context.win_e) {
+                        "__WIN_E__"
+                    } else {
+                        "__FOCUS__"
+                    };
+                    send_message_to_existing_instance(portable, message);
+                    focus_existing_main_window();
                     return;
                 }
-                let message = if let Some(target) = target {
-                    target
-                } else if launch_ctx.as_ref().is_some_and(|context| context.win_e) {
-                    "__WIN_E__"
-                } else {
-                    "__FOCUS__"
-                };
-                send_message_to_existing_instance(portable, message);
-                focus_existing_main_window();
-                return;
+                Err(error) => {
+                    eprintln!("Could not enforce CyberFiles single-instance mode: {error}");
+                    None
+                }
             }
-            guard
         }
     };
 
     #[cfg(all(debug_assertions, target_os = "windows"))]
     ensure_vite_dev_server_for_cold_debug_launch();
 
-    let shortcut_config_path = startup_global_shortcut_config_path()
-        .expect("Could not locate CyberFiles global shortcut configuration");
+    let shortcut_config_path = startup_global_shortcut_config_path().unwrap_or_else(|error| {
+        eprintln!("Could not locate CyberFiles global shortcut configuration ({error}); using the temporary directory");
+        fallback_config_file("cyberfiles-global-shortcut.json")
+    });
     let shortcut_preferences = load_global_shortcut_preferences(&shortcut_config_path);
     let shortcut_preferences_for_setup = shortcut_preferences.clone();
 
-    let suite_config_path = startup_suite_preferences_path()
-        .expect("Could not locate CyberFiles suite preferences");
+    let suite_config_path = startup_suite_preferences_path().unwrap_or_else(|error| {
+        eprintln!("Could not locate CyberFiles suite preferences ({error}); using the temporary directory");
+        fallback_config_file(SUITE_PREFERENCES_FILE)
+    });
     let suite_preferences = load_suite_preferences(&suite_config_path);
 
-    tauri::Builder::default()
+    let shell_result = tauri::Builder::default()
         .manage(InstancePreferencesState {
             preferences: Mutex::new(instance_preferences),
             config_path: instance_config_path,
@@ -11999,6 +12586,7 @@ fn main() {
             start_zip_compression,
             prepare_pdf_preview,
             prepare_media_preview,
+            release_preview_file,
             create_directory,
             create_text_file,
             create_shortcut,
@@ -12089,20 +12677,58 @@ fn main() {
             set_windows_win_e_handler,
             reset_app_preferences,
         ])
-        .run(tauri::generate_context!())
-        .expect("CyberFiles desktop shell failed to start");
+        .run(tauri::generate_context!());
+    if let Err(error) = shell_result {
+        eprintln!("CyberFiles desktop shell failed to start: {error}");
+        std::process::exit(1);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
         canonical_directory, choose_monitor_index, classify_address_target, decide_restore,
-        expand_windows_environment_path, normalize_external_drop_paths, normalize_restored_state,
-        plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
+        load_instance_preferences, pipe_open_path_is_valid, preserve_corrupt_file,
+        expand_windows_environment_path, normalize_external_drop_paths, plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
         tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
         MonitorDescriptor, StoredWindowState, TRAY_MENU_FLYOUT_EXTRA_WIDTH,
     };
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn pipe_messages_require_an_existing_absolute_path() {
+        let existing = std::env::temp_dir();
+        assert!(pipe_open_path_is_valid(&existing.to_string_lossy()));
+        assert!(!pipe_open_path_is_valid("relative\\path"));
+        assert!(!pipe_open_path_is_valid("__WIN_E__"));
+        assert!(!pipe_open_path_is_valid("__FOCUS__"));
+        assert!(!pipe_open_path_is_valid(r"C:\cyberfiles-definitely-missing-path-xyz"));
+    }
+
+    #[test]
+    fn corrupt_instance_preferences_are_backed_up_before_defaulting() {
+        let directory = std::env::temp_dir().join(format!(
+            "cyberfiles-corrupt-prefs-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("cyberfiles-instance-preferences.json");
+        let corrupt = b"{not json";
+        std::fs::write(&path, corrupt).unwrap();
+        let preferences = load_instance_preferences(&path);
+        assert!(!preferences.allow_multiple_instances);
+        let mut backup_name = path.as_os_str().to_owned();
+        backup_name.push(".bak");
+        let backup = std::path::PathBuf::from(backup_name);
+        assert_eq!(std::fs::read(&backup).unwrap(), corrupt);
+        preserve_corrupt_file(&path, b"");
+        assert_eq!(std::fs::read(&backup).unwrap(), corrupt);
+        let _ = std::fs::remove_dir_all(&directory);
+    }
 
     #[test]
     fn a_restored_window_lands_inside_its_monitor() {
@@ -12866,7 +13492,13 @@ mod folder_scan_cancellation_tests {
         let not_cancelled = AtomicBool::new(false);
         let outcome = walk_directory_size_cancellable(&temp_dir, &not_cancelled, |_, _| {})
             .expect("walk should complete when not cancelled");
-        assert_eq!(outcome, CancellableSizeOutcome::Completed(96));
+        assert_eq!(
+            outcome,
+            CancellableSizeOutcome::Completed {
+                size: 96,
+                complete: true,
+            }
+        );
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

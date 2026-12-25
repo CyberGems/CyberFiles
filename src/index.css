@@ -1116,6 +1116,7 @@ html[data-theme='gray'] {
   --brand-wordmark-suffix: color-mix(in srgb, var(--brand-bright) 55%, var(--color-neutral-100));
 }
 
+html[data-theme='gray'],
 html[data-theme='gray'] body,
 html[data-theme='gray'] #root {
   background: #0d0d0d;
@@ -1316,6 +1317,7 @@ html[data-theme='light'] {
   color: var(--cyberfiles-brand-accent);
 }
 
+html[data-theme='light'],
 html[data-theme='light'] body,
 html[data-theme='light'] #root {
   background: var(--color-neutral-950);

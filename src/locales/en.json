@@ -273,7 +273,8 @@
     "archiveExtracted": "{archive} was extracted to {target}.",
     "archiveUnsafeExtraction": "The archive contains an unsafe path or link. Nothing was extracted.",
     "archiveRequiresVolumes": "This RAR is incomplete or needs additional volumes. Keep all volumes together and try again.",
-    "archiveSizeLimit": "The archive exceeds the safe extraction limit (50 GB per item and 100 GB total).",
+    "archiveSizeLimit": "The archive exceeds the safe extraction limit (2 GB per item and 4 GB total).",
+    "archiveSuspiciousCompression": "The archive's compression ratio looks unsafe, so nothing was extracted.",
     "archiveTooManyEntries": "The archive contains more than 50,000 entries.",
     "archiveOutputName": "The archive name could not be used to create the extraction folder.",
     "archiveZipOutputName": "That name cannot be used for the ZIP archive.",
@@ -1339,6 +1340,7 @@
     "used": "Used",
     "free": "Free",
     "total": "Total",
+    "totalLabel": "Total:",
     "currentPath": "Current path",
     "pathLength": "Path length",
     "characters": "{count} characters",
@@ -1678,6 +1680,10 @@
     "offsetUnitHours": "Hours",
     "offsetUnitDays": "Days",
     "offsetApplyTo": "On:",
+    "dateInputLabel": "{label} date",
+    "timeInputLabel": "{label} time",
+    "offsetAmountLabel": "Timestamp shift amount",
+    "offsetUnitLabel": "Timestamp shift unit",
     "offsetInvalidAmount": "Enter a whole number greater than 0 to shift timestamps.",
     "offsetNoTarget": "Select at least one timestamp to shift.",
     "attributesSection": "Windows Attributes",
@@ -1917,6 +1923,9 @@
     "starred": "Starred, thank you",
     "opened": "Complete your star on GitHub",
     "error": "Could not open GitHub. Retry"
+  },
+  "meta": {
+    "description": "High-performance dual-pane file explorer for Windows inspired by Directory Opus with batch rename, instant filtering, and quick preview."
   },
   "suiteAppShort": {
     "cyberclock": "Desktop clock",

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,6 +21,20 @@
         color: #f5f8ff;
         color-scheme: dark;
       }
+      html[data-theme='light'],
+      html[data-theme='light'] body,
+      html[data-theme='light'] #root {
+        background: #f8f9fa;
+        color: #1f2937;
+        color-scheme: light;
+      }
+      html[data-theme='gray'],
+      html[data-theme='gray'] body,
+      html[data-theme='gray'] #root {
+        background: #0d0d0d;
+        color: #f5f5f5;
+        color-scheme: dark;
+      }
       body { overflow: hidden; }
     </style>
     <script>
@@ -33,10 +47,14 @@
         if (savedTint) {
           document.documentElement.dataset.tint = savedTint;
         }
+        const savedLanguage = localStorage.getItem('cyberfiles_lang');
+        if (savedLanguage) {
+          document.documentElement.lang = savedLanguage;
+        }
       } catch {}
     </script>
   </head>
-  <body class="bg-neutral-950 text-neutral-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-hidden">
+  <body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-hidden">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

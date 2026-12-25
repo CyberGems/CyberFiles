@@ -482,7 +482,7 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
       </label>
       <input
         type="date"
-        aria-label={`${label} date`}
+        aria-label={t.fileAttributes.dateInputLabel.replace('{label}', label)}
         value={dateValue}
         onChange={e => {
           setDateValue(e.target.value);
@@ -496,7 +496,7 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
       <input
         type="time"
         step={1}
-        aria-label={`${label} time`}
+        aria-label={t.fileAttributes.timeInputLabel.replace('{label}', label)}
         value={timeValue}
         onChange={e => {
           setTimeValue(e.target.value);
@@ -786,7 +786,7 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
                 type="number"
                 min={1}
                 step={1}
-                aria-label={`${t.fileAttributes.offsetToggle} amount`}
+                aria-label={t.fileAttributes.offsetAmountLabel}
                 value={offsetAmount}
                 onChange={e => {
                   setOffsetAmount(e.target.value);
@@ -799,7 +799,7 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
               />
 
               <select
-                aria-label={`${t.fileAttributes.offsetToggle} unit`}
+                aria-label={t.fileAttributes.offsetUnitLabel}
                 value={offsetUnit}
                 onChange={e => {
                   setOffsetUnit(e.target.value as TimeOffsetUnit);

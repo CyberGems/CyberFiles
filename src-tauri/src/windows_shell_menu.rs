@@ -39,7 +39,7 @@ pub struct BuiltShellMenuPayload {
 #[cfg(target_os = "windows")]
 mod windows_impl {
   use std::cell::RefCell;
-  use std::collections::VecDeque;
+  use std::collections::{HashSet, VecDeque};
   use std::sync::atomic::{AtomicU32, Ordering};
   use std::sync::mpsc;
   use windows::core::{Interface, PCSTR, PCWSTR, PSTR, PWSTR};
@@ -95,6 +95,16 @@ mod windows_impl {
   }
 
   static NEXT_MENU_TOKEN: AtomicU32 = AtomicU32::new(1);
+
+  /// Only verb IDs emitted by the active menu may be invoked, so a renderer cannot
+  /// address arbitrary Shell verb offsets outside the enumerated menu.
+  pub(super) fn validate_verb_id(verbs: &HashSet<u32>, verb_id: u32) -> Result<(), String> {
+    if verb_id <= MENU_ID_LAST - MENU_ID_FIRST && verbs.contains(&verb_id) {
+      Ok(())
+    } else {
+      Err("The selected Shell menu action is not available.".to_string())
+    }
+  }
 
   unsafe extern "system" fn shell_menu_wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if matches!(msg, WM_MEASUREITEM | WM_DRAWITEM | WM_INITMENUPOPUP | WM_MENUCHAR) {
@@ -698,7 +708,7 @@ mod windows_impl {
     None
   }
 
-  unsafe fn walk_shell_menu(hmenu: HMENU, capture: &IconCaptureContext, depth: u8) -> Vec<ShellMenuEntry> {
+  unsafe fn walk_shell_menu(hmenu: HMENU, capture: &IconCaptureContext, depth: u8, emitted: &mut HashSet<u32>) -> Vec<ShellMenuEntry> {
     if depth >= 8 {
       return Vec::new();
     }
@@ -755,18 +765,20 @@ mod windows_impl {
           verb_id: None,
           disabled,
           checked,
-          items: Some(walk_shell_menu(info.hSubMenu, capture, depth + 1)),
+          items: Some(walk_shell_menu(info.hSubMenu, capture, depth + 1, emitted)),
         });
         continue;
       }
       if info.wID < MENU_ID_FIRST || info.wID > MENU_ID_LAST {
         continue;
       }
+      let verb_id = info.wID - MENU_ID_FIRST;
+      emitted.insert(verb_id);
       entries.push(ShellMenuEntry {
         kind: "entry".to_string(),
         icon,
         label: Some(label),
-        verb_id: Some(info.wID - MENU_ID_FIRST),
+        verb_id: Some(verb_id),
         disabled,
         checked,
         items: None,
@@ -779,6 +791,7 @@ mod windows_impl {
     token: u32,
     context_menu: IContextMenu,
     origin: POINT,
+    verbs: HashSet<u32>,
   }
 
   enum HostJob {
@@ -821,21 +834,24 @@ mod windows_impl {
 
   unsafe impl Send for SendHandle {}
 
-  static HOST_SENDER: std::sync::OnceLock<HostSender> = std::sync::OnceLock::new();
+  static HOST_SENDER: std::sync::OnceLock<Result<HostSender, String>> = std::sync::OnceLock::new();
 
-  fn host_sender() -> HostSender {
-    HOST_SENDER.get_or_init(|| {
-      let (jobs, receiver) = mpsc::channel::<HostJob>();
-      /* The host thread waits on this event so queued jobs wake it up. */
-      let wake = SendHandle(unsafe { CreateEventW(None, false, false, None) }.unwrap_or_default());
-      let wake_for_sender = SendHandle(wake.0);
-      std::thread::Builder::new()
-        .name("shell-menu-host".to_string())
-        .spawn(move || host_thread(receiver, wake))
-        .expect("could not spawn the shell menu host thread");
-      HostSender { jobs, wake: wake_for_sender.0 }
-    })
-    .clone()
+  fn host_sender() -> Result<HostSender, String> {
+    HOST_SENDER
+      .get_or_init(|| {
+        let (jobs, receiver) = mpsc::channel::<HostJob>();
+        /* The host thread waits on this event so queued jobs wake it up. */
+        let wake = SendHandle(
+          unsafe { CreateEventW(None, false, false, None) }.map_err(|error| error.to_string())?,
+        );
+        let wake_for_sender = SendHandle(wake.0);
+        std::thread::Builder::new()
+          .name("shell-menu-host".to_string())
+          .spawn(move || host_thread(receiver, wake))
+          .map_err(|error| format!("could not spawn the shell menu host thread: {error}"))?;
+        Ok(HostSender { jobs, wake: wake_for_sender.0 })
+      })
+      .clone()
   }
 
   unsafe fn host_owner() -> Result<HWND, String> {
@@ -902,12 +918,13 @@ mod windows_impl {
       }
     };
     let _ = capture.handle_menu_msg(WM_INITMENUPOPUP, WPARAM(hmenu.0 as usize), LPARAM(0));
-    let items = walk_shell_menu(hmenu, &capture, 0);
+    let mut verbs = HashSet::new();
+    let items = walk_shell_menu(hmenu, &capture, 0, &mut verbs);
     drop(capture);
     let _ = DestroyMenu(hmenu);
     let token = NEXT_MENU_TOKEN.fetch_add(1, Ordering::Relaxed);
     ACTIVE_MENU.with(|cell| {
-      *cell.borrow_mut() = Some(ActiveShellMenu { token, context_menu, origin });
+      *cell.borrow_mut() = Some(ActiveShellMenu { token, context_menu, origin, verbs });
     });
     Ok((token, items))
   }
@@ -915,11 +932,15 @@ mod windows_impl {
   unsafe fn invoke_active_menu(token: u32, verb_id: u32) -> Result<(), String> {
     let active = ACTIVE_MENU.with(|cell| {
       let borrowed = cell.borrow();
-      borrowed.as_ref().filter(|menu| menu.token == token).map(|menu| (menu.context_menu.clone(), menu.origin))
+      borrowed
+        .as_ref()
+        .filter(|menu| menu.token == token)
+        .map(|menu| (menu.context_menu.clone(), menu.origin, menu.verbs.clone()))
     });
-    let Some((context_menu, origin)) = active else {
+    let Some((context_menu, origin, verbs)) = active else {
       return Err("The Shell menu is no longer available; open it again.".to_string());
     };
+    validate_verb_id(&verbs, verb_id)?;
     let owner = host_owner()?;
     let info = CMINVOKECOMMANDINFOEX {
       cbSize: std::mem::size_of::<CMINVOKECOMMANDINFOEX>() as u32,
@@ -971,6 +992,9 @@ mod windows_impl {
     if selected_id == 0 {
       return Ok(false);
     }
+    if selected_id < MENU_ID_FIRST || selected_id > MENU_ID_LAST {
+      return Ok(false);
+    }
     let info = CMINVOKECOMMANDINFOEX {
       cbSize: std::mem::size_of::<CMINVOKECOMMANDINFOEX>() as u32,
       fMask: CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE,
@@ -1002,7 +1026,7 @@ mod windows_impl {
   }
 
   pub fn build_shell_context_menu(paths: &[String], x: i32, y: i32) -> Result<super::BuiltShellMenuPayload, String> {
-    let host = host_sender();
+    let host = host_sender()?;
     let (reply, receiver) = mpsc::channel();
     host
       .jobs
@@ -1014,7 +1038,7 @@ mod windows_impl {
   }
 
   pub fn invoke_shell_context_menu_verb(token: u32, verb_id: u32) -> Result<(), String> {
-    let host = host_sender();
+    let host = host_sender()?;
     let (reply, receiver) = mpsc::channel();
     host
       .jobs
@@ -1025,7 +1049,7 @@ mod windows_impl {
   }
 
   pub fn show_shell_context_menu(paths: &[String], x: i32, y: i32) -> Result<bool, String> {
-    let host = host_sender();
+    let host = host_sender()?;
     let (reply, receiver) = mpsc::channel();
     host
       .jobs
@@ -1036,7 +1060,9 @@ mod windows_impl {
   }
 
   pub fn drop_shell_context_menu(token: u32) {
-    let host = host_sender();
+    let Ok(host) = host_sender() else {
+      return;
+    };
     let _ = host.jobs.send(HostJob::Drop { token });
     unsafe { let _ = SetEvent(host.wake); }
   }
@@ -1070,9 +1096,22 @@ pub fn drop_shell_context_menu(_token: u32) {}
 mod tests {
   use super::windows_impl::{
     bgra_to_icon_rgba, clean_menu_label, matte_black_and_white_bgra, normalize_fallback_label,
+    validate_verb_id,
   };
   use super::{build_shell_context_menu, drop_shell_context_menu, ShellMenuEntry};
   use base64::Engine as _;
+
+  #[test]
+  fn only_verbs_emitted_by_the_menu_can_be_invoked() {
+    let mut verbs = std::collections::HashSet::new();
+    verbs.insert(0);
+    verbs.insert(42);
+    assert!(validate_verb_id(&verbs, 0).is_ok());
+    assert!(validate_verb_id(&verbs, 42).is_ok());
+    assert!(validate_verb_id(&verbs, 41).is_err());
+    assert!(validate_verb_id(&verbs, u32::MAX).is_err());
+    assert!(validate_verb_id(&verbs, 0x7FFF).is_err());
+  }
 
   #[test]
   fn clean_and_normalize_labels_handle_accelerators_and_fallback_limits() {

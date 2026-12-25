@@ -48,7 +48,7 @@ async function bootstrap() {
     </StrictMode>,
   );
 
-  // Keep the dark shell visible until React has committed its first frame. The
+  // Keep the themed shell visible until React has committed its first frame. The
   // native window itself remains hidden until this point in Tauri mode.
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {

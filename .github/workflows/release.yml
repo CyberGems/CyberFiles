@@ -92,6 +92,9 @@ jobs:
       - name: Validate source
         run: |
           npm run lint
+          npm run i18n:check
+          npm run version:check
+          node scripts/sync-languages.mjs --check
           npm test
           cargo test --manifest-path src-tauri/Cargo.toml
 
