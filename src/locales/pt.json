@@ -273,7 +273,8 @@
     "archiveExtracted": "{archive} foi extraído para {target}.",
     "archiveUnsafeExtraction": "O arquivo contém um caminho ou link inseguro. Nada foi extraído.",
     "archiveRequiresVolumes": "Este RAR está incompleto ou precisa de volumes adicionais. Mantenha todos os volumes juntos e tente novamente.",
-    "archiveSizeLimit": "O arquivo excede o limite de extração segura (50 GB por item e 100 GB no total).",
+    "archiveSizeLimit": "O arquivo excede o limite de extração segura (2 GB por item e 4 GB no total).",
+    "archiveSuspiciousCompression": "A taxa de compactação do arquivo parece insegura, por isso nada foi extraído.",
     "archiveTooManyEntries": "O arquivo contém mais de 50.000 entradas.",
     "archiveOutputName": "O nome do arquivo não pôde ser usado para criar a pasta de extração.",
     "archiveZipOutputName": "Esse nome não pode ser usado para o arquivo ZIP.",
@@ -1339,6 +1340,7 @@
     "used": "Usado",
     "free": "Livre",
     "total": "Total",
+    "totalLabel": "Total:",
     "currentPath": "Caminho atual",
     "pathLength": "Comprimento do caminho",
     "characters": "Caracteres {count}",
@@ -1678,6 +1680,10 @@
     "offsetUnitHours": "Horas",
     "offsetUnitDays": "Dias",
     "offsetApplyTo": "Ligado:",
+    "dateInputLabel": "Data de {label}",
+    "timeInputLabel": "Hora de {label}",
+    "offsetAmountLabel": "Quantidade de deslocamento do carimbo de data/hora",
+    "offsetUnitLabel": "Unidade de deslocamento do carimbo de data/hora",
     "offsetInvalidAmount": "Insira um número inteiro maior que 0 para mudar os carimbos de data/hora.",
     "offsetNoTarget": "Selecione pelo menos um carimbo de data/hora para mudar.",
     "attributesSection": "Atributos de Windows",
@@ -1917,6 +1923,9 @@
     "starred": "Estrela adicionada, obrigado",
     "opened": "Conclua sua estrela no GitHub",
     "error": "Não foi possível abrir o GitHub. Tentar novamente"
+  },
+  "meta": {
+    "description": "Explorador de arquivos de dois painéis de alto desempenho para Windows inspirado no Directory Opus, com renomeação em lote, filtragem instantânea e visualização rápida."
   },
   "suiteAppShort": {
     "cyberclock": "Relógio de área de trabalho",

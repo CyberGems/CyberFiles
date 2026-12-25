@@ -273,7 +273,8 @@
     "archiveExtracted": "{archive} a été extrait vers {target}.",
     "archiveUnsafeExtraction": "L’archive contient un chemin ou un lien non sûr. Rien n’a été extrait.",
     "archiveRequiresVolumes": "Cette archive RAR est incomplète ou nécessite des volumes supplémentaires. Gardez tous les volumes ensemble et réessayez.",
-    "archiveSizeLimit": "L’archive dépasse la limite d’extraction sûre (50 Go par élément et 100 Go au total).",
+    "archiveSizeLimit": "L’archive dépasse la limite d’extraction sûre (2 Go par élément et 4 Go au total).",
+    "archiveSuspiciousCompression": "Le taux de compression de l’archive semble dangereux, rien n’a donc été extrait.",
     "archiveTooManyEntries": "L’archive contient plus de 50 000 entrées.",
     "archiveOutputName": "Le nom de l’archive n’a pas pu être utilisé pour créer le dossier d’extraction.",
     "archiveZipOutputName": "Ce nom ne peut pas être utilisé pour l’archive ZIP.",
@@ -1283,6 +1284,7 @@
     "used": "Utilisé",
     "free": "Libre",
     "total": "Total",
+    "totalLabel": "Total :",
     "currentPath": "Chemin actuel",
     "pathLength": "Longueur du chemin",
     "characters": "{count} caractères",
@@ -1512,6 +1514,10 @@
     "offsetUnitHours": "Heures",
     "offsetUnitDays": "Jours",
     "offsetApplyTo": "Sur :",
+    "dateInputLabel": "Date ({label})",
+    "timeInputLabel": "Heure ({label})",
+    "offsetAmountLabel": "Valeur du décalage des horodatages",
+    "offsetUnitLabel": "Unité du décalage des horodatages",
     "offsetInvalidAmount": "Saisissez un nombre entier supérieur à 0 pour décaler les horodatages.",
     "offsetNoTarget": "Sélectionnez au moins un horodatage à décaler.",
     "attributesSection": "Attributs Windows",
@@ -1917,6 +1923,9 @@
     "starred": "Étoile ajoutée, merci",
     "opened": "Terminez votre étoile sur GitHub",
     "error": "Impossible d’ouvrir GitHub. Réessayer"
+  },
+  "meta": {
+    "description": "Explorateur de fichiers à deux volets hautes performances pour Windows inspiré de Directory Opus, avec renommage par lot, filtrage instantané et aperçu rapide."
   },
   "suiteAppShort": {
     "cyberclock": "Horloge de bureau",

@@ -234,6 +234,11 @@ execFileSync(process.execPath, ['scripts/check-keyboard.mjs'], { stdio: 'inherit
 // slot and the no-clipping CSS, checked against every shipped catalog. The
 // runtime layout measurement lives in tests/e2e/desktop.e2e.mjs.
 execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
+// The release workflow runs these too; keeping them in smoke stops a local
+// change that adds a key or bumps a version from reaching a tag unguarded.
+execFileSync(process.execPath, ['scripts/check-i18n.cjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['scripts/check-versions.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['scripts/sync-languages.mjs', '--check'], { stdio: 'inherit' });
 
 // A file that is both ignored and tracked is always a mistake: the ignore rule
 // says it is generated, and git keeps shipping it anyway. Tracking

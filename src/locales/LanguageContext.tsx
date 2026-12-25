@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { translations, type Language } from './translations';
-import { DEFAULT_LANGUAGE, LANGUAGE_CODES, htmlLang, resolveLanguage } from './languages';
+import { DEFAULT_LANGUAGE, LANGUAGE_CODES, resolveLanguage } from './languages';
 import { setNativeTrayLanguage } from '../utils/nativeFileSystem';
+import { applyDocumentLanguage } from '../utils/documentLanguage';
 
 const STORAGE_KEY = 'cyberfiles_lang';
 
@@ -10,7 +11,7 @@ interface LanguageContextType {
   language: Language;
   setLanguage: (language: string) => void;
   toggleLanguage: () => void;
-  t: typeof translations['es'];
+  t: typeof translations['en'];
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -58,7 +59,9 @@ export async function detectSystemLanguage(): Promise<string> {
 
 /** The language to render with before React mounts, so the window never flashes the wrong one. */
 export async function resolveInitialLanguage(): Promise<string> {
-  return readStoredLanguage() ?? (await detectSystemLanguage());
+  const language = readStoredLanguage() ?? (await detectSystemLanguage());
+  applyDocumentLanguage(language);
+  return language;
 }
 
 export const LanguageProvider: React.FC<{
@@ -83,12 +86,12 @@ export const LanguageProvider: React.FC<{
     storeLanguage(next);
   }, [language]);
 
-  useEffect(() => {
-    document.documentElement.lang = htmlLang(language);
-    void setNativeTrayLanguage(language);
-  }, [language]);
-
   const t = useMemo(() => translations[language], [language]);
+
+  useEffect(() => {
+    applyDocumentLanguage(language, t.meta.description);
+    void setNativeTrayLanguage(language);
+  }, [language, t]);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, toggleLanguage, t }}>

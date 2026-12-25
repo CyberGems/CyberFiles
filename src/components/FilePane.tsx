@@ -56,7 +56,7 @@ import { formatDateTimeForDisplay, type DateFormatMode } from '../utils/dateTime
 import { listerTextScaleFactor, LISTER_TEXT_SCALE_CSS_VAR, type ListerTextScale } from '../utils/listerTextScale';
 import { formatFileSize, getFileExtension, getParentPath, getPortablePathSegments, isPathOnUnavailableDrive, isPathOnUnavailablePortableDevice, isPortableDeviceRoot, isPortablePath, isPortableStorageRoot, isSameOrDescendantPath, isUncPath, isUncServerRoot, normalizeDriveLetter, normalizeWindowsPath, PORTABLE_PATH_PREFIX } from '../utils/fileSystem';
 import { isValidDropDestinationPath, filterOutboundDraggablePaths, planAddressBarDrop, type AddressBarDropEntry } from '../utils/externalDrop';
-import { cancelNativeFolderSizeCalculation, getNativeFileIcons, getNativeFileThumbnails, isTauriDesktop, loadNativeImageThumbnail, loadNativeMediaPreviewUrl, startNativeFolderSizeCalculation, type NativeFileIconRequest, type WindowsSpecialFolder } from '../utils/nativeFileSystem';
+import { cancelNativeFolderSizeCalculation, getNativeFileIcons, getNativeFileThumbnails, isTauriDesktop, loadNativeImageThumbnail, loadNativeMediaPreviewUrl, startNativeFolderSizeCalculation, type NativeFileIconRequest, type NativePreviewHandle, type WindowsSpecialFolder } from '../utils/nativeFileSystem';
 import { formatFolderContentLabel, loadFolderContentSummary, type FolderContentSummary } from '../utils/folderContent';
 import { advanceMouseGesturePath, MOUSE_GESTURE_MIN_DISTANCE, type MouseGesturePath } from '../utils/mouseGesture';
 import { TAB_HOVER_REVEAL_MS, computeClippedTabScrollDelta } from '../utils/tabBarScroll';
@@ -184,7 +184,7 @@ type FileColumn = 'extension' | 'name' | 'type' | 'size' | 'created' | 'modified
 type RelativeGraphColumn = 'size' | 'created' | 'modified';
 type RelativeGraphWidths = Partial<Record<RelativeGraphColumn, number>>;
 type ResizableColumn = FileColumn;
-type FolderSizeState = { status: 'loading' | 'done' | 'error'; size?: number; entriesScanned?: number };
+type FolderSizeState = { status: 'loading' | 'done' | 'error'; size?: number; entriesScanned?: number; complete?: boolean };
 type FolderChildCountState = { status: 'loading' | 'error' } | { status: 'done'; summary: FolderContentSummary; checkedAt: number };
 type FileDragPayload = { sourcePane: 'left' | 'right'; sourcePath: string; items: DraggedFileItem[] };
 const FILE_DRAG_START_DISTANCE = 6;
@@ -506,11 +506,14 @@ function VideoFrameThumbnail({
       return;
     }
     let cancelled = false;
+    let previewHandle: NativePreviewHandle | null = null;
     void (async () => {
       try {
         if (!isTauriDesktop()) return;
-        const authorizedUrl = await loadNativeMediaPreviewUrl(item.path);
-        const extracted = await extractVideoFrameBounded(authorizedUrl);
+        const handle = await loadNativeMediaPreviewUrl(item.path);
+        previewHandle = handle;
+        if (cancelled) return;
+        const extracted = await extractVideoFrameBounded(handle.url);
         if (!cancelled && extracted) {
           if (videoFrameCache.size >= VIDEO_FRAME_CACHE_LIMIT) {
             const oldestKey = videoFrameCache.keys().next().value;
@@ -521,6 +524,12 @@ function VideoFrameThumbnail({
         }
       } catch {
         // No shell thumbnail and no decodable frame: the fallback glyph stays.
+      } finally {
+        if (previewHandle) {
+          const handle = previewHandle;
+          previewHandle = null;
+          void handle.release();
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -712,7 +721,10 @@ function renderFolderSizeStatusLine(folderSize: FolderSizeState | undefined, t: 
   let text = '';
   let showSpinner = false;
   if (folderSize?.status === 'done') {
-    text = t.pane.folderSizeTotal.replace('{size}', formatFileSize(folderSize.size ?? 0));
+    const formattedSize = formatFileSize(folderSize.size ?? 0);
+    text = folderSize.complete === false
+      ? t.preview.folderSizePartial.replace('{size}', formattedSize)
+      : t.pane.folderSizeTotal.replace('{size}', formattedSize);
   } else if (folderSize?.status === 'error') {
     text = t.pane.folderSizeFailed;
   } else if (!autoFolderSizeEnabled) {
@@ -2219,15 +2231,15 @@ export const FilePane: React.FC<FilePaneProps> = ({
   useEffect(() => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
-    void listen<{ jobId: string; size?: number; error?: string }>('folder-size-calculation-finished', event => {
-      const { jobId, size, error } = event.payload;
+    void listen<{ jobId: string; size?: number; complete?: boolean; error?: string }>('folder-size-calculation-finished', event => {
+      const { jobId, size, complete, error } = event.payload;
       manualFolderSizeJobsRef.current.delete(jobId);
       const itemId = [...folderSizeJobsRef.current.entries()].find(([, activeJobId]) => activeJobId === jobId)?.[0];
       if (!itemId) return;
       folderSizeJobsRef.current.delete(itemId);
       setFolderSizeStates(previous => ({
         ...previous,
-        [itemId]: error ? { status: 'error' } : { status: 'done', size: size ?? 0 },
+        [itemId]: error ? { status: 'error' } : { status: 'done', size: size ?? 0, complete: complete !== false },
       }));
     }).then(stopListening => {
       if (cancelled) stopListening();

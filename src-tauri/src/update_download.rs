@@ -13,6 +13,15 @@ use tauri_plugin_updater::Update;
 
 type AbortDownload = Box<dyn Fn() + Send>;
 
+/// Portable archives are normally a few tens of megabytes; the cap bounds a
+/// misbehaving or malicious server before it can fill the download directory.
+const MAX_PORTABLE_ARCHIVE_BYTES: u64 = 500 * 1024 * 1024;
+
+fn portable_download_within_limit(downloaded: u64, chunk_len: usize, total: Option<u64>) -> bool {
+    let next = downloaded.saturating_add(chunk_len as u64);
+    next <= MAX_PORTABLE_ARCHIVE_BYTES && total.is_none_or(|total| total <= MAX_PORTABLE_ARCHIVE_BYTES)
+}
+
 #[derive(Default)]
 pub struct UpdateDownload(Mutex<Option<AbortDownload>>);
 
@@ -193,9 +202,15 @@ async fn download_portable(
         .and_then(reqwest::Response::error_for_status)
         .map_err(|error| error.to_string())?;
     let total = response.content_length();
+    if total.is_some_and(|total| total > MAX_PORTABLE_ARCHIVE_BYTES) {
+        return Err("The portable update package exceeds the download limit".into());
+    }
     let mut hash = Sha256::new();
     let mut downloaded = 0;
     while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        if !portable_download_within_limit(downloaded, chunk.len(), None) {
+            return Err("The portable update package exceeds the download limit".into());
+        }
         file.write_all(&chunk).map_err(|error| error.to_string())?;
         hash.update(&chunk);
         downloaded += chunk.len() as u64;
@@ -222,7 +237,16 @@ fn archive_checksum<'a>(manifest: &'a str, filename: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use super::archive_checksum;
+    use super::{archive_checksum, portable_download_within_limit, MAX_PORTABLE_ARCHIVE_BYTES};
+
+    #[test]
+    fn portable_download_cap_applies_to_header_and_streamed_bytes() {
+        assert!(portable_download_within_limit(0, 1024, Some(2048)));
+        assert!(!portable_download_within_limit(0, 1024, Some(MAX_PORTABLE_ARCHIVE_BYTES + 1)));
+        assert!(portable_download_within_limit(MAX_PORTABLE_ARCHIVE_BYTES, 0, None));
+        assert!(!portable_download_within_limit(MAX_PORTABLE_ARCHIVE_BYTES, 1, None));
+        assert!(!portable_download_within_limit(u64::MAX, 1, None));
+    }
 
     #[test]
     fn uses_only_the_checksum_for_the_portable_archive() {

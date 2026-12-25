@@ -1242,6 +1242,7 @@ export default function App() {
   flatDirectoriesRef.current = flatDirectories;
   const nativeLoadedDirectories = useRef(new Set<string>());
   const nativeInFlightDirectories = useRef(new Map<string, number>());
+  const nativeLoadMoreDirectories = useRef(new Set<string>());
   const selectAllAfterLoad = useRef(new Set<string>());
   /* Paths a drop on the address bar asked to select once its folder lists.
      Keyed by `pane:path`, cleared by the listing stage in `handleNavigate`. */
@@ -3289,6 +3290,11 @@ export default function App() {
         nativeInFlightDirectories.current.delete(key);
       }
     }
+    for (const key of [...nativeLoadMoreDirectories.current]) {
+      if (isPathUnavailable(key)) {
+        nativeLoadMoreDirectories.current.delete(key);
+      }
+    }
     for (const entry of [...selectAllAfterLoad.current]) {
       const separator = entry.indexOf(':');
       const pathPart = separator >= 0 ? entry.slice(separator + 1) : entry;
@@ -4184,6 +4190,64 @@ export default function App() {
     }
   }, [activePane, activeLeftTabIndex, activeRightTabIndex, allFiles, childrenByParent, systemHomeItems, leftTabs, rightTabs, updatePaneTab, language, refreshDriveCapacities, refreshSystemHome, refreshRecycleBinContents, refreshNetworkResources, showToast, t.sidebar.thisPc, t.sidebar.recycleBinTitle, t.sidebar.recentsTitle, t.sidebar.network, folderStyleLocked, savedFolderStyles, newTabsNextToCurrent, rememberNetworkHost, rememberRecentFolder, showHiddenFiles, invalidateFlatDirectories, evictUnavailableDriveState]);
 
+  const handleLoadMoreDirectory = useCallback(async (targetPane: 'left' | 'right') => {
+    const targetTab = targetPane === 'left' ? leftTabs[activeLeftTabIndex] : rightTabs[activeRightTabIndex];
+    if (!targetTab) return;
+    const targetPath = targetTab.currentPath;
+    if (!targetPath || targetTab.flatView) return;
+    if (targetPath === SYSTEM_HOME_PATH || targetPath === RECYCLE_BIN_PATH || targetPath === RECENT_PATH || targetPath === NETWORK_PATH) return;
+    const pathKey = getPathKey(targetPath);
+    const current = nativeDirectories[pathKey];
+    if (!current || !current.hasMore || current.loading) return;
+    if (nativeLoadMoreDirectories.current.has(pathKey)) return;
+    nativeLoadMoreDirectories.current.add(pathKey);
+    const generation = nativeWorkspaceGeneration.current;
+    const offset = current.nextOffset;
+    setNativeDirectories(previous => {
+      const latest = previous[pathKey];
+      if (!latest) return previous;
+      return { ...previous, [pathKey]: { ...latest, loading: true } };
+    });
+    try {
+      const listing = await listNativeDirectory(targetPath, offset);
+      if (generation !== nativeWorkspaceGeneration.current) return;
+      if (!nativeLoadedDirectories.current.has(pathKey)) return;
+      setAllFiles(previous => {
+        const existingIds = new Set(
+          previous
+            .filter(item => getPathKey(getParentPath(item.path)) === pathKey)
+            .map(item => item.id),
+        );
+        const additions = listing.entries.filter(item => !existingIds.has(item.id));
+        return additions.length > 0 ? [...previous, ...additions] : previous;
+      });
+      setNativeDirectories(previous => {
+        const latest = previous[pathKey];
+        if (!latest) return previous;
+        return {
+          ...previous,
+          [pathKey]: {
+            nextOffset: listing.nextOffset,
+            hasMore: listing.hasMore,
+            loading: false,
+            counts: listing.counts ?? latest.counts,
+          },
+        };
+      });
+    } catch {
+      if (generation === nativeWorkspaceGeneration.current) {
+        setNativeDirectories(previous => {
+          const latest = previous[pathKey];
+          if (!latest) return previous;
+          return { ...previous, [pathKey]: { ...latest, loading: false } };
+        });
+        showToast(t.core.folderCouldNotBeRead);
+      }
+    } finally {
+      nativeLoadMoreDirectories.current.delete(pathKey);
+    }
+  }, [activeLeftTabIndex, activeRightTabIndex, leftTabs, rightTabs, nativeDirectories, showToast, t.core.folderCouldNotBeRead]);
+
   const handleConnectNetworkHost = useCallback((rawInput: string, targetPane: 'left' | 'right' = activePane) => {
     const normalized = normalizeNetworkHostInput(rawInput);
     if (!normalized) {
@@ -4752,6 +4816,7 @@ export default function App() {
     nativeOpeningWorkspace.current = false;
     nativeLoadedDirectories.current.clear();
     nativeInFlightDirectories.current.clear();
+    nativeLoadMoreDirectories.current.clear();
     selectAllAfterLoad.current.clear();
     setNativeDirectories({});
     setAllFiles([]);
@@ -5408,6 +5473,7 @@ export default function App() {
               ARCHIVE_UNSAFE_ENTRY: actions.t.core.archiveUnsafeExtraction,
               ARCHIVE_ADDITIONAL_VOLUMES: actions.t.core.archiveRequiresVolumes,
               ARCHIVE_SIZE_LIMIT: actions.t.core.archiveSizeLimit,
+              ARCHIVE_SUSPICIOUS_COMPRESSION: actions.t.core.archiveSuspiciousCompression,
               ARCHIVE_TOO_MANY_ENTRIES: actions.t.core.archiveTooManyEntries,
               ARCHIVE_OUTPUT_NAME: operation.kind === 'compress' ? actions.t.core.archiveZipOutputName : actions.t.core.archiveOutputName,
               ARCHIVE_SOURCE_SYMLINK: actions.t.core.archiveSourceSymlink,
@@ -8849,7 +8915,7 @@ export default function App() {
                   isLoadingDirectory={(leftDisplayTab.flatView && !leftAtSystemHome && !leftAtRecycleBin && !leftDirectoryState) || leftDirectoryState?.loading || (leftAtSystemHome && systemHomeLoading) || (leftAtRecycleBin && recycleBinPage.loading) || (leftDisplayTab.currentPath === NETWORK_PATH && networkLoading)}
                   flatViewStatus={leftDisplayTab.flatView ? flatDirectories[getPathKey(leftDisplayTab.currentPath)] : undefined}
                   onExitFlatView={() => updatePaneTab('left', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
-                  onLoadMore={leftAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
+                  onLoadMore={leftAtRecycleBin ? () => void loadMoreRecycleBin() : () => void handleLoadMoreDirectory('left')}
                   allFiles={allFiles}
                   onNavigate={(path) => void handleAddressBarNavigate(path, 'left')}
                   onRefresh={() => void handleNavigate(leftTabs[activeLeftTabIndex].currentPath, 'left', true)}
@@ -8948,7 +9014,7 @@ export default function App() {
                   isLoadingDirectory={(rightDisplayTab.flatView && !rightAtSystemHome && !rightAtRecycleBin && !rightDirectoryState) || rightDirectoryState?.loading || (rightAtSystemHome && systemHomeLoading) || (rightAtRecycleBin && recycleBinPage.loading) || (rightDisplayTab.currentPath === NETWORK_PATH && networkLoading)}
                   flatViewStatus={rightDisplayTab.flatView ? flatDirectories[getPathKey(rightDisplayTab.currentPath)] : undefined}
                   onExitFlatView={() => updatePaneTab('right', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
-                  onLoadMore={rightAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
+                  onLoadMore={rightAtRecycleBin ? () => void loadMoreRecycleBin() : () => void handleLoadMoreDirectory('right')}
                   allFiles={allFiles}
                   onNavigate={(path) => void handleAddressBarNavigate(path, 'right')}
                   onRefresh={() => void handleNavigate(rightTabs[activeRightTabIndex].currentPath, 'right', true)}
@@ -9048,7 +9114,7 @@ export default function App() {
                   isLoadingDirectory={(leftDisplayTab.flatView && !leftAtSystemHome && !leftAtRecycleBin && !leftDirectoryState) || leftDirectoryState?.loading || (leftAtSystemHome && systemHomeLoading) || (leftAtRecycleBin && recycleBinPage.loading) || (leftDisplayTab.currentPath === NETWORK_PATH && networkLoading)}
                   flatViewStatus={leftDisplayTab.flatView ? flatDirectories[getPathKey(leftDisplayTab.currentPath)] : undefined}
                   onExitFlatView={() => updatePaneTab('left', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
-                  onLoadMore={leftAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
+                  onLoadMore={leftAtRecycleBin ? () => void loadMoreRecycleBin() : () => void handleLoadMoreDirectory('left')}
                   allFiles={allFiles}
                   onNavigate={(path) => void handleAddressBarNavigate(path, 'left')}
                   onRefresh={() => void handleNavigate(leftTabs[activeLeftTabIndex].currentPath, 'left', true)}
@@ -9143,7 +9209,7 @@ export default function App() {
                   isLoadingDirectory={(rightDisplayTab.flatView && !rightAtSystemHome && !rightAtRecycleBin && !rightDirectoryState) || rightDirectoryState?.loading || (rightAtSystemHome && systemHomeLoading) || (rightAtRecycleBin && recycleBinPage.loading) || (rightDisplayTab.currentPath === NETWORK_PATH && networkLoading)}
                   flatViewStatus={rightDisplayTab.flatView ? flatDirectories[getPathKey(rightDisplayTab.currentPath)] : undefined}
                   onExitFlatView={() => updatePaneTab('right', tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
-                  onLoadMore={rightAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
+                  onLoadMore={rightAtRecycleBin ? () => void loadMoreRecycleBin() : () => void handleLoadMoreDirectory('right')}
                   allFiles={allFiles}
                   onNavigate={(path) => void handleAddressBarNavigate(path, 'right')}
                   onRefresh={() => void handleNavigate(rightTabs[activeRightTabIndex].currentPath, 'right', true)}
@@ -9243,7 +9309,7 @@ export default function App() {
                   isLoadingDirectory={(currentTab.flatView && !currentTab.currentPath.startsWith('::') && !(activePane === 'left' ? leftDirectoryState : rightDirectoryState)) || (activePane === 'left' ? leftDirectoryState : rightDirectoryState)?.loading || (currentTab.currentPath === SYSTEM_HOME_PATH && systemHomeLoading) || (currentAtRecycleBin && recycleBinPage.loading) || (currentTab.currentPath === NETWORK_PATH && networkLoading)}
                   flatViewStatus={currentTab.flatView ? flatDirectories[getPathKey(currentTab.currentPath)] : undefined}
                   onExitFlatView={() => updatePaneTab(activePane, tab => ({ ...tab, flatView: false, selectedIds: [], focusedId: null }))}
-                  onLoadMore={currentAtRecycleBin ? () => void loadMoreRecycleBin() : undefined}
+                  onLoadMore={currentAtRecycleBin ? () => void loadMoreRecycleBin() : () => void handleLoadMoreDirectory(activePane)}
                   allFiles={allFiles}
                   onNavigate={(path) => void handleAddressBarNavigate(path, activePane)}
                   onRefresh={() => void handleNavigate(currentTab.currentPath, activePane, true)}

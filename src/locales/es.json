@@ -273,7 +273,8 @@
     "archiveExtracted": "{archive} se extrajo en {target}.",
     "archiveUnsafeExtraction": "El archivo contiene una ruta o vínculo no seguro. No se extrajo.",
     "archiveRequiresVolumes": "El RAR está incompleto o requiere otros volúmenes. Colócalos juntos e inténtalo de nuevo.",
-    "archiveSizeLimit": "El archivo supera el límite seguro de extracción (50 GB por elemento y 100 GB en total).",
+    "archiveSizeLimit": "El archivo supera el límite seguro de extracción (2 GB por elemento y 4 GB en total).",
+    "archiveSuspiciousCompression": "La relación de compresión del archivo parece insegura, así que no se extrajo nada.",
     "archiveTooManyEntries": "El archivo contiene más de 50 000 elementos.",
     "archiveOutputName": "No se pudo usar el nombre del archivo para crear la carpeta de extracción.",
     "archiveZipOutputName": "El nombre no es válido para crear el archivo ZIP.",
@@ -1339,6 +1340,7 @@
     "used": "Ocupado",
     "free": "Libre",
     "total": "Total",
+    "totalLabel": "Total:",
     "currentPath": "Ruta actual",
     "pathLength": "Longitud de ruta",
     "characters": "{count} caracteres",
@@ -1678,6 +1680,10 @@
     "offsetUnitHours": "Horas",
     "offsetUnitDays": "Días",
     "offsetApplyTo": "En:",
+    "dateInputLabel": "{label} fecha",
+    "timeInputLabel": "{label} hora",
+    "offsetAmountLabel": "Cantidad para desplazar la fecha/hora",
+    "offsetUnitLabel": "Unidad para desplazar la fecha/hora",
     "offsetInvalidAmount": "Ingresa una cantidad entera mayor a 0 para desplazar la fecha.",
     "offsetNoTarget": "Selecciona al menos una fecha a la que aplicar el desplazamiento.",
     "attributesSection": "Atributos de Windows",
@@ -1917,6 +1923,9 @@
     "starred": "Estrella añadida, gracias",
     "opened": "Completa la estrella en GitHub",
     "error": "No se pudo abrir GitHub. Reintentar"
+  },
+  "meta": {
+    "description": "Explorador de archivos de doble panel de alto rendimiento para Windows inspirado en Directory Opus, con cambio de nombre por lotes, filtrado instantáneo y vista previa rápida."
   },
   "suiteAppShort": {
     "cyberclock": "Reloj de escritorio",

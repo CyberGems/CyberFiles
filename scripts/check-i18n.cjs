@@ -609,21 +609,39 @@ function main() {
  * notices, so it is checked here.
  */
 function checkInstallerSelector() {
+  let nsis;
   try {
-    const nsis = JSON.parse(
+    nsis = JSON.parse(
       fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')
     ).bundle.windows.nsis;
-    if (nsis.displayLanguageSelector === true) return false;
   } catch (error) {
     console.error(`i18n:check: cannot read the NSIS config: ${error.message}`);
     recordFailure('Installer language drift');
     return true;
   }
-  console.error(
-    'i18n:check: tauri.conf.json does not set displayLanguageSelector: true, so the installer never offers the shipped languages'
-  );
-  recordFailure('Installer language drift');
-  return true;
+  let failed = false;
+  if (nsis.displayLanguageSelector !== true) {
+    console.error(
+      'i18n:check: tauri.conf.json does not set displayLanguageSelector: true, so the installer never offers the shipped languages'
+    );
+    recordFailure('Installer language drift');
+    failed = true;
+  }
+  // The installer list is a hand-written copy of the registry. Ordered equality
+  // keeps it from drifting independently; the registry is the single source.
+  const expected = registry.languages.map((language) => language.nsisLanguage);
+  const configured = Array.isArray(nsis.languages) ? nsis.languages : [];
+  const sameLanguages =
+    configured.length === expected.length &&
+    configured.every((language, index) => language === expected[index]);
+  if (!sameLanguages) {
+    console.error(
+      `i18n:check: tauri.conf.json nsis.languages is ${JSON.stringify(configured)} but languages.json declares ${JSON.stringify(expected)}`
+    );
+    recordFailure('Installer language drift');
+    failed = true;
+  }
+  return failed;
 }
 
 /**
