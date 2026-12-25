@@ -48,7 +48,7 @@ async function readFolderContents(item: Pick<FileItem, 'path' | 'handle'>, jobId
   const handle = item.handle as FileSystemDirectoryHandle | undefined;
   if (!handle || handle.kind !== 'directory') throw new Error('Folder handle unavailable.');
   const counts: NativeFolderChildCounts = { fileCount: 0, folderCount: 0, extensionCounts: {} };
-  for await (const child of (handle as any).values()) {
+  for await (const child of handle.values()) {
     if (child.kind === 'directory') {
       counts.folderCount += 1;
     } else {

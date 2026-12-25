@@ -2,8 +2,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ComponentProps,
-  type ComponentType,
   type ReactNode,
 } from 'react';
 
@@ -47,6 +45,15 @@ export interface LazyModuleProps {
   onLoadError?: (error: unknown) => void;
 }
 
+/* Deferred modules export function components. Props are contravariant, so every function
+   component satisfies the `never` prop shape; the returned wrapper restores the real props. */
+type LazyComponentFunction<P> = (props: P) => ReactNode | Promise<ReactNode>;
+type PropsOf<T> = T extends LazyComponentFunction<infer P>
+  ? (P extends object ? P : never)
+  : never;
+
+type LazyModuleComponent<Props extends object> = (props: Props & LazyModuleProps) => ReactNode;
+
 /**
  * A deferred module that survives its own import failing.
  *
@@ -55,7 +62,7 @@ export interface LazyModuleProps {
  * which re-runs the import on every attempt, forever. Loading in an effect keeps the state that
  * decides between the module, its fallback and the error, so a failure happens once.
  */
-export function lazyWithRetry<T extends ComponentType<any>>(loader: () => Promise<{ default: T }>) {
+export function lazyWithRetry<T extends LazyComponentFunction<never>>(loader: () => Promise<{ default: T }>) {
   const load = async (): Promise<T> => {
     try {
       return (await loader()).default;
@@ -66,7 +73,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(loader: () => Promis
     }
   };
 
-  function LazyModule(props: ComponentProps<T> & LazyModuleProps) {
+  function LazyModule(props: LazyModuleProps & Record<string, unknown>) {
     const { loadingFallback = null, renderError, onLoadError, ...rest } = props;
     const [Module, setModule] = useState<T | null>(null);
     const [failed, setFailed] = useState(false);
@@ -120,8 +127,10 @@ export function lazyWithRetry<T extends ComponentType<any>>(loader: () => Promis
       }) ?? null;
     }
     if (!Module) return loadingFallback;
-    return <Module {...(rest as ComponentProps<T>)} />;
+    /* Props are opaque here: the returned wrapper restores the real props type. */
+    const Component = Module as unknown as LazyComponentFunction<Record<string, unknown>>;
+    return <Component {...rest} />;
   }
 
-  return LazyModule;
+  return LazyModule as unknown as LazyModuleComponent<PropsOf<T>>;
 }

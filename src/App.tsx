@@ -930,18 +930,15 @@ export default function App() {
      onCloseRequested listener to callbacks defined later in the render. */
   const requestCloseDialogGateRef = useRef<() => void>(() => {});
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
-  const [onboardingResolved, setOnboardingResolved] = useState(false);
   const onboardingReplayRef = useRef(false);
   useEffect(() => {
     let cancelled = false;
     void loadOnboardingCompleted().then(completed => {
       if (cancelled) return;
       setIsOnboardingOpen(!completed);
-      setOnboardingResolved(true);
     }).catch(() => {
       if (cancelled) return;
       setIsOnboardingOpen(true);
-      setOnboardingResolved(true);
     });
     return () => {
       cancelled = true;
@@ -2425,11 +2422,9 @@ export default function App() {
   }, [removePathsFromFlatDirectories, updateFlatDirectoriesForRestoredPaths]);
 
   /* Latest-value refs for drive-change handling, which runs outside the render
-     cycle and must always see the current drives, language, styles and tabs. */
+     cycle and must always see the current drives, styles and tabs. */
   const drivesRef = useRef(drives);
   drivesRef.current = drives;
-  const languageRef = useRef(language);
-  languageRef.current = language;
   const leftTabsRef = useRef(leftTabs);
   leftTabsRef.current = leftTabs;
   const rightTabsRef = useRef(rightTabs);
@@ -2702,7 +2697,6 @@ export default function App() {
       const previousPortableDevices = knownPortableDevicesRef.current;
       knownPortableDevicesRef.current = nextPortableDevices;
       if (notifyDriveChanges && previousLetters !== null && nextLetters.size > 0) {
-        const currentLanguage = languageRef.current;
         const added = [...nextLetters].filter(letter => !previousLetters.has(letter)).map(letter => `${letter}:`);
         const removed = [...previousLetters].filter(letter => !nextLetters.has(letter)).map(letter => `${letter}:`);
         if (added.length > 0) {
@@ -7642,9 +7636,6 @@ export default function App() {
       : isPortableDeviceRoot(currentTab.currentPath)
         ? t.pane.portableChooseStorageFirst
         : t.commandPalette.disabled.realFolderRequired;
-  const currentFolderDisabledReason = isFileOperationBusy
-    ? t.commandPalette.disabled.operationBusy
-    : currentFolderIsReal ? undefined : t.commandPalette.disabled.realFolderRequired;
   /* Copy path works on the selection when there is one and falls back to the folder, so it is
      only dead in a virtual location with nothing selected. */
   const copyPathEnabled = selectedCount > 0 || currentFolderIsReal;

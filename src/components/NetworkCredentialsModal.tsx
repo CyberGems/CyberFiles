@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Eye, EyeOff, KeyRound, Network, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
 import { Tooltip } from './Tooltip';
