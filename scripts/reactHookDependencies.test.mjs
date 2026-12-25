@@ -208,7 +208,7 @@ test('the list mode prints the exception without failing', () => {
     [path.join(root, 'scripts/check-hook-dependencies.mjs'), '--list'],
     { cwd: root, encoding: 'utf8' },
   );
-  assert.match(output, /src\/App\.tsx:1650 useEffect in App/);
+  assert.match(output, /src\/App\.tsx:1667 useEffect in App/);
   assert.match(output, /reads initialSessionSnapshot but lists \[\]/);
 });
 
@@ -224,7 +224,7 @@ test('the real findings are exactly the known sites', () => {
   const KNOWN = [
     {
       file: 'src/App.tsx',
-      line: 1650,
+      line: 1667,
       kind: 'boot-only',
       missing: ['initialSessionSnapshot'],
     },

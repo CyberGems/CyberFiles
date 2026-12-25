@@ -1410,6 +1410,9 @@ struct TransferJobControl {
 
 static TRANSFER_JOBS: OnceLock<Mutex<HashMap<String, Arc<TransferJobControl>>>> = OnceLock::new();
 
+const TRANSFER_CANCELLED_ERROR: &str = "TRANSFER_CANCELLED";
+const TRANSFER_JOB_NOT_FOUND_ERROR: &str = "TRANSFER_JOB_NOT_FOUND";
+
 fn transfer_jobs() -> &'static Mutex<HashMap<String, Arc<TransferJobControl>>> {
     TRANSFER_JOBS.get_or_init(|| Mutex::new(HashMap::new()))
 }
@@ -1429,7 +1432,7 @@ fn wait_for_transfer_job(control: &TransferJobControl) -> Result<(), String> {
         state = control.changed.wait(state).map_err(|_| "File transfer state is unavailable.".to_string())?;
     }
     if state.cancelled {
-        Err("File transfer cancelled.".to_string())
+        Err(TRANSFER_CANCELLED_ERROR.to_string())
     } else {
         Ok(())
     }
@@ -1867,7 +1870,7 @@ fn transfer_portable_items_with_progress(
             };
             failures.push(NativeOperationFailure {
                 path: orig,
-                error: "File transfer cancelled.".to_string(),
+                error: TRANSFER_CANCELLED_ERROR.to_string(),
             });
             break;
         }
@@ -1923,7 +1926,7 @@ fn transfer_portable_items_with_progress(
                     Err(error) => {
                         tracker.bytes_copied = bytes_before;
                         tracker.items_completed = items_before;
-                        let cancelled = error.contains("cancelled");
+                        let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
                         failures.push(NativeOperationFailure { path: original_path, error });
                         if cancelled {
                             break;
@@ -1980,7 +1983,7 @@ fn transfer_portable_items_with_progress(
                             tracker.bytes_copied = bytes_before;
                             tracker.items_completed = items_before;
                             let _ = remove_path_without_following_links(&destination);
-                            let cancelled = error.contains("cancelled");
+                            let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
                             failures.push(NativeOperationFailure { path: original_path, error });
                             if cancelled {
                                 break;
@@ -2046,7 +2049,7 @@ fn transfer_portable_items_with_progress(
                         &staged,
                         &mut dl_cb,
                     ) {
-                        let cancelled = error.contains("cancelled");
+                        let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
                         failures.push(NativeOperationFailure { path: original_path, error });
                         if cancelled {
                             break;
@@ -2099,7 +2102,7 @@ fn transfer_portable_items_with_progress(
                         Err(error) => {
                             tracker.bytes_copied = bytes_before;
                             tracker.items_completed = items_before;
-                            let cancelled = error.contains("cancelled");
+                            let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
                             failures.push(NativeOperationFailure { path: original_path, error });
                             if cancelled {
                                 break;
@@ -2221,7 +2224,7 @@ fn transfer_native_items_with_progress(
     let mut buffer = vec![0u8; 1024 * 1024];
     for (original_path, source, destination, source_bytes, source_items) in valid_sources {
         if wait_for_transfer_job(control).is_err() {
-            failures.push(NativeOperationFailure { path: original_path, error: "File transfer cancelled.".to_string() });
+            failures.push(NativeOperationFailure { path: original_path, error: TRANSFER_CANCELLED_ERROR.to_string() });
             break;
         }
         if move_items && source.parent().is_some_and(|parent| parent == target) {
@@ -2270,7 +2273,7 @@ fn transfer_native_items_with_progress(
             Err(error) => {
                 tracker.bytes_copied = bytes_before;
                 tracker.items_completed = items_before;
-                let cancelled = error.contains("cancelled");
+                let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
                 if destination.exists() {
                     let _ = remove_path_without_following_links(&destination);
                 }
@@ -3082,32 +3085,40 @@ fn start_move_operation(app: tauri::AppHandle, paths: Vec<String>, target_path: 
 
 #[tauri::command]
 fn pause_transfer_operation(job_id: String) -> Result<(), String> {
-    if let Some(control) = find_transfer_job(&job_id)? {
-        if let Ok(mut state) = control.state.lock() { state.paused = true; }
-    }
+    let control = find_transfer_job(&job_id)?
+        .ok_or_else(|| TRANSFER_JOB_NOT_FOUND_ERROR.to_string())?;
+    let mut state = control
+        .state
+        .lock()
+        .map_err(|_| "File transfer state is unavailable.".to_string())?;
+    state.paused = true;
     Ok(())
 }
 
 #[tauri::command]
 fn resume_transfer_operation(job_id: String) -> Result<(), String> {
-    if let Some(control) = find_transfer_job(&job_id)? {
-        if let Ok(mut state) = control.state.lock() {
-            state.paused = false;
-            control.changed.notify_all();
-        }
-    }
+    let control = find_transfer_job(&job_id)?
+        .ok_or_else(|| TRANSFER_JOB_NOT_FOUND_ERROR.to_string())?;
+    let mut state = control
+        .state
+        .lock()
+        .map_err(|_| "File transfer state is unavailable.".to_string())?;
+    state.paused = false;
+    control.changed.notify_all();
     Ok(())
 }
 
 #[tauri::command]
 fn cancel_transfer_operation(job_id: String) -> Result<(), String> {
-    if let Some(control) = find_transfer_job(&job_id)? {
-        if let Ok(mut state) = control.state.lock() {
-            state.cancelled = true;
-            state.paused = false;
-            control.changed.notify_all();
-        }
-    }
+    let control = find_transfer_job(&job_id)?
+        .ok_or_else(|| TRANSFER_JOB_NOT_FOUND_ERROR.to_string())?;
+    let mut state = control
+        .state
+        .lock()
+        .map_err(|_| "File transfer state is unavailable.".to_string())?;
+    state.cancelled = true;
+    state.paused = false;
+    control.changed.notify_all();
     Ok(())
 }
 
@@ -5607,7 +5618,9 @@ fn create_archive_output_root(parent: &Path, archive_path: &Path, mode: ArchiveE
 
 fn archive_entry_extraction_error(member_name: &str, error: impl std::fmt::Display, encrypted: bool) -> String {
     let error = error.to_string();
-    if error.contains("ARCHIVE_SIZE_LIMIT") {
+    if error.contains(TRANSFER_CANCELLED_ERROR) {
+        TRANSFER_CANCELLED_ERROR.to_string()
+    } else if error.contains("ARCHIVE_SIZE_LIMIT") {
         "ARCHIVE_SIZE_LIMIT".to_string()
     } else if encrypted && (error.to_ascii_lowercase().contains("password") || error.to_ascii_lowercase().contains("crc")) {
         "ARCHIVE_INVALID_PASSWORD".to_string()
@@ -13743,5 +13756,30 @@ mod onboarding_state_tests {
         assert!(!parse_onboarding_completed(br#"{"completed":false}"#));
         assert!(!parse_onboarding_completed(b""));
         assert!(!parse_onboarding_completed(b"not json"));
+    }
+}
+
+#[cfg(test)]
+mod transfer_job_command_tests {
+    use super::{
+        cancel_transfer_operation, pause_transfer_operation, resume_transfer_operation,
+        TRANSFER_JOB_NOT_FOUND_ERROR,
+    };
+
+    #[test]
+    fn job_controls_reject_an_unknown_transfer_identifier() {
+        let missing = "cyberfiles-test-missing-job".to_string();
+        assert_eq!(
+            pause_transfer_operation(missing.clone()),
+            Err(TRANSFER_JOB_NOT_FOUND_ERROR.to_string())
+        );
+        assert_eq!(
+            resume_transfer_operation(missing.clone()),
+            Err(TRANSFER_JOB_NOT_FOUND_ERROR.to_string())
+        );
+        assert_eq!(
+            cancel_transfer_operation(missing),
+            Err(TRANSFER_JOB_NOT_FOUND_ERROR.to_string())
+        );
     }
 }

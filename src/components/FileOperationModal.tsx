@@ -30,6 +30,8 @@ import { translations } from '../locales/translations';
 import { plural } from '../locales/plural';
 import type { Language } from '../locales/translations';
 import { intlLocale } from '../locales/languages';
+import { localizeOperationError } from '../utils/operationErrors';
+import { isRetryableTransferOperation } from '../utils/operationHistory';
 import { Tooltip } from './Tooltip';
 import type { NativeTransferProgress } from '../utils/nativeFileSystem';
 import type { ArchiveExtractionMode } from '../types';
@@ -192,13 +194,6 @@ function formatDuration(startedAt: number | null | undefined, finishedAt: number
   if (mins < 60) return `${mins}m ${remSecs}s`;
   const hours = Math.floor(mins / 60);
   return `${hours}h ${mins % 60}m`;
-}
-
-/* Backend error strings arrive in English; the ones with a known UI meaning
-   are shown through the active catalog instead of raw. */
-function localizeOperationError(error: string | undefined, cancelledLabel: string): string | undefined {
-  if (!error) return error;
-  return error === 'File transfer cancelled.' ? cancelledLabel : error;
 }
 
 export const FileOperationModal: React.FC<FileOperationModalProps> = ({
@@ -395,9 +390,9 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
       `${operationActionLabel(operation, language)} (${statusLabel(operation, language)})`,
       `${t.operations.from}: ${operation.sourcePaths.map(path => displayPath(path, language)).join(', ')}`,
       `${t.operations.to}: ${displayPath(operation.targetPath, language)}`,
-      operation.error ? `${t.operations.failed}: ${localizeOperationError(operation.error, t.operations.transfer_cancelled)}` : '',
+      operation.error ? `${t.operations.failed}: ${localizeOperationError(operation.error, language)}` : '',
       operation.failures && operation.failures.length > 0
-        ? `${t.operations.failed_items}\n${operation.failures.map(f => `  - ${displayPath(f.path, language)}: ${f.error}`).join('\n')}`
+        ? `${t.operations.failed_items}\n${operation.failures.map(f => `  - ${displayPath(f.path, language)}: ${localizeOperationError(f.error, language)}`).join('\n')}`
         : '',
     ].filter(Boolean).join('\n');
 
@@ -433,7 +428,6 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
 
   return createPortal(
     <aside
-      ref={panelRef}
       className="pointer-events-none fixed inset-0 z-[120] flex items-center justify-center p-3"
       aria-label={title}
     >
@@ -739,7 +733,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             <section key={operation.jobId} className="space-y-2 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3" aria-label={t.operations.password_required}>
               <div className="text-sm font-medium text-neutral-100">{t.operations.enter_the_archive_password}</div>
               <div className="truncate font-mono text-xs text-neutral-400">{displayPath(operation.sourcePaths[0] ?? '')}</div>
-              <p className="text-xs text-amber-200">{localizeOperationError(operation.error, t.operations.transfer_cancelled) ?? (t.operations.this_archive_is_password_protected)}</p>
+              <p className="text-xs text-amber-200">{localizeOperationError(operation.error, language) ?? (t.operations.this_archive_is_password_protected)}</p>
               <form
                 className="flex gap-2"
                 onSubmit={event => {
@@ -945,7 +939,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             {duration && <span>· {t.operations.durationLabel.replace('{duration}', duration)}</span>}
                             {operation.error && (
                               <span className="max-w-[280px] truncate font-mono text-[10px] text-rose-300/90">
-                                : {localizeOperationError(operation.error, t.operations.transfer_cancelled)}
+                                : {localizeOperationError(operation.error, language)}
                               </span>
                             )}
                           </div>
@@ -965,7 +959,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             </Tooltip>
                           )}
 
-                          {(isFailed || isCancelled) && onRetry && (
+                          {(isFailed || isCancelled) && onRetry && isRetryableTransferOperation(operation) && (
                             <Tooltip label={t.operations.retry_this_operation} placement="top">
                               <button
                                 type="button"
@@ -1015,7 +1009,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             {operation.failures.map((failure, idx) => (
                               <div key={idx} className="flex items-start justify-between gap-2 text-neutral-300">
                                 <span className="truncate">{displayPath(failure.path, language)}</span>
-                                <span className="shrink-0 font-sans text-[10px] text-rose-400">{failure.error}</span>
+                                <span className="shrink-0 font-sans text-[10px] text-rose-400">{localizeOperationError(failure.error, language)}</span>
                               </div>
                             ))}
                           </div>

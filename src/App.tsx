@@ -140,6 +140,16 @@ import { isDedicatedLayoutPath } from './utils/locations';
 import { bringDesktopWindowToFront } from './utils/desktopWindow';
 import { bootRecoveryResult, clearRecoverySnapshot, compareSnapshots, writeRecoverySnapshot, type RecoverySnapshot } from './utils/recoverySnapshot';
 import { recentFileActions, recordRecentEntry, removeRecentEntry, renameRecentEntries, toRecentFileItem, type RecentEntry } from './utils/recentFiles';
+import { isTransferCancelledError, localizeOperationError } from './utils/operationErrors';
+import {
+  isRetryableTransferOperation,
+  pruneTransferOperations,
+  readTransferHistory,
+  readUnreviewedOperationCounts,
+  serializeTransferHistory,
+  writeTransferHistorySnapshot,
+  writeUnreviewedOperationCounts,
+} from './utils/operationHistory';
 import { AUTO_CHECK_INTERVAL_MS, checkForUpdate, getAutoCheckUpdates, getNotifiedVersion, isSkippedVersion, setAutoCheckUpdates, setNotifiedVersion, setSkippedVersion, type AvailableUpdate } from './utils/updates';
 import { loadOnboardingCompleted } from './utils/onboardingState';
 import {
@@ -341,8 +351,8 @@ export default function App() {
   /* Completion badge on the status-bar operations button: unlimited count of
      finished operations until the user opens the panel to review them. */
   const [operationsBadgeEnabled, setOperationsBadgeEnabled] = useState(() => readBooleanPreference(OPERATIONS_COMPLETION_BADGE_KEY, true));
-  const [unreviewedCompletedCount, setUnreviewedCompletedCount] = useState(0);
-  const [unreviewedFailedCount, setUnreviewedFailedCount] = useState(0);
+  const [unreviewedCompletedCount, setUnreviewedCompletedCount] = useState(() => readUnreviewedOperationCounts().completed);
+  const [unreviewedFailedCount, setUnreviewedFailedCount] = useState(() => readUnreviewedOperationCounts().failed);
   const [toastDurationMs, setToastDurationMs] = useState(() => readToastDurationPreference());
   const [tooltipsEnabled, setTooltipsEnabled] = useState(() => readBooleanPreference(TOOLTIPS_ENABLED_KEY, true));
   const [relativeGraphsEnabled, setRelativeGraphsEnabled] = useState(() => readBooleanPreference(RELATIVE_GRAPHS_ENABLED_KEY, true));
@@ -948,8 +958,15 @@ export default function App() {
   /* Whether the dialog opens with the permanent checkbox already ticked (Shift+Del). */
   const [pendingDeletePermanent, setPendingDeletePermanent] = useState(false);
   const [isFileOperationBusy, setIsFileOperationBusy] = useState(false);
-  const [transferOperations, setTransferOperations] = useState<TransferOperationView[]>([]);
-  const transferOperationsRef = useRef<TransferOperationView[]>([]);
+  const [transferOperations, setTransferOperations] = useState<TransferOperationView[]>(readTransferHistory);
+  const transferOperationsRef = useRef<TransferOperationView[]>(transferOperations);
+  const transferHistorySnapshot = useMemo(() => serializeTransferHistory(transferOperations), [transferOperations]);
+  useEffect(() => {
+    writeTransferHistorySnapshot(transferHistorySnapshot);
+  }, [transferHistorySnapshot]);
+  useEffect(() => {
+    writeUnreviewedOperationCounts({ completed: unreviewedCompletedCount, failed: unreviewedFailedCount });
+  }, [unreviewedCompletedCount, unreviewedFailedCount]);
   const [isOperationsCenterOpen, setIsOperationsCenterOpen] = useState(false);
   /* Opening the center through a user action counts as reviewing it, so the
      completion badge resets; automatic opens (password prompts, new transfers)
@@ -4503,7 +4520,14 @@ export default function App() {
     }
   }, [handleNavigate, showToast, t.core.addressNotFolderOrFile, t.core.addressNotFound]);
 
-  const updateTransferOperation = useCallback((jobId: string, update: (operation: TransferOperationView) => TransferOperationView) => {    const current = transferOperationsRef.current;
+  const commitTransferOperations = useCallback((next: TransferOperationView[]) => {
+    const pruned = pruneTransferOperations(next);
+    transferOperationsRef.current = pruned;
+    setTransferOperations(pruned);
+  }, []);
+
+  const updateTransferOperation = useCallback((jobId: string, update: (operation: TransferOperationView) => TransferOperationView) => {
+    const current = transferOperationsRef.current;
     const index = current.findIndex(operation => operation.jobId === jobId);
     if (index < 0) return;
     const updated = update(current[index]);
@@ -4515,9 +4539,8 @@ export default function App() {
     }
     const next = current.slice();
     next[index] = updated;
-    transferOperationsRef.current = next;
-    setTransferOperations(next);
-  }, []);
+    commitTransferOperations(next);
+  }, [commitTransferOperations]);
 
   const recordTransferOperation = useCallback((entry: {
     kind: TransferKind;
@@ -4565,22 +4588,20 @@ export default function App() {
       setUnreviewedFailedCount(count => count + 1);
     }
     const next = [...transferOperationsRef.current, operation];
-    transferOperationsRef.current = next;
-    setTransferOperations(next);
+    commitTransferOperations(next);
     return jobId;
-  }, []);
+  }, [commitTransferOperations]);
 
   const clearTransferHistory = useCallback(() => {
     const next = transferOperationsRef.current.filter(operation => ['queued', 'awaiting-password', 'running', 'paused', 'cancelling'].includes(operation.status));
-    transferOperationsRef.current = next;
-    setTransferOperations(next);
+    commitTransferOperations(next);
     /* Clearing the history is also a review: the badges have nothing left to point at. */
     setUnreviewedCompletedCount(0);
     setUnreviewedFailedCount(0);
-  }, []);
+  }, [commitTransferOperations]);
 
-  const transferCompletionActionsRef = useRef({ refreshChangedDirectories, updateFlatDirectoriesForTransferCompletion, updatePaneTab, showToast, t, leftTabs, rightTabs, activeLeftTabIndex, activeRightTabIndex, pushUndoAction, updateUndoAction, removeUndoAction });
-  transferCompletionActionsRef.current = { refreshChangedDirectories, updateFlatDirectoriesForTransferCompletion, updatePaneTab, showToast, t, leftTabs, rightTabs, activeLeftTabIndex, activeRightTabIndex, pushUndoAction, updateUndoAction, removeUndoAction };
+  const transferCompletionActionsRef = useRef({ refreshChangedDirectories, updateFlatDirectoriesForTransferCompletion, updatePaneTab, showToast, t, language, leftTabs, rightTabs, activeLeftTabIndex, activeRightTabIndex, pushUndoAction, updateUndoAction, removeUndoAction });
+  transferCompletionActionsRef.current = { refreshChangedDirectories, updateFlatDirectoriesForTransferCompletion, updatePaneTab, showToast, t, language, leftTabs, rightTabs, activeLeftTabIndex, activeRightTabIndex, pushUndoAction, updateUndoAction, removeUndoAction };
 
   useEffect(() => {
     if (!isTauriDesktop()) {
@@ -4603,11 +4624,10 @@ export default function App() {
             const passwordFailure = result.failures[0]?.error;
             if (operation.kind === 'extract' && (passwordFailure === 'ARCHIVE_PASSWORD_REQUIRED' || passwordFailure === 'ARCHIVE_INVALID_PASSWORD')) {
               archivePasswordsRef.current.delete(operation.jobId);
-              const actions = transferCompletionActionsRef.current;
               updateTransferOperation(operation.jobId, current => ({
                 ...current,
                 status: 'awaiting-password',
-                error: passwordFailure === 'ARCHIVE_INVALID_PASSWORD' ? actions.t.core.archivePasswordIncorrect : undefined,
+                error: passwordFailure === 'ARCHIVE_INVALID_PASSWORD' ? 'ARCHIVE_INVALID_PASSWORD' : undefined,
               }));
               if (activeTransferIdRef.current === operation.jobId) activeTransferIdRef.current = null;
               return;
@@ -4660,10 +4680,11 @@ export default function App() {
               ARCHIVE_SOURCE_TOO_MANY_ENTRIES: actions.t.core.archiveZipTooManyEntries,
               UNDO_DESTINATION_CONFLICT: actions.t.toolbar.undoMoveConflict,
             };
-            const failureReason = result.failures[0]
-              ? archiveFailureMessages[result.failures[0].error] ?? result.failures[0].error
+            const rawFailure = result.failures[0]?.error;
+            const failureReason = rawFailure
+              ? archiveFailureMessages[rawFailure] ?? localizeOperationError(rawFailure, actions.language) ?? rawFailure
               : undefined;
-            const wasCancelled = result.failures.some(failure => failure.error.toLowerCase().includes('cancelled'));
+            const wasCancelled = result.failures.some(failure => isTransferCancelledError(failure.error));
             const status = wasCancelled ? 'cancelled' : result.failures.length > 0 ? 'failed' : 'completed';
             if (operation.undoActionId) {
               undoPendingIdsRef.current.delete(operation.undoActionId);
@@ -4756,7 +4777,7 @@ export default function App() {
             updateTransferOperation(operation.jobId, current => ({
               ...current,
               status,
-              error: failureReason,
+              error: rawFailure,
               resultPath: operation.kind === 'compress' ? result.completedPaths[0] : current.resultPath,
               completedPaths: result.completedPaths,
               failures: result.failures,
@@ -4921,6 +4942,9 @@ export default function App() {
 
   const queueNativeTransfer = useCallback((kind: TransferKind, paths: string[], targetPath: string, options: { sourcePane?: 'left' | 'right'; selectionPane?: 'left' | 'right'; clipboardSequence?: number; extractionMode?: ArchiveExtractionMode; archiveName?: string; undoActionId?: string; preserveNames?: boolean } = {}) => {
     if (paths.length === 0) return;
+    /* Only these kinds have a runner in the queue pump; anything else would be
+       silently launched as a copy. */
+    if (kind !== 'copy' && kind !== 'move' && kind !== 'extract' && kind !== 'compress') return;
     const operation: TransferOperationView = {
       jobId: createOperationId(kind),
       kind,
@@ -4945,9 +4969,8 @@ export default function App() {
       preserveNames: options.preserveNames,
     };
     const next = [...transferOperationsRef.current, operation];
-    transferOperationsRef.current = next;
-    setTransferOperations(next);
-  }, []);
+    commitTransferOperations(next);
+  }, [commitTransferOperations]);
 
   useEffect(() => {
     if (!isTauriDesktop() || !transferEventsReady || activeTransferIdRef.current) return;
@@ -4970,23 +4993,29 @@ export default function App() {
           setUndoBusy(undoPendingIdsRef.current.size > 0);
           showToast(t.toolbar.undoFailed);
         } else {
-          showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
+          showToast(t.core.operationFailedWithReason.replace('{reason}', localizeOperationError(reason, language) ?? reason));
         }
       });
-  }, [showToast, t.core.operationFailedWithReason, t.toolbar.undoFailed, transferEventsReady, transferOperations, updateTransferOperation]);
+  }, [language, showToast, t.core.operationFailedWithReason, t.toolbar.undoFailed, transferEventsReady, transferOperations, updateTransferOperation]);
 
   const toggleTransferPause = useCallback(async (jobId: string) => {
     const operation = transferOperationsRef.current.find(item => item.jobId === jobId);
     if (!operation || !['running', 'paused'].includes(operation.status)) return;
     const wasPaused = operation.status === 'paused';
-    updateTransferOperation(jobId, current => ({ ...current, status: wasPaused ? 'running' : 'paused' }));
+    const previousStatus = operation.status;
+    const optimisticStatus: TransferStatus = wasPaused ? 'running' : 'paused';
+    updateTransferOperation(jobId, current => ({ ...current, status: optimisticStatus }));
     try {
       await (wasPaused ? resumeNativeTransferOperation(jobId) : pauseNativeTransferOperation(jobId));
     } catch (error) {
-      updateTransferOperation(jobId, current => ({ ...current, status: wasPaused ? 'paused' : 'running' }));
-      showToast(t.core.operationFailedWithReason.replace('{reason}', String(error)));
+      /* The backend refused because the job is gone or its state is unavailable.
+         Revert only while the optimistic status is still there, so a finish event
+         that arrived meanwhile is not overwritten. */
+      updateTransferOperation(jobId, current => current.status === optimisticStatus ? { ...current, status: previousStatus } : current);
+      const reason = localizeOperationError(String(error), language) ?? String(error);
+      showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
     }
-  }, [showToast, t.core.operationFailedWithReason, updateTransferOperation]);
+  }, [language, showToast, t.core.operationFailedWithReason, updateTransferOperation]);
 
   const cancelTransfer = useCallback(async (jobId: string) => {
     const operation = transferOperationsRef.current.find(item => item.jobId === jobId);
@@ -5000,14 +5029,16 @@ export default function App() {
       }
       return;
     }
+    const previousStatus = operation.status;
     updateTransferOperation(jobId, current => ({ ...current, status: 'cancelling' }));
     try {
       await cancelNativeTransferOperation(jobId);
     } catch (error) {
-      updateTransferOperation(jobId, current => ({ ...current, status: operation.status }));
-      showToast(t.core.operationFailedWithReason.replace('{reason}', String(error)));
+      updateTransferOperation(jobId, current => current.status === 'cancelling' ? { ...current, status: previousStatus } : current);
+      const reason = localizeOperationError(String(error), language) ?? String(error);
+      showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
     }
-  }, [showToast, t.core.operationFailedWithReason, updateTransferOperation]);
+  }, [language, showToast, t.core.operationFailedWithReason, updateTransferOperation]);
 
   const submitArchivePassword = useCallback((jobId: string, password: string) => {
     if (!password) return;
@@ -5026,16 +5057,16 @@ export default function App() {
   }, [cancelTransfer]);
 
   const retryTransfer = useCallback((operation: TransferOperationView) => {
+    if (!isRetryableTransferOperation(operation)) return;
     if (operation.kind === 'delete' || operation.kind === 'recycle') {
       const remainingPaths = operation.failures && operation.failures.length > 0
         ? operation.failures.map(f => f.path)
         : operation.sourcePaths;
-      const next = transferOperationsRef.current.filter(op => op.jobId !== operation.jobId);
-      transferOperationsRef.current = next;
-      setTransferOperations(next);
+      commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
       void performDeleteRef.current?.(remainingPaths, operation.kind === 'delete');
       return;
     }
+    if (operation.kind !== 'copy' && operation.kind !== 'move' && operation.kind !== 'extract' && operation.kind !== 'compress') return;
     queueNativeTransfer(
       operation.kind,
       operation.sourcePaths,
@@ -5048,10 +5079,8 @@ export default function App() {
         preserveNames: operation.preserveNames,
       }
     );
-    const next = transferOperationsRef.current.filter(op => op.jobId !== operation.jobId);
-    transferOperationsRef.current = next;
-    setTransferOperations(next);
-  }, [queueNativeTransfer]);
+    commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
+  }, [commitTransferOperations, queueNativeTransfer]);
 
   const handleNavigateFromOperations = useCallback((targetPath: string) => {
     if (!targetPath) return;
@@ -5797,7 +5826,8 @@ export default function App() {
           startedAt,
           error: String(error),
         });
-        showToast(t.core.operationFailedWithReason.replace('{reason}', String(error)));
+        const reason = localizeOperationError(String(error), language) ?? String(error);
+        showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
       } finally {
         setIsFileOperationBusy(false);
       }
@@ -5838,7 +5868,7 @@ export default function App() {
       });
     }
     showToast(t.core.renamed.replace('{name}', newName));
-  }, [activePane, allFiles, isFileOperationBusy, pushUndoAction, recordTransferOperation, refreshChangedDirectories, renameRecentPairs, showToast, t.core.conflict, t.core.invalidName, t.core.operationFailedWithReason, t.core.renamed, updateFlatDirectoriesForRenamedItems, updatePaneTab]);
+  }, [activePane, allFiles, isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, renameRecentPairs, showToast, t.core.conflict, t.core.invalidName, t.core.operationFailedWithReason, t.core.renamed, updateFlatDirectoriesForRenamedItems, updatePaneTab]);
 
   const beginInlineRename = useCallback((item: FileItem, paneId: 'left' | 'right') => {
     if (isPortableDeviceRoot(item.path) || isPortableStorageRoot(item.path)) {
@@ -6118,7 +6148,7 @@ export default function App() {
           showToast(t.core.operationPartial
             .replace('{completed}', String(renamedPaths.length))
             .replace('{failed}', String(failures.length))
-            .replace('{reason}', failures[0]));
+            .replace('{reason}', localizeOperationError(failures[0], language) ?? failures[0]));
         } else {
           showToast(t.core.itemsRenamed.replace('{count}', String(renamedPaths.length)));
         }
@@ -6396,11 +6426,12 @@ export default function App() {
         archiveName: request.kind,
         error: String(error),
       });
-      showToast(t.core.operationFailedWithReason.replace('{reason}', String(error)));
+      const reason = localizeOperationError(String(error), language) ?? String(error);
+      showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
     } finally {
       setIsFileOperationBusy(false);
     }
-  }, [allFiles, isFileOperationBusy, pendingCreateItem, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.createdFile, t.core.createdFolder, t.core.createdShortcut, t.core.desktopFileOperationsOnly, t.core.invalidName, t.core.operationFailedWithReason, t.core.shortcutTargetRequired, t.toolbar.undoRecycleUnavailable, updateFlatDirectoriesForAddedItems, updatePaneTab]);
+  }, [allFiles, isFileOperationBusy, language, pendingCreateItem, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.createdFile, t.core.createdFolder, t.core.createdShortcut, t.core.desktopFileOperationsOnly, t.core.invalidName, t.core.operationFailedWithReason, t.core.shortcutTargetRequired, t.toolbar.undoRecycleUnavailable, updateFlatDirectoriesForAddedItems, updatePaneTab]);
 
   /* Deletes the given paths. Shared by the dialog, the remembered answer and the drop-to-recycle
      flows, so all of them update the list, the toast and the undo stack in exactly the same way. */
@@ -6436,7 +6467,7 @@ export default function App() {
         completedPaths: removedPaths,
         failures,
         finishedAt: Date.now(),
-        error: failures.length > 0 ? failures.map(f => `${f.path}: ${f.error}`).join(', ') : undefined,
+        error: failures[0]?.error,
       }));
       const removedIds = new Set(
         allFiles
@@ -6715,7 +6746,7 @@ export default function App() {
         completedPaths: restoredItems.map(i => i.originalPath ?? i.path),
         failures: result.failures,
         finishedAt: Date.now(),
-        error: result.failures.length > 0 ? result.failures.map(f => `${f.path}: ${f.error}`).join(', ') : undefined,
+        error: result.failures[0]?.error,
       }));
       if (restoredItems.length > 0) {
         pushUndoAction({
@@ -6755,7 +6786,7 @@ export default function App() {
       if (result.restoredIds.length === 0) {
         const reason = result.failures[0]?.error;
         showToast(reason
-          ? t.core.recycleBinRestoreFailedWithReason.replace('{reason}', reason)
+          ? t.core.recycleBinRestoreFailedWithReason.replace('{reason}', localizeOperationError(reason, language) ?? reason)
           : t.core.recycleBinRestoreFailed);
       } else if (failedCount > 0) {
         showToast(t.core.recycleBinRestorePartial
@@ -6777,7 +6808,7 @@ export default function App() {
     } finally {
       recycleBinRestoreInFlight.current = false;
     }
-  }, [pushUndoAction, recordTransferOperation, refreshChangedDirectories, refreshDriveCapacities, refreshRecycleBinContents, refreshRecycleBinStatus, showToast, t.core.recycleBinRestoreFailed, t.core.recycleBinRestoreFailedWithReason, t.core.recycleBinRestorePartial, t.core.recycleBinRestored, updateFlatDirectoriesForRestoredPaths, updateTransferOperation]);
+  }, [language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, refreshDriveCapacities, refreshRecycleBinContents, refreshRecycleBinStatus, showToast, t.core.recycleBinRestoreFailed, t.core.recycleBinRestoreFailedWithReason, t.core.recycleBinRestorePartial, t.core.recycleBinRestored, updateFlatDirectoriesForRestoredPaths, updateTransferOperation]);
 
   const handleOpenRecycleBin = useCallback(async () => {
     await handleNavigate(RECYCLE_BIN_PATH, activePane);
