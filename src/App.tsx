@@ -8,8 +8,6 @@ import {
   TabState, 
   ViewLayout, 
   ViewMode, 
-  SortField,
-  SortOrder,
   RECYCLE_BIN_PATH,
   RECENT_PATH,
   SYSTEM_HOME_PATH,
@@ -20,14 +18,10 @@ import {
   QuickAccessSortMode,
   HiddenItemStyle,
   RecentItemStyle,
-  GroupByField,
   ArchiveExtractionMode,
   TabCloseButtonMode,
   type IconZoomLevel,
-  type NetworkResource,
   type SavedNetworkHost,
-  type NewTabActionPreference,
-  type NewTabActionMode,
   type NewTabTrigger,
   type DraggedFileItem,
   type FileDropOperation,
@@ -57,7 +51,6 @@ import {
   isPortableStorageRoot,
   isSameOrDescendantPath,
   isTextPreviewableFile,
-  isMediaStylePath,
   isUncPath,
   isUncServerRoot,
   isWindowsDriveRoot,
@@ -66,15 +59,12 @@ import {
   normalizeDriveLetter,
   normalizeNetworkHostInput,
   rewritePathPrefix,
+  normalizeFolderPathKey as getPathKey,
   normalizeWindowsPath,
   registerKnownMediaFolderPaths,
 } from './utils/fileSystem';
 import { HeaderBar } from './components/HeaderBar';
-import {
-  DEFAULT_TOOLBAR_LABEL_POSITION,
-  normalizeToolbarLabelPosition,
-  type ToolbarLabelPosition,
-} from './components/CommandBarControl';
+import type { ToolbarLabelPosition } from './components/CommandBarControl';
 import type { CommandPaletteCommand } from './components/CommandPalette';
 import { WindowTitleBar } from './components/WindowTitleBar';
 import { BrowserPreviewBanner } from './components/BrowserPreviewBanner';
@@ -103,7 +93,7 @@ import { intlLocale } from './locales/languages';
 import { plural } from './locales/plural';
 import { readPaneColumnPreferences, writePaneColumnPreferences } from './utils/fileColumnPreferences';
 import { readDeleteConfirmation, writeDeleteConfirmation, type DeleteConfirmationPreference } from './utils/deletePreferences';
-import { folderStylePathKey, folderStyleToCarry, readSavedFolderStyles, resolveAutoViewMode, resolveFolderStyle, savedFolderStyleForPath, writeSavedFolderStyles, type SavedFolderStyles } from './utils/folderStylePreferences';
+import { folderStylePathKey, readSavedFolderStyles, resolveAutoViewMode, savedFolderStyleForPath, writeSavedFolderStyles, type SavedFolderStyles } from './utils/folderStylePreferences';
 import { FolderIconModal } from './components/FolderIconModal';
 import {
   readCustomFolderIcons,
@@ -120,8 +110,6 @@ import {
   defaultSessionSnapshot,
   normalizeLayoutSnapshot,
   normalizeSessionSnapshot,
-  readWorkspaceProfileStore,
-  WORKSPACE_PROFILES_STORAGE_KEY,
   writeWorkspaceProfileStore,
   type LayoutProfile,
   type LayoutSnapshot,
@@ -135,9 +123,9 @@ import {
   type WorkspaceProfile,
   type WorkspaceProfileStore,
 } from './utils/workspaceProfiles';
-import { authenticateNativeNetworkResource, disconnectNativeNetworkDrive, describeNativeAddressTarget, expandNativeEnvironmentPath, chooseNativeFile, chooseNativeFolder, clearNativeFileClipboard, cancelNativeTransferOperation, createNativeDirectory, createNativeTextFile, createNativeShortcut, editWindowsHostsFile, ejectNativePortableDevice, emptyNativeRecycleBin, getNativeDriveCapacities, getNativeFileClipboard, invokeNativeShellMenuVerb, getWindowsSpecialFolders, mapNativeNetworkDrive, openFolderInWindowsExplorer, openWindowsTerminalHere, parseNetworkAuthFailedError, parseNetworkAuthRequiredError, parseNetworkMapFailedError, pasteNativeClipboardImage, probeNativeNetworkHosts, getNativeRecycleBinStatus, isTauriDesktop, listNativeDirectory, listNativeFlatDirectory, listNativeDrives, listNativeNetworkResources, listNativeRecycleBin, listNativeSystemLocations, loadNativeTextPreview, moveNativeItemsToRecycleBin, permanentlyDeleteNativeItems, openNativeFileWithDefaultApp, renameNativeItem, restoreNativeFileMetadataBatch, restoreNativeRecycleBinItems, setNativeFileClipboard, setNativeTrayLanguage, setNativeWatchedDirectories, buildNativeShellMenu, dropNativeShellMenu, showNativeFileProperties, showNativeShellContextMenu, startNativeTransferOperation, startNativeArchiveExtractionOperation, startNativeZipCompressionOperation, startNativeOutboundFileDrag, pauseNativeTransferOperation, resumeNativeTransferOperation, updateNativeFileMetadataBatch, type BuiltNativeShellMenu, type FileMetadataUpdateRequest, type NativeDirectoryCounts, type NativeFileMetadataRestoreEntry, type NativeTransferProgress, type NativeTransferFinished, type NativeLocation, type RecycleBinStatus, type WindowsSpecialFolder, type WindowsTerminalOption } from './utils/nativeFileSystem';
+import { authenticateNativeNetworkResource, disconnectNativeNetworkDrive, describeNativeAddressTarget, expandNativeEnvironmentPath, chooseNativeFile, chooseNativeFolder, clearNativeFileClipboard, cancelNativeTransferOperation, createNativeDirectory, createNativeTextFile, createNativeShortcut, editWindowsHostsFile, ejectNativePortableDevice, emptyNativeRecycleBin, getNativeDriveCapacities, getNativeFileClipboard, invokeNativeShellMenuVerb, getWindowsSpecialFolders, mapNativeNetworkDrive, openFolderInWindowsExplorer, openWindowsTerminalHere, parseNetworkAuthFailedError, parseNetworkAuthRequiredError, parseNetworkMapFailedError, pasteNativeClipboardImage, getNativeRecycleBinStatus, isTauriDesktop, listNativeDirectory, listNativeFlatDirectory, listNativeDrives, listNativeRecycleBin, listNativeSystemLocations, loadNativeTextPreview, moveNativeItemsToRecycleBin, permanentlyDeleteNativeItems, openNativeFileWithDefaultApp, renameNativeItem, restoreNativeFileMetadataBatch, restoreNativeRecycleBinItems, setNativeFileClipboard, setNativeTrayLanguage, setNativeWatchedDirectories, buildNativeShellMenu, dropNativeShellMenu, showNativeFileProperties, showNativeShellContextMenu, startNativeTransferOperation, startNativeArchiveExtractionOperation, startNativeZipCompressionOperation, startNativeOutboundFileDrag, pauseNativeTransferOperation, resumeNativeTransferOperation, updateNativeFileMetadataBatch, type BuiltNativeShellMenu, type FileMetadataUpdateRequest, type NativeFileMetadataRestoreEntry, type NativeTransferProgress, type NativeTransferFinished, type NativeLocation, type RecycleBinStatus, type WindowsSpecialFolder, type WindowsTerminalOption } from './utils/nativeFileSystem';
 import { formatLocalDateTime, type DateFormatMode } from './utils/dateTime';
-import { normalizeListerTextScale, type ListerTextScale } from './utils/listerTextScale';
+import type { ListerTextScale } from './utils/listerTextScale';
 import {
   fetchLaunchContext,
   fetchWindowsFolderHandler,
@@ -153,10 +141,105 @@ import { bringDesktopWindowToFront } from './utils/desktopWindow';
 import { bootRecoveryResult, clearRecoverySnapshot, compareSnapshots, writeRecoverySnapshot, type RecoverySnapshot } from './utils/recoverySnapshot';
 import { recentFileActions, recordRecentEntry, removeRecentEntry, renameRecentEntries, toRecentFileItem, type RecentEntry } from './utils/recentFiles';
 import { AUTO_CHECK_INTERVAL_MS, checkForUpdate, getAutoCheckUpdates, getNotifiedVersion, isSkippedVersion, setAutoCheckUpdates, setNotifiedVersion, setSkippedVersion, type AvailableUpdate } from './utils/updates';
-import { readStoredLanguage } from './locales/LanguageContext';
-import { resolveLanguage } from './locales/languages';
-import { translations, type Language } from './locales/translations';
 import { loadOnboardingCompleted } from './utils/onboardingState';
+import {
+  CLOSE_BEHAVIOR_STORAGE_KEY,
+  FLAT_VIEW_CONFIRM_FOLDER_THRESHOLD,
+  PANEL_VIEW_PREFERENCES_KEY,
+  EMPTY_AREA_DOUBLE_CLICK_KEY,
+  TYPING_ACTIVATES_FILTER_KEY,
+  MOUSE_GESTURES_ENABLED_KEY,
+  FOLDER_STYLE_LOCKED_KEY,
+  AUTO_SAVE_WORKSPACE_KEY,
+  SIDEBAR_LOCATIONS_NEW_TAB_KEY,
+  TOOLBAR_LABEL_POSITION_KEY,
+  NEW_TABS_NEXT_TO_CURRENT_KEY,
+  SHOW_NEW_TAB_BUTTON_KEY,
+  DOUBLE_CLICK_TAB_BAR_KEY,
+  NEW_TAB_BUTTON_ACTION_KEY,
+  DOUBLE_CLICK_TAB_ACTION_KEY,
+  TAB_TITLE_MARQUEE_KEY,
+  DEFAULT_NEW_TAB_FOLDER_KEY,
+  TAB_SIZE_PREFERENCES_KEY,
+  TAB_CLOSE_BUTTON_MODE_KEY,
+  RECENT_ITEMS_BOLD_KEY,
+  RECENT_ITEMS_STYLE_KEY,
+  HIDDEN_ITEMS_STYLE_KEY,
+  IMAGE_TOOLTIP_THUMBNAILS_KEY,
+  THUMBNAILS_ENABLED_KEY,
+  NOTIFICATION_BANNERS_KEY,
+  OPERATIONS_COMPLETION_BADGE_KEY,
+  TOAST_DURATION_KEY,
+  readToastDurationPreference,
+  TOOLTIPS_ENABLED_KEY,
+  RELATIVE_GRAPHS_ENABLED_KEY,
+  DATE_FORMAT_KEY,
+  SHOW_HIDDEN_FILES_KEY,
+  SHOW_FILE_EXTENSIONS_KEY,
+  LISTER_TEXT_SCALE_KEY,
+  LAST_TERMINAL_OPTION_KEY,
+  STARTUP_BEHAVIOR_KEY,
+  STARTUP_SESSION_KEY,
+  SINGLE_CLICK_OPEN_KEY,
+  CUSTOM_QUICK_ACCESS_KEY,
+  QUICK_ACCESS_ORDER_KEY,
+  QUICK_ACCESS_SORT_MODE_KEY,
+  RECENT_FOLDER_PATHS_KEY,
+  AUTO_FOLDER_SIZE_ENABLED_KEY,
+  MAX_CUSTOM_QUICK_ACCESS_ITEMS,
+  MAX_TEXT_PREVIEW_BYTES,
+  ALT_F4_GESTURE_WINDOW_MS,
+  DEFAULT_FOLDER_STYLE,
+  DEFAULT_RECENT_ITEM_STYLE,
+  DEFAULT_HIDDEN_ITEM_STYLE,
+  PanelViewPreferences,
+  initialWorkspaceProfileStore,
+  readPanelViewPreferences,
+  readEmptyAreaDoubleClickPreference,
+  readTypingActivatesFilterPreference,
+  readFolderStyleLockPreference,
+  canSaveFolderStyle,
+  readBooleanPreference,
+  readToolbarLabelPositionPreference,
+  readNewTabActionPreference,
+  readStringPreference,
+  readTabSizePreferences,
+  readDateFormatPreference,
+  readListerTextScalePreference,
+  readLastTerminalOption,
+  readStartupBehavior,
+  readStartupSessionId,
+  readRecentItemStyle,
+  readHiddenItemStyle,
+  readCustomQuickAccess,
+  readQuickAccessSortMode,
+  readQuickAccessOrder,
+  readRecentFolderPaths,
+} from './utils/appPreferences';
+import {
+  FolderStyle,
+  styleForPath,
+  displayedStyleForPath,
+  getTabFolderStyle,
+  getNavigationFolderStyle,
+  setTabViewMode,
+  setTabIconZoom,
+  toggleTabSort,
+  MAX_TAB_HISTORY_ENTRIES,
+  createEmptyTab,
+  restoreSessionTabs,
+  createSessionSnapshot,
+  suggestUnusedProfileName,
+} from './utils/tabState';
+import {
+  NativeDirectoryState,
+  FlatDirectoryState,
+  knownDirectoryCounts,
+  adjustDirectoryCountsForRemovedItems,
+  adjustDirectoryCountsForAddedItems,
+} from './utils/directoryState';
+import { useNetworkHosts } from './hooks/useNetworkHosts';
+import { useKeepModalMountedAfterFirstOpen } from './hooks/useKeepModalMounted';
 
 const AboutModal = lazyWithRetry(() => import('./components/AboutModal').then(module => ({ default: module.AboutModal })));
 const UpdateModal = lazyWithRetry(() => import('./components/UpdateModal').then(module => ({ default: module.UpdateModal })));
@@ -171,119 +254,6 @@ const SettingsModal = lazyWithRetry(() => import('./components/SettingsModal').t
 const OnboardingWelcome = lazyWithRetry(() => import('./components/OnboardingWelcome').then(module => ({ default: module.OnboardingWelcome })));
 const RecoveryModal = lazyWithRetry(() => import('./components/RecoveryModal').then(module => ({ default: module.RecoveryModal })));
 const FilePane = lazyWithRetry(() => import('./components/FilePane').then(module => ({ default: module.FilePane })));
-const CLOSE_BEHAVIOR_STORAGE_KEY = 'cyberfiles_close_behavior';
-// Flat view reads every subfolder recursively, so ask for confirmation once a
-// folder is large enough for an accidental click to be expensive.
-const FLAT_VIEW_CONFIRM_FOLDER_THRESHOLD = 20;
-const PANEL_VIEW_PREFERENCES_KEY = 'cyberfiles_panel_view_preferences_v1';
-const EMPTY_AREA_DOUBLE_CLICK_KEY = 'cyberfiles_empty_area_double_click_navigate_up';
-const TYPING_ACTIVATES_FILTER_KEY = 'cyberfiles_typing_activates_filter_v1';
-const MOUSE_GESTURES_ENABLED_KEY = 'cyberfiles_mouse_gestures_enabled_v1';
-const FOLDER_STYLE_LOCKED_KEY = 'cyberfiles_folder_style_locked';
-const AUTO_SAVE_WORKSPACE_KEY = 'cyberfiles_auto_save_workspace_v1';
-const SIDEBAR_LOCATIONS_NEW_TAB_KEY = 'cyberfiles_sidebar_locations_open_in_new_tab_v1';
-const TOOLBAR_LABEL_POSITION_KEY = 'cyberfiles_toolbar_label_position_v1';
-const NEW_TABS_NEXT_TO_CURRENT_KEY = 'cyberfiles_new_tabs_next_to_current_v1';
-const SHOW_NEW_TAB_BUTTON_KEY = 'cyberfiles_show_new_tab_button_v1';
-const DOUBLE_CLICK_TAB_BAR_KEY = 'cyberfiles_double_click_tab_bar_v2';
-const NEW_TAB_BUTTON_ACTION_KEY = 'cyberfiles_new_tab_button_action_v1';
-const DOUBLE_CLICK_TAB_ACTION_KEY = 'cyberfiles_double_click_tab_action_v1';
-const TAB_TITLE_MARQUEE_KEY = 'cyberfiles_tab_title_marquee_v1';
-const DEFAULT_NEW_TAB_FOLDER_KEY = 'cyberfiles_default_new_tab_folder_v1';
-const TAB_SIZE_PREFERENCES_KEY = 'cyberfiles_tab_size_preferences_v1';
-const TAB_CLOSE_BUTTON_MODE_KEY = 'cyberfiles_tab_close_button_mode_v1';
-const RECENT_ITEMS_BOLD_KEY = 'cyberfiles_bold_recent_items_v1';
-const RECENT_ITEMS_STYLE_KEY = 'cyberfiles_recent_items_style_v1';
-const HIDDEN_ITEMS_STYLE_KEY = 'cyberfiles_hidden_items_style_v1';
-const IMAGE_TOOLTIP_THUMBNAILS_KEY = 'cyberfiles_image_tooltip_thumbnails_v1';
-const THUMBNAILS_ENABLED_KEY = 'cyberfiles_thumbnails_enabled_v1';
-const NOTIFICATION_BANNERS_KEY = 'cyberfiles_notification_banners_v1';
-const OPERATIONS_COMPLETION_BADGE_KEY = 'cyberfiles_operations_completion_badge_v1';
-const TOAST_DURATION_KEY = 'cyberfiles_toast_duration_v1';
-const TOAST_DURATION_MIN_MS = 1500;
-const TOAST_DURATION_MAX_MS = 15000;
-function readToastDurationPreference(): number {
-  try {
-    const saved = window.localStorage.getItem(TOAST_DURATION_KEY);
-    if (saved === null) return TOAST_DURATION_MS;
-    const parsed = Number.parseInt(saved, 10);
-    if (!Number.isFinite(parsed)) return TOAST_DURATION_MS;
-    return Math.min(TOAST_DURATION_MAX_MS, Math.max(TOAST_DURATION_MIN_MS, parsed));
-  } catch {
-    return TOAST_DURATION_MS;
-  }
-}
-const TOOLTIPS_ENABLED_KEY = 'cyberfiles_tooltips_enabled_v1';
-const RELATIVE_GRAPHS_ENABLED_KEY = 'cyberfiles_relative_graphs_enabled_v1';
-const DATE_FORMAT_KEY = 'cyberfiles_date_format_v1';
-const DATE_FORMAT_SYSTEM_DEFAULT_MIGRATION_KEY = 'cyberfiles_date_format_system_default_migrated_v1';
-const SHOW_HIDDEN_FILES_KEY = 'cyberfiles_show_hidden_files_v1';
-const SHOW_FILE_EXTENSIONS_KEY = 'cyberfiles_show_file_extensions_v1';
-const LISTER_TEXT_SCALE_KEY = 'cyberfiles_lister_text_scale_v1';
-const LAST_TERMINAL_OPTION_KEY = 'cyberfiles_last_terminal_option_v1';
-const STARTUP_BEHAVIOR_KEY = 'cyberfiles_startup_behavior_v1';
-const STARTUP_SESSION_KEY = 'cyberfiles_startup_session_v1';
-const SINGLE_CLICK_OPEN_KEY = 'cyberfiles_single_click_open_v1';
-const CUSTOM_QUICK_ACCESS_KEY = 'cyberfiles_custom_quick_access_v1';
-const QUICK_ACCESS_ORDER_KEY = 'cyberfiles_quick_access_order_v1';
-const QUICK_ACCESS_SORT_MODE_KEY = 'cyberfiles_quick_access_sort_mode_v1';
-const RECENT_FOLDER_PATHS_KEY = 'cyberfiles_recent_folder_paths_v1';
-const SAVED_NETWORK_HOSTS_KEY = 'cyberfiles_saved_network_hosts_v1';
-const AUTO_FOLDER_SIZE_ENABLED_KEY = 'cyberfiles_auto_folder_size_enabled_v1';
-const MAX_CUSTOM_QUICK_ACCESS_ITEMS = 100;
-const MAX_TEXT_PREVIEW_BYTES = 200_000;
-const TOAST_DURATION_MS = 3200;
-// One Alt+F4 can reach the app twice: WebView2 delivers the keydown, and Windows can still
-// close the window natively, where Rust forwards the gesture back as main:alt-f4. A gesture
-// that starts within this window of the first one is the same key press, not a new quit.
-const ALT_F4_GESTURE_WINDOW_MS = 1000;
-const DEFAULT_FOLDER_STYLE = { viewMode: 'details' as ViewMode, sortField: 'name' as SortField, sortOrder: 'asc' as SortOrder, groupBy: 'none' as GroupByField };
-const DEFAULT_TAB_SIZE_PREFERENCES: TabSizePreferences = {
-  horizontalMode: 'automatic',
-  horizontalEqualWidth: false,
-  horizontalFixedWidth: 160,
-  horizontalMinWidth: 100,
-  horizontalMaxWidth: 220,
-  horizontalShrinkToFit: true,
-  dragHoverActivationEnabled: true,
-  dragHoverActivationDelay: 640,
-  verticalMode: 'automatic',
-  verticalWidth: 160,
-};
-const DEFAULT_RECENT_ITEM_STYLE: RecentItemStyle = {
-  enabled: true,
-  textColor: 'auto',
-  backgroundEnabled: false,
-  backgroundColor: '#92400e',
-  bold: true,
-  italic: false,
-};
-const DEFAULT_HIDDEN_ITEM_STYLE: HiddenItemStyle = {
-  enabled: true,
-  textColor: 'auto',
-  backgroundEnabled: false,
-  backgroundColor: '#881337',
-  bold: false,
-  italic: true,
-};
-
-interface PanelViewPreferences {
-  layout: ViewLayout;
-  tabStripPosition: TabStripPosition;
-  previewOpen: boolean;
-  sidebarOpen: boolean;
-  activePane: 'left' | 'right';
-  leftViewMode: ViewMode;
-  rightViewMode: ViewMode;
-  leftSortField: SortField;
-  leftSortOrder: SortOrder;
-  rightSortField: SortField;
-  rightSortOrder: SortOrder;
-  verticalSplitPercent: number;
-  horizontalSplitPercent: number;
-  previewSplitPercent: number;
-  sidebarSplitPercent: number;
-}
 
 type PendingWorkspaceAction =
   | { type: 'quit'; remember: boolean }
@@ -304,661 +274,12 @@ interface UndoRecord extends UndoHistoryItem {
   undo: UndoDescriptor | null;
 }
 
-const DEFAULT_PANEL_VIEW_PREFERENCES: PanelViewPreferences = {
-  layout: 'dual-vertical',
-  tabStripPosition: 'top',
-  previewOpen: true,
-  sidebarOpen: true,
-  activePane: 'left',
-  leftViewMode: 'details',
-  rightViewMode: 'details',
-  leftSortField: 'name',
-  leftSortOrder: 'asc',
-  rightSortField: 'name',
-  rightSortOrder: 'asc',
-  verticalSplitPercent: 50,
-  horizontalSplitPercent: 50,
-  previewSplitPercent: 72,
-  sidebarSplitPercent: 22,
-};
 
-/**
- * Names for the one-time migration profiles. They are read at startup, before
- * the language provider mounts, so the stored language is resolved directly.
- * The app used to branch on `=== 'en'` and return literals in English or
- * Spanish, which gave German, French, Italian and Portuguese readers a profile
- * named in Spanish.
- */
-function migratedProfileNames(): { layout: string; session: string } {
-  const language = resolveLanguage(readStoredLanguage());
-  const catalog = translations[language as Language] ?? translations.en;
-  return {
-    layout: catalog.workspaceProfiles.migratedLayout,
-    session: catalog.workspaceProfiles.migratedSession,
-  };
-}
 
-function initialWorkspaceProfileStore(): WorkspaceProfileStore {
-  const store = readWorkspaceProfileStore();
-  try {
-    if (window.localStorage.getItem(WORKSPACE_PROFILES_STORAGE_KEY) !== null) return store;
-    const legacy = readPanelViewPreferences();
-    let needsWrite = false;
-    const snapshot: LayoutSnapshot = {
-      layout: legacy.layout,
-      tabStripPosition: legacy.tabStripPosition,
-      previewOpen: legacy.previewOpen,
-      sidebarOpen: legacy.sidebarOpen,
-      verticalSplitPercent: legacy.verticalSplitPercent,
-      horizontalSplitPercent: legacy.horizontalSplitPercent,
-      previewSplitPercent: legacy.previewSplitPercent,
-      sidebarSplitPercent: legacy.sidebarSplitPercent,
-      columns: { left: readPaneColumnPreferences('left'), right: readPaneColumnPreferences('right') },
-    };
-    const migratedNames = migratedProfileNames();
-    if (JSON.stringify(snapshot) !== JSON.stringify(DEFAULT_LAYOUT_SNAPSHOT)) {
-      const migrated: LayoutProfile = {
-        id: createProfileId('layout'),
-        name: migratedNames.layout,
-        snapshot,
-        updatedAt: Date.now(),
-      };
-      store.layouts = [...store.layouts, migrated];
-      store.lastLayoutId = migrated.id;
-      needsWrite = true;
-    }
-    const priorSession = defaultSessionSnapshot(SYSTEM_HOME_PATH, SYSTEM_HOME_PATH);
-    priorSession.activePane = legacy.activePane;
-    if (readFolderStyleLockPreference()) {
-      const leftTab = priorSession.leftTabs[0];
-      leftTab.viewMode = legacy.leftViewMode;
-      leftTab.sortField = legacy.leftSortField;
-      leftTab.sortOrder = legacy.leftSortOrder;
-      leftTab.folderStyle = { viewMode: legacy.leftViewMode, sortField: legacy.leftSortField, sortOrder: legacy.leftSortOrder };
-      const rightTab = priorSession.rightTabs[0];
-      rightTab.viewMode = legacy.rightViewMode;
-      rightTab.sortField = legacy.rightSortField;
-      rightTab.sortOrder = legacy.rightSortOrder;
-      rightTab.folderStyle = { viewMode: legacy.rightViewMode, sortField: legacy.rightSortField, sortOrder: legacy.rightSortOrder };
-    }
-    const defaultSession = defaultSessionSnapshot(SYSTEM_HOME_PATH, SYSTEM_HOME_PATH);
-    if (JSON.stringify(priorSession) !== JSON.stringify(defaultSession)) {
-      const migrated: TabSessionProfile = {
-        id: createProfileId('session'),
-        name: migratedNames.session,
-        snapshot: priorSession,
-        updatedAt: Date.now(),
-      };
-      store.sessions = [...store.sessions, migrated];
-      store.lastSessionId = migrated.id;
-      needsWrite = true;
-    }
-    if (needsWrite) writeWorkspaceProfileStore(store);
-    return store;
-  } catch {
-    return store;
-  }
-}
 
-function isViewMode(value: unknown): value is ViewMode {
-  return value === 'details' || value === 'compact' || value === 'icons' || value === 'tiles';
-}
 
-function isSortField(value: unknown): value is SortField {
-  return value === 'name' || value === 'size' || value === 'type' || value === 'createdDate' || value === 'modifiedDate' || value === 'extension' || value === 'attributes';
-}
-
-function readPaneSplitPercent(value: unknown, defaultValue = 50, minPercent = 20, maxPercent = 80) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return defaultValue;
-  return Math.max(minPercent, Math.min(maxPercent, value));
-}
-
-function readPanelViewPreferences(): PanelViewPreferences {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(PANEL_VIEW_PREFERENCES_KEY) || 'null');
-    if (!saved || typeof saved !== 'object') return DEFAULT_PANEL_VIEW_PREFERENCES;
-    return {
-      layout: saved.layout === 'dual-horizontal' || saved.layout === 'single' ? saved.layout : 'dual-vertical',
-      tabStripPosition: saved.tabStripPosition === 'bottom' || saved.tabStripPosition === 'left' || saved.tabStripPosition === 'right' ? saved.tabStripPosition : 'top',
-      previewOpen: typeof saved.previewOpen === 'boolean' ? saved.previewOpen : true,
-      sidebarOpen: typeof saved.sidebarOpen === 'boolean' ? saved.sidebarOpen : true,
-      activePane: saved.activePane === 'right' ? 'right' : 'left',
-      leftViewMode: isViewMode(saved.leftViewMode) ? saved.leftViewMode : 'details',
-      rightViewMode: isViewMode(saved.rightViewMode) ? saved.rightViewMode : 'details',
-      leftSortField: isSortField(saved.leftSortField) ? saved.leftSortField : 'name',
-      leftSortOrder: saved.leftSortOrder === 'desc' ? 'desc' : 'asc',
-      rightSortField: isSortField(saved.rightSortField) ? saved.rightSortField : 'name',
-      rightSortOrder: saved.rightSortOrder === 'desc' ? 'desc' : 'asc',
-      verticalSplitPercent: readPaneSplitPercent(saved.verticalSplitPercent),
-      horizontalSplitPercent: readPaneSplitPercent(saved.horizontalSplitPercent),
-      previewSplitPercent: readPaneSplitPercent(saved.previewSplitPercent, 72),
-      sidebarSplitPercent: readPaneSplitPercent(saved.sidebarSplitPercent, 22, 20, 42),
-    };
-  } catch {
-    return DEFAULT_PANEL_VIEW_PREFERENCES;
-  }
-}
-
-function readEmptyAreaDoubleClickPreference(): boolean {
-  try {
-    return window.localStorage.getItem(EMPTY_AREA_DOUBLE_CLICK_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function readTypingActivatesFilterPreference(): boolean {
-  try {
-    return window.localStorage.getItem(TYPING_ACTIVATES_FILTER_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function readFolderStyleLockPreference(): boolean {
-  try {
-    return window.localStorage.getItem(FOLDER_STYLE_LOCKED_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-/* Locations allowed to store a folder style: excludes the dedicated layouts,
-   the recycle bin, recents and portable device roots, matching the
-   canModifyFolder guard the context menu uses. */
-function canSaveFolderStyle(path: string): boolean {
-  return Boolean(path) && !isDedicatedLayoutPath(path) && path !== RECYCLE_BIN_PATH && path !== RECENT_PATH && !isPortableDeviceRoot(path);
-}
-
-function readBooleanPreference(key: string, defaultValue: boolean): boolean {
-  try {
-    const saved = window.localStorage.getItem(key);
-    return saved === null ? defaultValue : saved === 'true';
-  } catch {
-    return defaultValue;
-  }
-}
-
-function readToolbarLabelPositionPreference(): ToolbarLabelPosition {
-  try {
-    return normalizeToolbarLabelPosition(window.localStorage.getItem(TOOLBAR_LABEL_POSITION_KEY));
-  } catch {
-    return DEFAULT_TOOLBAR_LABEL_POSITION;
-  }
-}
-
-const NEW_TAB_ACTION_MODES: NewTabActionMode[] = [
-  'current-folder',
-  'duplicate',
-  'default-folder',
-  'home-folder',
-  'empty-tab',
-  'location',
-];
-
-function readNewTabActionPreference(key: string): NewTabActionPreference {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(key) || 'null');
-    if (!saved || typeof saved !== 'object') return { mode: 'default-folder', path: '' };
-    const candidate = saved as Partial<NewTabActionPreference>;
-    return {
-      mode: NEW_TAB_ACTION_MODES.includes(candidate.mode as NewTabActionMode)
-        ? candidate.mode as NewTabActionMode
-        : 'default-folder',
-      path: typeof candidate.path === 'string' ? candidate.path : '',
-    };
-  } catch {
-    return { mode: 'default-folder', path: '' };
-  }
-}
-
-function readStringPreference(key: string): string {
-  try {
-    return window.localStorage.getItem(key) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function readTabSizePreferences(): TabSizePreferences {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(TAB_SIZE_PREFERENCES_KEY) || 'null');
-    if (!saved || typeof saved !== 'object') return DEFAULT_TAB_SIZE_PREFERENCES;
-    const candidate = saved as Partial<TabSizePreferences>;
-    const numberInRange = (value: unknown, fallback: number, minimum: number, maximum: number) =>
-      typeof value === 'number' && Number.isFinite(value)
-        ? Math.min(maximum, Math.max(minimum, Math.round(value)))
-        : fallback;
-    const horizontalMinWidth = numberInRange(candidate.horizontalMinWidth, DEFAULT_TAB_SIZE_PREFERENCES.horizontalMinWidth, 80, 240);
-    const horizontalMaxWidth = numberInRange(candidate.horizontalMaxWidth, DEFAULT_TAB_SIZE_PREFERENCES.horizontalMaxWidth, horizontalMinWidth, 360);
-    return {
-      horizontalMode: candidate.horizontalMode === 'fixed' ? 'fixed' : 'automatic',
-      horizontalEqualWidth: candidate.horizontalEqualWidth === true,
-      horizontalFixedWidth: numberInRange(candidate.horizontalFixedWidth, DEFAULT_TAB_SIZE_PREFERENCES.horizontalFixedWidth, 80, 360),
-      horizontalMinWidth,
-      horizontalMaxWidth,
-      horizontalShrinkToFit: candidate.horizontalShrinkToFit !== false,
-      dragHoverActivationEnabled: candidate.dragHoverActivationEnabled !== false,
-      dragHoverActivationDelay: numberInRange(candidate.dragHoverActivationDelay, DEFAULT_TAB_SIZE_PREFERENCES.dragHoverActivationDelay, 100, 3000),
-      verticalMode: candidate.verticalMode === 'fixed' ? 'fixed' : 'automatic',
-      verticalWidth: numberInRange(candidate.verticalWidth, DEFAULT_TAB_SIZE_PREFERENCES.verticalWidth, 100, 360),
-    };
-  } catch {
-    return DEFAULT_TAB_SIZE_PREFERENCES;
-  }
-}
-
-function readDateFormatPreference(): DateFormatMode {
-  try {
-    const storage = window.localStorage;
-    const saved = storage.getItem(DATE_FORMAT_KEY);
-    if (storage.getItem(DATE_FORMAT_SYSTEM_DEFAULT_MIGRATION_KEY) !== 'true') {
-      if (saved === 'universal') storage.setItem(DATE_FORMAT_KEY, 'system');
-      storage.setItem(DATE_FORMAT_SYSTEM_DEFAULT_MIGRATION_KEY, 'true');
-      return saved === 'application' ? 'application' : 'system';
-    }
-    return saved === 'application' || saved === 'system' || saved === 'universal' ? saved : 'system';
-  } catch {
-    return 'system';
-  }
-}
-
-function readListerTextScalePreference(): ListerTextScale {
-  try {
-    const saved = window.localStorage.getItem(LISTER_TEXT_SCALE_KEY);
-    return normalizeListerTextScale(saved);
-  } catch {
-    return 'normal';
-  }
-}
-
-function readLastTerminalOption(): WindowsTerminalOption {
-  try {
-    const saved = window.localStorage.getItem(LAST_TERMINAL_OPTION_KEY);
-    return saved === 'cmd-admin' || saved === 'powershell' || saved === 'powershell-admin' ? saved : 'cmd';
-  } catch {
-    return 'cmd';
-  }
-}
-
-function readStartupBehavior(): StartupBehavior {
-  try {
-    const saved = window.localStorage.getItem(STARTUP_BEHAVIOR_KEY);
-    return saved === 'home' || saved === 'session' ? saved : 'continue';
-  } catch {
-    return 'continue';
-  }
-}
-
-function readStartupSessionId(): string {
-  try {
-    const saved = window.localStorage.getItem(STARTUP_SESSION_KEY);
-    return saved && saved.length <= 180 ? saved : DEFAULT_SESSION_PROFILE_ID;
-  } catch {
-    return DEFAULT_SESSION_PROFILE_ID;
-  }
-}
-
-function readRecentItemStyle(): RecentItemStyle {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(RECENT_ITEMS_STYLE_KEY) || 'null');
-    if (!saved || typeof saved !== 'object') {
-      return { ...DEFAULT_RECENT_ITEM_STYLE, enabled: readBooleanPreference(RECENT_ITEMS_BOLD_KEY, true) };
-    }
-    const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
-    return {
-      enabled: typeof saved.enabled === 'boolean' ? saved.enabled : readBooleanPreference(RECENT_ITEMS_BOLD_KEY, true),
-      textColor: saved.textColor === 'auto' || !isColor(saved.textColor) || saved.textColor.toLowerCase() === '#fef3c7'
-        ? 'auto'
-        : saved.textColor,
-      backgroundEnabled: typeof saved.backgroundEnabled === 'boolean' ? saved.backgroundEnabled : DEFAULT_RECENT_ITEM_STYLE.backgroundEnabled,
-      backgroundColor: isColor(saved.backgroundColor) ? saved.backgroundColor : DEFAULT_RECENT_ITEM_STYLE.backgroundColor,
-      bold: typeof saved.bold === 'boolean' ? saved.bold : DEFAULT_RECENT_ITEM_STYLE.bold,
-      italic: typeof saved.italic === 'boolean' ? saved.italic : DEFAULT_RECENT_ITEM_STYLE.italic,
-    };
-  } catch {
-    return { ...DEFAULT_RECENT_ITEM_STYLE, enabled: readBooleanPreference(RECENT_ITEMS_BOLD_KEY, true) };
-  }
-}
-
-function readHiddenItemStyle(): HiddenItemStyle {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(HIDDEN_ITEMS_STYLE_KEY) || 'null');
-    if (!saved || typeof saved !== 'object') return { ...DEFAULT_HIDDEN_ITEM_STYLE };
-    const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
-    return {
-      enabled: typeof saved.enabled === 'boolean' ? saved.enabled : DEFAULT_HIDDEN_ITEM_STYLE.enabled,
-      textColor: saved.textColor === 'auto' || !isColor(saved.textColor) ? 'auto' : saved.textColor,
-      backgroundEnabled: typeof saved.backgroundEnabled === 'boolean' ? saved.backgroundEnabled : DEFAULT_HIDDEN_ITEM_STYLE.backgroundEnabled,
-      backgroundColor: isColor(saved.backgroundColor) ? saved.backgroundColor : DEFAULT_HIDDEN_ITEM_STYLE.backgroundColor,
-      bold: typeof saved.bold === 'boolean' ? saved.bold : DEFAULT_HIDDEN_ITEM_STYLE.bold,
-      italic: typeof saved.italic === 'boolean' ? saved.italic : DEFAULT_HIDDEN_ITEM_STYLE.italic,
-    };
-  } catch {
-    return { ...DEFAULT_HIDDEN_ITEM_STYLE };
-  }
-}
-
-function useKeepModalMountedAfterFirstOpen(isOpen: boolean) {
-  const [hasOpened, setHasOpened] = useState(isOpen);
-  useEffect(() => {
-    if (isOpen) setHasOpened(true);
-  }, [isOpen]);
-  return hasOpened;
-}
-
-function readCustomQuickAccess(): QuickAccessItem[] {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(CUSTOM_QUICK_ACCESS_KEY) || 'null');
-    if (!Array.isArray(saved)) return [];
-
-    const items: QuickAccessItem[] = [];
-    const seenPaths = new Set<string>();
-    const seenIds = new Set<string>();
-    for (const value of saved.slice(0, MAX_CUSTOM_QUICK_ACCESS_ITEMS)) {
-      if (!value || typeof value !== 'object') continue;
-      const candidate = value as Partial<QuickAccessItem>;
-      const path = typeof candidate.path === 'string' ? normalizeWindowsPath(candidate.path.trim()) : '';
-      const name = typeof candidate.name === 'string' ? candidate.name.trim().slice(0, 80) : '';
-      if (!path || path.length > 32767 || !name) continue;
-      const pathKey = getPathKey(path);
-      if (seenPaths.has(pathKey)) continue;
-      const baseId = typeof candidate.id === 'string' && candidate.id
-        ? candidate.id.slice(0, 180)
-        : `custom-quick-access-${encodeURIComponent(pathKey)}`;
-      let id = baseId;
-      let suffix = 1;
-      while (seenIds.has(id)) id = `${baseId}-${suffix++}`;
-      seenPaths.add(pathKey);
-      seenIds.add(id);
-      items.push({ id, name, path, icon: 'folder', isCustom: true });
-    }
-    return items;
-  } catch {
-    return [];
-  }
-}
-
-function readQuickAccessSortMode(): QuickAccessSortMode {
-  try {
-    const mode = window.localStorage.getItem(QUICK_ACCESS_SORT_MODE_KEY);
-    return mode === 'name' || mode === 'name-desc' ? mode : 'manual';
-  } catch {
-    return 'manual';
-  }
-}
-
-function readQuickAccessOrder(): string[] {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(QUICK_ACCESS_ORDER_KEY) || 'null');
-    if (!Array.isArray(saved)) return [];
-    return [...new Set(saved.filter((value): value is string => typeof value === 'string' && value.length <= 180))].slice(0, 300);
-  } catch {
-    return [];
-  }
-}
-type FolderStyle = { viewMode: ViewMode; sortField: SortField; sortOrder: SortOrder; groupBy: GroupByField; iconZoom?: IconZoomLevel };
-
-function styleForPath(path: string, style: FolderStyle) {
-  return { ...style, viewMode: isMediaStylePath(path) ? 'icons' as ViewMode : style.viewMode };
-}
-
-function displayedStyleForPath(path: string, style: FolderStyle, savedStyles: SavedFolderStyles, styleLocked = false): FolderStyle {
-  const resolved = styleLocked ? (savedFolderStyleForPath(path, savedStyles) ?? style) : resolveFolderStyle(path, style, savedStyles);
-  // Recents is a timeline: entering it always lands newest-first, whatever the carried style is.
-  if (path === RECENT_PATH) return { ...resolved, sortField: 'lastOpened', sortOrder: 'desc', groupBy: 'none' };
-  return resolved;
-}
-
-function readRecentFolderPaths(): string[] {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(RECENT_FOLDER_PATHS_KEY) || 'null');
-    if (!Array.isArray(saved)) return [];
-    const seen = new Set<string>();
-    const paths: string[] = [];
-    for (const value of saved) {
-      if (typeof value !== 'string') continue;
-      const path = normalizeWindowsPath(value.trim());
-      if (!path || path.length > 32767 || path === SYSTEM_HOME_PATH || path === RECYCLE_BIN_PATH || path.startsWith('::')) continue;
-      const key = getPathKey(path);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      paths.push(path);
-      if (paths.length === 10) break;
-    }
-    return paths;
-  } catch {
-    return [];
-  }
-}
-
-function readSavedNetworkHosts(): SavedNetworkHost[] {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(SAVED_NETWORK_HOSTS_KEY) || 'null');
-    if (!Array.isArray(saved)) return [];
-    const seen = new Set<string>();
-    const hosts: SavedNetworkHost[] = [];
-    for (const value of saved) {
-      if (typeof value === 'string') {
-        const hostRoot = getUncHostRoot(value);
-        if (!hostRoot) continue;
-        const key = getPathKey(hostRoot);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        hosts.push({ path: hostRoot });
-      } else if (value && typeof value === 'object') {
-        const candidate = value as Record<string, unknown>;
-        if (typeof candidate.path !== 'string') continue;
-        const hostRoot = getUncHostRoot(candidate.path);
-        if (!hostRoot) continue;
-        const key = getPathKey(hostRoot);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const alias = typeof candidate.alias === 'string' && candidate.alias.trim()
-          ? candidate.alias.trim().slice(0, 80)
-          : undefined;
-        const note = typeof candidate.note === 'string' && candidate.note.trim()
-          ? candidate.note.trim().slice(0, 160)
-          : undefined;
-        const pinned = candidate.pinned === true ? true : undefined;
-        hosts.push({ path: hostRoot, alias, note, pinned });
-      }
-      if (hosts.length === 50) break;
-    }
-    return hosts;
-  } catch {
-    return [];
-  }
-}
-
-function getTabFolderStyle(tab: TabState): FolderStyle {
-  return {
-    viewMode: tab.folderStyle?.viewMode ?? tab.viewMode,
-    sortField: tab.folderStyle?.sortField ?? tab.sortField,
-    sortOrder: tab.folderStyle?.sortOrder ?? tab.sortOrder,
-    groupBy: tab.folderStyle?.groupBy ?? tab.groupBy ?? 'none',
-    ...(tab.folderStyle?.iconZoom ? { iconZoom: tab.folderStyle.iconZoom } : {}),
-  };
-}
-
-function getNavigationFolderStyle(tab: TabState, locked: boolean, savedStyles: SavedFolderStyles): FolderStyle {
-  return folderStyleToCarry(tab.currentPath, getTabFolderStyle(tab), tab.folderStyleOnEntry, locked, savedStyles, DEFAULT_FOLDER_STYLE);
-}
-
-function setTabViewMode(tab: TabState, viewMode: ViewMode): TabState {
-  return { ...tab, viewMode, folderStyle: { ...getTabFolderStyle(tab), viewMode } };
-}
-
-function setTabIconZoom(tab: TabState, iconZoom: IconZoomLevel): TabState {
-  return { ...tab, folderStyle: { ...getTabFolderStyle(tab), iconZoom } };
-}
-
-function toggleTabSort(tab: TabState, sortField: SortField): TabState {
-  const sortOrder = tab.sortField === sortField && tab.sortOrder === 'asc' ? 'desc' : 'asc';
-  return { ...tab, sortField, sortOrder, folderStyle: { ...getTabFolderStyle(tab), sortField, sortOrder } };
-}
-
-interface NativeDirectoryState {
-  nextOffset: number;
-  hasMore: boolean;
-  loading: boolean;
-  counts?: NativeDirectoryCounts;
-}
-
-interface FlatDirectoryState extends NativeDirectoryState {
-  entries?: FileItem[];
-  skippedCount?: number;
-  truncated?: boolean;
-  error?: string;
-}
-
-function knownDirectoryCounts(tab: TabState, directory: NativeDirectoryState | undefined, showHiddenFiles: boolean) {
-  if (tab.filterQuery.trim() || !directory?.counts) return null;
-  const counts = directory.counts;
-  const fileCount = showHiddenFiles ? counts.fileCount : counts.visibleFileCount;
-  const folderCount = showHiddenFiles ? counts.folderCount : counts.visibleFolderCount;
-  return { fileCount, folderCount, totalCount: fileCount + folderCount };
-}
-
-function adjustDirectoryCountsForRemovedItems(counts: NativeDirectoryCounts, removedItems: FileItem[]): NativeDirectoryCounts {
-  let { fileCount, folderCount, visibleFileCount, visibleFolderCount, hiddenCount } = counts;
-  for (const item of removedItems) {
-    const isHidden = Boolean(item.attributes?.includes('H'));
-    if (item.isFolder) {
-      folderCount -= 1;
-      if (!isHidden) visibleFolderCount -= 1;
-    } else {
-      fileCount -= 1;
-      if (!isHidden) visibleFileCount -= 1;
-    }
-    if (isHidden) hiddenCount -= 1;
-  }
-  return {
-    fileCount: Math.max(0, fileCount),
-    folderCount: Math.max(0, folderCount),
-    visibleFileCount: Math.max(0, visibleFileCount),
-    visibleFolderCount: Math.max(0, visibleFolderCount),
-    hiddenCount: Math.max(0, hiddenCount),
-  };
-}
-
-function adjustDirectoryCountsForAddedItems(counts: NativeDirectoryCounts, addedItems: FileItem[]): NativeDirectoryCounts {
-  let { fileCount, folderCount, visibleFileCount, visibleFolderCount, hiddenCount } = counts;
-  for (const item of addedItems) {
-    const isHidden = Boolean(item.attributes?.includes('H'));
-    if (item.isFolder) {
-      folderCount += 1;
-      if (!isHidden) visibleFolderCount += 1;
-    } else {
-      fileCount += 1;
-      if (!isHidden) visibleFileCount += 1;
-    }
-    if (isHidden) hiddenCount += 1;
-  }
-  return {
-    fileCount,
-    folderCount,
-    visibleFileCount,
-    visibleFolderCount,
-    hiddenCount,
-  };
-}
-
-const MAX_TAB_HISTORY_ENTRIES = 200;
-
-const getPathKey = (path: string) => normalizeWindowsPath(path).replace(/[\\/]+$/, '').toLowerCase();
 const createOperationId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-const createEmptyTab = (
-  id: string,
-  viewMode: ViewMode = 'details',
-  sortField: SortField = 'name',
-  sortOrder: SortOrder = 'asc',
-): TabState => ({
-  id,
-  title: '',
-  currentPath: '',
-  history: [],
-  historyIndex: -1,
-  filterQuery: '',
-  flatView: false,
-  selectedIds: [],
-  focusedId: null,
-  sortField,
-  sortOrder,
-  groupBy: 'none',
-  viewMode,
-  folderStyle: { sortField, sortOrder, groupBy: 'none', viewMode },
-});
-
-function restoreSessionTabs(snapshot: TabSessionSnapshot, pane: WorkspacePaneId, systemHomeTitle: string, recycleBinTitle: string, recentsTitle: string, networkTitle: string, savedStyles: SavedFolderStyles): TabState[] {
-  const savedTabs = pane === 'left' ? snapshot.leftTabs : snapshot.rightTabs;
-  return savedTabs.map((saved, index) => ({
-    ...saved,
-    id: saved.id || `${pane}-restored-${index + 1}`,
-    title: saved.currentPath === SYSTEM_HOME_PATH ? systemHomeTitle
-      : saved.currentPath === RECYCLE_BIN_PATH ? recycleBinTitle
-        : saved.currentPath === RECENT_PATH ? recentsTitle
-          : saved.currentPath === NETWORK_PATH ? networkTitle
-            : saved.title,
-    filterQuery: '',
-    flatView: saved.flatView === true,
-    selectedIds: [],
-    focusedId: null,
-    ...(savedFolderStyleForPath(saved.currentPath, savedStyles) ?? {}),
-    folderStyle: savedFolderStyleForPath(saved.currentPath, savedStyles) ?? saved.folderStyle,
-    folderStyleOnEntry: saved.folderStyleOnEntry
-      ? { ...saved.folderStyleOnEntry, groupBy: saved.folderStyleOnEntry.groupBy ?? 'none' }
-      : saved.folderStyle
-        ? { ...saved.folderStyle, groupBy: saved.folderStyle.groupBy ?? 'none' }
-        : undefined,
-  }));
-}
-
-function createSessionSnapshot(
-  leftTabs: TabState[],
-  rightTabs: TabState[],
-  activeLeftTabIndex: number,
-  activeRightTabIndex: number,
-  activePane: WorkspacePaneId,
-): TabSessionSnapshot {
-  const saveTabs = (tabs: TabState[]) => tabs.map(({ id, title, customTitle, tabColor, lockClose, currentPath, history, historyIndex, sortField, sortOrder, groupBy, viewMode, folderStyle, folderStyleOnEntry, flatView }) => {
-    const historyOffset = Math.max(0, history.length - 80);
-    const savedHistory = history.slice(historyOffset);
-    return {
-      id,
-      title: currentPath === SYSTEM_HOME_PATH || currentPath === RECYCLE_BIN_PATH || currentPath === RECENT_PATH || currentPath === NETWORK_PATH ? currentPath : title,
-      customTitle,
-      tabColor,
-      lockClose,
-      currentPath,
-      history: savedHistory,
-      historyIndex: Math.max(-1, Math.min(historyIndex - historyOffset, savedHistory.length - 1)),
-      sortField,
-      sortOrder,
-      groupBy,
-      viewMode,
-      folderStyle,
-      folderStyleOnEntry,
-      flatView,
-    };
-  });
-  return normalizeSessionSnapshot({
-    leftTabs: saveTabs(leftTabs),
-    rightTabs: saveTabs(rightTabs),
-    activeLeftTabIndex,
-    activeRightTabIndex,
-    activePane,
-  });
-}
-
-function suggestUnusedProfileName(base: string, names: string[]): string {
-  const used = new Set(names.map(name => name.trim().toLocaleLowerCase()));
-  if (!used.has(base.toLocaleLowerCase())) return base;
-  let suffix = 2;
-  while (used.has(`${base} ${suffix}`.toLocaleLowerCase())) suffix += 1;
-  return `${base} ${suffix}`;
-}
 
 export default function App() {
   const { t, language } = useLanguage();
@@ -1052,161 +373,21 @@ export default function App() {
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [systemLocations, setSystemLocations] = useState<NativeLocation[]>([]);
   const [systemHomeLoading, setSystemHomeLoading] = useState(startsAtSystemHome);
-  const [networkResources, setNetworkResources] = useState<NetworkResource[]>([]);
-  const [networkLoading, setNetworkLoading] = useState(false);
-  const [networkHostStatuses, setNetworkHostStatuses] = useState<Record<string, { online: boolean; latencyMs?: number; checking?: boolean }>>({});
-  const networkDiscoveryInFlight = useRef(false);
-  const networkLoaded = useRef(false);
-  const [savedNetworkHosts, setSavedNetworkHosts] = useState<SavedNetworkHost[]>(readSavedNetworkHosts);
-  const savedNetworkHostsRef = useRef(savedNetworkHosts);
-  savedNetworkHostsRef.current = savedNetworkHosts;
-  const runNetworkHostProbes = useCallback(async (hostPaths: string[]) => {
-    if (!isTauriDesktop()) return;
-    const uniquePaths: string[] = [];
-    const seen = new Set<string>();
-    for (const raw of hostPaths) {
-      const root = getUncHostRoot(raw);
-      if (!root) continue;
-      const key = getPathKey(root);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      uniquePaths.push(root);
-    }
-    if (uniquePaths.length === 0) return;
-    setNetworkHostStatuses(previous => {
-      const next = { ...previous };
-      for (const path of uniquePaths) {
-        const key = getPathKey(path);
-        next[key] = { online: next[key]?.online ?? false, latencyMs: next[key]?.latencyMs, checking: true };
-      }
-      return next;
-    });
-    try {
-      const results = await probeNativeNetworkHosts(uniquePaths);
-      setNetworkHostStatuses(previous => {
-        const next = { ...previous };
-        const returnedKeys = new Set<string>();
-        for (const result of results) {
-          const key = getPathKey(result.path);
-          returnedKeys.add(key);
-          next[key] = { online: result.online, latencyMs: result.latencyMs, checking: false };
-        }
-        for (const path of uniquePaths) {
-          const key = getPathKey(path);
-          if (!returnedKeys.has(key)) {
-            next[key] = { online: false, checking: false };
-          }
-        }
-        return next;
-      });
-    } catch {
-      setNetworkHostStatuses(previous => {
-        const next = { ...previous };
-        for (const path of uniquePaths) {
-          const key = getPathKey(path);
-          if (next[key]) next[key] = { ...next[key], checking: false };
-        }
-        return next;
-      });
-    }
-  }, []);
-  const rememberNetworkHost = useCallback((value: string) => {
-    const hostRoot = getUncHostRoot(value);
-    if (!hostRoot) return;
-    const key = getPathKey(hostRoot);
-    setSavedNetworkHosts(previous => {
-      const existing = previous.find(item => getPathKey(item.path) === key);
-      const entry: SavedNetworkHost = existing ? { ...existing, path: hostRoot } : { path: hostRoot };
-      return [
-        entry,
-        ...previous.filter(item => getPathKey(item.path) !== key),
-      ].slice(0, 50);
-    });
-    void runNetworkHostProbes([hostRoot]);
-  }, [runNetworkHostProbes]);
-  const handleRemoveSavedNetworkHost = useCallback((hostPath: string) => {
-    const key = getPathKey(hostPath);
-    setSavedNetworkHosts(previous => previous.filter(existing => getPathKey(existing.path) !== key));
-  }, []);
-  const handleUpdateSavedNetworkHost = useCallback((hostPath: string, updates: { alias?: string; note?: string; pinned?: boolean }) => {
-    const hostRoot = getUncHostRoot(hostPath);
-    if (!hostRoot) return;
-    const key = getPathKey(hostRoot);
-    setSavedNetworkHosts(previous => {
-      const existingIndex = previous.findIndex(item => getPathKey(item.path) === key);
-      const alias = updates.alias?.trim().slice(0, 80) || undefined;
-      const note = updates.note?.trim().slice(0, 160) || undefined;
-      if (existingIndex >= 0) {
-        const next = [...previous];
-        const current = next[existingIndex];
-        next[existingIndex] = {
-          ...current,
-          path: hostRoot,
-          alias: 'alias' in updates ? alias : current.alias,
-          note: 'note' in updates ? note : current.note,
-          pinned: 'pinned' in updates ? (updates.pinned ? true : undefined) : current.pinned,
-        };
-        return next;
-      }
-      return [
-        {
-          path: hostRoot,
-          alias,
-          note,
-          pinned: updates.pinned ? true : undefined,
-        },
-        ...previous,
-      ].slice(0, 50);
-    });
-  }, []);
-  const handleTogglePinNetworkHost = useCallback((hostPath: string) => {
-    const hostRoot = getUncHostRoot(hostPath);
-    if (!hostRoot) return;
-    const key = getPathKey(hostRoot);
-    setSavedNetworkHosts(previous => {
-      const existingIndex = previous.findIndex(item => getPathKey(item.path) === key);
-      if (existingIndex >= 0) {
-        const next = [...previous];
-        const current = next[existingIndex];
-        next[existingIndex] = {
-          ...current,
-          pinned: current.pinned ? undefined : true,
-        };
-        return next;
-      }
-      return [
-        { path: hostRoot, pinned: true },
-        ...previous,
-      ].slice(0, 50);
-    });
-  }, []);
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(SAVED_NETWORK_HOSTS_KEY, JSON.stringify(savedNetworkHosts));
-    } catch {
-      // Saved network hosts remain available for the current session.
-    }
-  }, [savedNetworkHosts]);
-  const refreshNetworkResources = useCallback(async () => {
-    if (!isTauriDesktop() || networkDiscoveryInFlight.current) return;
-    networkDiscoveryInFlight.current = true;
-    setNetworkLoading(true);
-    void runNetworkHostProbes(savedNetworkHostsRef.current.map(item => item.path));
-    try {
-      const resources = await listNativeNetworkResources();
-      setNetworkResources(resources);
-      const allHostPaths = [
-        ...savedNetworkHostsRef.current.map(item => item.path),
-        ...resources.filter(res => res.kind === 'host').map(res => res.path),
-      ];
-      void runNetworkHostProbes(allHostPaths);
-    } catch {
-      // Keep previously discovered resources if LAN discovery fails.
-    } finally {
-      networkDiscoveryInFlight.current = false;
-      setNetworkLoading(false);
-    }
-  }, [runNetworkHostProbes]);
+  const {
+    networkResources,
+    networkLoading,
+    networkHostStatuses,
+    networkLoaded,
+    savedNetworkHosts,
+    savedNetworkHostsRef,
+    setSavedNetworkHosts,
+    runNetworkHostProbes,
+    rememberNetworkHost,
+    handleRemoveSavedNetworkHost,
+    handleUpdateSavedNetworkHost,
+    handleTogglePinNetworkHost,
+    refreshNetworkResources,
+  } = useNetworkHosts();
   const [quickAccess, setQuickAccess] = useState<QuickAccessItem[]>([]);
   const [recentFolderPaths, setRecentFolderPaths] = useState<string[]>(readRecentFolderPaths);
   const [customQuickAccess, setCustomQuickAccess] = useState<QuickAccessItem[]>(readCustomQuickAccess);
@@ -1700,7 +881,7 @@ export default function App() {
       networkLoaded.current = true;
       void refreshNetworkResources();
     }
-  }, [leftTabs, rightTabs, refreshNetworkResources]);
+  }, [leftTabs, rightTabs, refreshNetworkResources, networkLoaded]);
 
   // Modals state
   const [isBatchRenameOpen, setIsBatchRenameOpen] = useState(false);
@@ -4188,7 +3369,7 @@ export default function App() {
     } finally {
       if (nativeInFlightDirectories.current.get(pathKey) === generation) nativeInFlightDirectories.current.delete(pathKey);
     }
-  }, [activePane, activeLeftTabIndex, activeRightTabIndex, allFiles, childrenByParent, systemHomeItems, leftTabs, rightTabs, updatePaneTab, language, refreshDriveCapacities, refreshSystemHome, refreshRecycleBinContents, refreshNetworkResources, showToast, t.sidebar.thisPc, t.sidebar.recycleBinTitle, t.sidebar.recentsTitle, t.sidebar.network, folderStyleLocked, savedFolderStyles, newTabsNextToCurrent, rememberNetworkHost, rememberRecentFolder, showHiddenFiles, invalidateFlatDirectories, evictUnavailableDriveState]);
+  }, [activePane, activeLeftTabIndex, activeRightTabIndex, allFiles, childrenByParent, systemHomeItems, leftTabs, rightTabs, updatePaneTab, language, refreshDriveCapacities, refreshSystemHome, refreshRecycleBinContents, refreshNetworkResources, showToast, t.sidebar.thisPc, t.sidebar.recycleBinTitle, t.sidebar.recentsTitle, t.sidebar.network, folderStyleLocked, savedFolderStyles, newTabsNextToCurrent, rememberNetworkHost, rememberRecentFolder, showHiddenFiles, invalidateFlatDirectories, evictUnavailableDriveState, networkLoaded]);
 
   const handleLoadMoreDirectory = useCallback(async (targetPane: 'left' | 'right') => {
     const targetTab = targetPane === 'left' ? leftTabs[activeLeftTabIndex] : rightTabs[activeRightTabIndex];
@@ -4267,7 +3448,7 @@ export default function App() {
     }).catch(() => {
       showToast(t.sidebar.copyPathFailure);
     });
-  }, [showToast, t.pane.networkExportHostsSuccess, t.sidebar.copyPathFailure]);
+  }, [showToast, t.pane.networkExportHostsSuccess, t.sidebar.copyPathFailure, savedNetworkHostsRef]);
 
   const handleImportSavedNetworkHosts = useCallback((jsonText: string): boolean => {
     try {
@@ -4328,7 +3509,7 @@ export default function App() {
       showToast(t.pane.networkImportHostsError);
       return false;
     }
-  }, [runNetworkHostProbes, showToast, t.pane.networkImportHostsError, t.pane.networkImportHostsSuccess]);
+  }, [runNetworkHostProbes, showToast, t.pane.networkImportHostsError, t.pane.networkImportHostsSuccess, setSavedNetworkHosts]);
 
   const handleRequestNetworkAuth = useCallback((path: string, targetPane: 'left' | 'right' = activePane) => {
     setPendingNetworkAuth({ path, pane: targetPane, errorMessage: null });
