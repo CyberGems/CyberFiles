@@ -12060,7 +12060,7 @@ async fn get_windows_win_e_handler() -> Result<windows_folder_handler::Status, S
         windows_folder_handler::win_e_status().map_err(|error| error.to_string())
     })
     .await
-    .map_err(|error| format!("Win+E handler worker failed: {error}"))?
+    .map_err(|error| format!("Folder handler worker failed: {error}"))?
 }
 
 #[cfg(target_os = "windows")]
@@ -12072,7 +12072,7 @@ async fn set_windows_win_e_handler(
         windows_folder_handler::set_win_e_enabled(enabled).map_err(|error| error.to_string())
     })
     .await
-    .map_err(|error| format!("Win+E handler worker failed: {error}"))?
+    .map_err(|error| format!("Folder handler worker failed: {error}"))?
 }
 
 #[cfg(all(debug_assertions, target_os = "windows"))]
