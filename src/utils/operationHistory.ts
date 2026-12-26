@@ -59,6 +59,37 @@ export function isRetryableHistoryOperation(
   return isRetryableTransferOperation(operation);
 }
 
+export function selectRetryableHistoryOperations(operations: TransferOperationView[]): TransferOperationView[] {
+  return operations
+    .filter(isRetryableHistoryOperation)
+    .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
+}
+
+/** A completed operation with recorded failures is a partial success. */
+export function hasPartialFailures(operation: Pick<TransferOperationView, 'status' | 'failures'>): boolean {
+  return operation.status === 'completed' && Boolean(operation.failures && operation.failures.length > 0);
+}
+
+export type OperationDateFilter = 'all' | 'hour' | 'day' | 'week' | 'month';
+
+const DATE_FILTER_WINDOWS: Record<Exclude<OperationDateFilter, 'all'>, number> = {
+  hour: 60 * 60 * 1000,
+  day: 24 * 60 * 60 * 1000,
+  week: 7 * 24 * 60 * 60 * 1000,
+  month: 30 * 24 * 60 * 60 * 1000,
+};
+
+export function matchesOperationDateFilter(
+  operation: Pick<TransferOperationView, 'finishedAt' | 'startedAt'>,
+  filter: OperationDateFilter,
+  now = Date.now(),
+): boolean {
+  if (filter === 'all') return true;
+  const timestamp = operation.finishedAt ?? operation.startedAt;
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return false;
+  return now - timestamp <= DATE_FILTER_WINDOWS[filter];
+}
+
 /** Keeps every pending operation and the newest terminal entries up to the cap. */
 export function pruneTransferOperations(operations: TransferOperationView[]): TransferOperationView[] {
   const terminalIndexes: number[] = [];
