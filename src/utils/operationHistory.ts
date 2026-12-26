@@ -47,6 +47,18 @@ export function isRetryableTransferOperation(operation: Pick<TransferOperationVi
   }
 }
 
+/* History entries are only retryable once they finished with a failure,
+   cancellation, or partial failure; completed work has nothing to replay. */
+export function isRetryableHistoryOperation(
+  operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'retry' | 'status' | 'failures'>,
+): boolean {
+  if (operation.status !== 'failed' && operation.status !== 'cancelled'
+    && !(operation.failures && operation.failures.length > 0)) {
+    return false;
+  }
+  return isRetryableTransferOperation(operation);
+}
+
 /** Keeps every pending operation and the newest terminal entries up to the cap. */
 export function pruneTransferOperations(operations: TransferOperationView[]): TransferOperationView[] {
   const terminalIndexes: number[] = [];
