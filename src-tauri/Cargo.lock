@@ -789,6 +789,7 @@ version = "0.15.0"
 dependencies = [
  "base64 0.22.1",
  "image",
+ "minisign-verify",
  "reqwest",
  "serde",
  "serde_json",

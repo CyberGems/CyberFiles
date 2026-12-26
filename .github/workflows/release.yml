@@ -116,6 +116,20 @@ jobs:
           }
           npm run build:installer
           npm run package:portable
+          # Portable builds download the archive directly from the release and
+          # verify this minisign signature before replacing it.
+          $portablePath = Join-Path 'src-tauri/target/release/bundle/portable' "CyberFiles_${tagVersion}_x64-portable.zip"
+          if (-not (Test-Path -LiteralPath $portablePath)) {
+            throw "Expected portable package not found before signing: $portablePath"
+          }
+          npx tauri signer sign --app-version $tagVersion $portablePath
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not sign the portable update archive: $portablePath"
+          }
+          $portableSignaturePath = "$portablePath.sig"
+          if (-not (Test-Path -LiteralPath $portableSignaturePath) -or [string]::IsNullOrWhiteSpace([System.IO.File]::ReadAllText($portableSignaturePath))) {
+            throw "The portable update signature is missing or empty: $portableSignaturePath"
+          }
 
       - name: Prepare checksums and release notes
         shell: pwsh
@@ -198,6 +212,7 @@ jobs:
             src-tauri/target/release/bundle/nsis/CyberFiles_*_x64-setup.exe
             src-tauri/target/release/bundle/nsis/CyberFiles_*_x64-setup.exe.sig
             src-tauri/target/release/bundle/portable/CyberFiles_*_x64-portable.zip
+            src-tauri/target/release/bundle/portable/CyberFiles_*_x64-portable.zip.sig
 
       - name: Scan installer and portable with VirusTotal
         id: virustotal
@@ -256,6 +271,7 @@ jobs:
           files: |
             src-tauri/target/release/bundle/nsis/CyberFiles_*_x64-setup.exe
             src-tauri/target/release/bundle/portable/CyberFiles_*_x64-portable.zip
+            src-tauri/target/release/bundle/portable/CyberFiles_*_x64-portable.zip.sig
             src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
             latest.json
             winget-pkg/CyberGems.CyberFiles.yaml
