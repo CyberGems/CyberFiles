@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock3, Undo2 } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
@@ -51,7 +51,7 @@ export function undoActionLabel(item: UndoHistoryItem, language: string, transla
   }
 }
 
-export const UndoHistoryMenu: React.FC<UndoHistoryMenuProps> = ({ items, disabled = false, onUndo, label, labelPosition }) => {
+export function UndoHistoryMenu({ items, disabled = false, onUndo, label, labelPosition }: UndoHistoryMenuProps) {
   const { t, language } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -153,4 +153,4 @@ export const UndoHistoryMenu: React.FC<UndoHistoryMenuProps> = ({ items, disable
       )}
     </div>
   );
-};
+}

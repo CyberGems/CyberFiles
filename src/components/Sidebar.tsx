@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePortalMenuPlacement } from '../hooks/usePortalMenuPlacement';
 import { 
@@ -79,7 +79,7 @@ interface SidebarProps {
   onShellMenuVerbError?: (error: unknown) => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
+export function Sidebar({
   drives,
   quickAccess,
   onAddQuickAccess,
@@ -108,9 +108,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   customFolderIcons,
   onShellMenuVerbComplete,
   onShellMenuVerbError,
-}) => {
+}: SidebarProps) {
   const { t, language } = useLanguage();
-  const tooltipsEnabled = React.useContext(TooltipPreferenceContext);
+  const tooltipsEnabled = useContext(TooltipPreferenceContext);
   const windowsSpecialFolderLabels: Record<WindowsSpecialFolder['id'], string> = {
     programFilesX86: t.toolbar.programFilesX86,
     programFiles: t.toolbar.programFiles,
@@ -123,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [editingQuickAccessId, setEditingQuickAccessId] = useState<string | null>(null);
   const [editingQuickAccessName, setEditingQuickAccessName] = useState('');
   const [draggingQuickAccessId, setDraggingQuickAccessId] = useState<string | null>(null);
-  const quickAccessPointerDragRef = React.useRef<{
+  const quickAccessPointerDragRef = useRef<{
     sourceId: string;
     targetId: string | null;
     pointerId: number;
@@ -132,18 +132,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [expandedFolderPaths, setExpandedFolderPaths] = useState<Set<string>>(() => new Set());
   const [folderTreeStates, setFolderTreeStates] = useState<Record<string, FolderTreeState>>({});
   const [quickAccessSortOpen, setQuickAccessSortOpen] = useState(false);
-  const quickAccessSortRef = React.useRef<HTMLDivElement>(null);
-  const quickAccessSortTriggerRef = React.useRef<HTMLButtonElement>(null);
-  const quickAccessSortMenuRef = React.useRef<HTMLDivElement>(null);
-  const availableDriveLetters = React.useMemo(
+  const quickAccessSortRef = useRef<HTMLDivElement>(null);
+  const quickAccessSortTriggerRef = useRef<HTMLButtonElement>(null);
+  const quickAccessSortMenuRef = useRef<HTMLDivElement>(null);
+  const availableDriveLetters = useMemo(
     () => new Set(drives.map(drive => normalizeDriveLetter(drive.letter)).filter(Boolean)),
     [drives],
   );
-  const availablePortableRoots = React.useMemo(
+  const availablePortableRoots = useMemo(
     () => new Set(drives.filter(drive => drive.type === 'portable' && drive.rootPath).map(drive => drive.rootPath!.toLowerCase())),
     [drives],
   );
-  const isSidebarPathOffline = React.useCallback((path: string) => (
+  const isSidebarPathOffline = useCallback((path: string) => (
     (availableDriveLetters.size > 0 && isPathOnUnavailableDrive(path, availableDriveLetters)) ||
     (drives.length > 0 && isPathOnUnavailablePortableDevice(path, availablePortableRoots))
   ), [availableDriveLetters, availablePortableRoots, drives.length]);
@@ -481,7 +481,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setSidebarContextMenu({ x: event.clientX, y: event.clientY, title, targetKey, items });
   };
 
-  const closeSidebarContextMenu = React.useCallback(() => {
+  const closeSidebarContextMenu = useCallback(() => {
     setSidebarContextMenu(null);
     setSidebarShellMenu(previous => {
       if (previous) void dropNativeShellMenu(previous.token);
@@ -531,7 +531,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     };
   }, [sidebarContextMenu]);
 
-  const handleSidebarShellVerb = React.useCallback((verbId: number) => {
+  const handleSidebarShellVerb = useCallback((verbId: number) => {
     if (!sidebarShellMenu) return;
     void invokeNativeShellMenuVerb(sidebarShellMenu.token, verbId)
       .then(() => {
@@ -1172,4 +1172,4 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
     </aside>
   );
-};
+}

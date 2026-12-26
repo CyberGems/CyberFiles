@@ -22,7 +22,7 @@ interface CommandBarDropdownProps {
  * same approach as the toolbar overflow menu, shared by the terminal and
  * view menus.
  */
-export const CommandBarDropdown: React.FC<CommandBarDropdownProps> = ({ open, onClose, anchorRef, label, className, children }) => {
+export function CommandBarDropdown({ open, onClose, anchorRef, label, className, children }: CommandBarDropdownProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<{ top: number; right: number } | null>(null);
 
@@ -90,7 +90,7 @@ export const CommandBarDropdown: React.FC<CommandBarDropdownProps> = ({ open, on
     </div>,
     document.body,
   );
-};
+}
 
 /** Shared row for command bar dropdown items. */
 interface CommandBarDropdownItemProps {
@@ -102,8 +102,8 @@ interface CommandBarDropdownItemProps {
   onSelect: () => void;
 }
 
-export const CommandBarDropdownItem: React.FC<CommandBarDropdownItemProps> = ({ label, icon, shortcut, checked, disabled, onSelect }) => (
-  <button
+export function CommandBarDropdownItem({ label, icon, shortcut, checked, disabled, onSelect }: CommandBarDropdownItemProps) {
+  return <button
     type="button"
     role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
     aria-checked={checked}
@@ -116,10 +116,10 @@ export const CommandBarDropdownItem: React.FC<CommandBarDropdownItemProps> = ({ 
     <span className="min-w-0 flex-1 truncate">{label}</span>
     {shortcut && <kbd className="keyboard-hint shrink-0"><KeyboardShortcutContent shortcut={shortcut} /></kbd>}
     {checked !== undefined && <span aria-hidden="true" className={`ml-1 h-1.5 w-1.5 shrink-0 rounded-full ${checked ? 'bg-cyan-300' : 'bg-transparent'}`} />}
-  </button>
-);
+  </button>;
+}
 
 /** Small uppercase heading between dropdown sections. */
-export const CommandBarDropdownHeading: React.FC<{ label: string }> = ({ label }) => (
-  <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{label}</div>
-);
+export function CommandBarDropdownHeading({ label }: { label: string }) {
+  return <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{label}</div>;
+}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FilePlus2, FolderPlus, FolderOpen, Link2, FileSearch2, X } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
@@ -26,8 +26,8 @@ export function CreateItemModal({ kind, defaultName, parentPath, isBusy, onClose
   // below still wins the initial focus as a passive effect (CF-KB-002).
   useDialogFocusTrap(panelRef, true);
   const initialName = typeof defaultName === 'string' ? defaultName : '';
-  const [name, setName] = React.useState(initialName);
-  const [targetPath, setTargetPath] = React.useState('');
+  const [name, setName] = useState(initialName);
+  const [targetPath, setTargetPath] = useState('');
   const heading = kind === 'folder'
     ? t.contextMenu.newFolderName
     : kind === 'text-file'

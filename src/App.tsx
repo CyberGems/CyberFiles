@@ -2943,12 +2943,12 @@ export default function App() {
     const item = filesById.get(id);
     return item ? [item] : [];
   });
-  const activeFolderItem = React.useMemo(() => {
+  const activeFolderItem = useMemo(() => {
     if (!currentTab.currentPath || currentTab.currentPath === SYSTEM_HOME_PATH || currentTab.currentPath === RECYCLE_BIN_PATH || currentTab.currentPath === RECENT_PATH || currentTab.currentPath === NETWORK_PATH) return null;
     const currentPathKey = getPathKey(currentTab.currentPath);
     return allFiles.find(item => item.isFolder && getPathKey(item.path) === currentPathKey) ?? null;
   }, [allFiles, currentTab.currentPath]);
-  const previewItem = React.useMemo(() => {
+  const previewItem = useMemo(() => {
     if (currentTab.selectedIds.length > 0) {
       const found = filesById.get(currentTab.selectedIds[0]);
       if (found) return found;
@@ -8193,7 +8193,7 @@ export default function App() {
 
   /* Every action of a pane's bar must act on that pane, never on whichever pane is active,
      so the pane is captured here instead of being read from state inside the handlers. */
-  const folderItemsByPath = React.useMemo(() => {
+  const folderItemsByPath = useMemo(() => {
     const map = new Map<string, FileItem>();
     for (const item of allFiles) {
       if (item.isFolder) map.set(getPathKey(item.path), item);

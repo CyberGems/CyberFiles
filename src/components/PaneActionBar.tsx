@@ -133,7 +133,7 @@ const ARCHIVE_EXTENSIONS = ['zip', 'rar'];
 
 /* The row keeps a constant height in both states, so selecting an item never shifts the list
    under the pointer. Labels collapse to icons when the pane is too narrow to hold them. */
-export const PaneActionBar: React.FC<PaneActionBarProps> = ({
+export function PaneActionBar({
   filterQuery,
   filterPlaceholder,
   onFilterChange,
@@ -159,7 +159,7 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
   flatViewTooltip,
   onToggleFlatView,
   actions,
-}) => {
+}: PaneActionBarProps) {
   const { t, language } = useLanguage();
   const localFilterInputRef = useRef<HTMLInputElement | null>(null);
   const filterContainerRef = useRef<HTMLDivElement>(null);
@@ -937,4 +937,4 @@ export const PaneActionBar: React.FC<PaneActionBarProps> = ({
       />
     </div>
   );
-};
+}

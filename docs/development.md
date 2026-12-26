@@ -2,7 +2,7 @@
 
 ## React hook lint guard
 
-Status: **ESLint still blocked upstream, covered by a project guard instead.**
+Status: **ESLint and Biome cannot replace the project guards yet; `npm run lint` runs the guards.**
 
 The suite standard is ESLint with the classic `react-hooks` rules
 (`rules-of-hooks` as an error, `exhaustive-deps` as a warning). This project
@@ -12,12 +12,15 @@ cannot adopt it yet:
 - `typescript-eslint` currently requires TypeScript `<6.1` as a peer.
 - Installing with `--legacy-peer-deps` succeeds, but the parser refuses to run
   with TS 7, so the guard cannot execute.
+- Biome's `useExhaustiveDependencies` parses the tree but rejects the
+  field-level dependency lists this app relies on (for example `item?.id`
+  covering reads of `item`), reporting 131 errors on the current code.
 
 Because nothing else caught the class of bug, `scripts/check-react-hooks.mjs`
 now covers the ordering half of `rules-of-hooks` with the parser Vite already
 ships. It fails when a component calls a hook after a statement that can return
 early, or inside a branch that may not run. It runs in `smoke.mjs`, in CI as its
-own step and in `npm test` (`scripts/reactHooks.test.mjs`).
+own step, in `npm test` (`scripts/reactHooks.test.mjs`) and in `npm run lint`.
 
 ## Hook dependency arrays
 
@@ -63,8 +66,9 @@ rather than to the component, and it does not check that every listed
 dependency is used (the other half of `exhaustive-deps`).
 
 Revisit the ESLint adoption when this project moves to a supported TypeScript
-line, or when `typescript-eslint` adds TS 7 support. `npm run lint` (tsc) still
-catches type errors; it does not catch hook-order or dependency mistakes.
+line, or when `typescript-eslint` adds TS 7 support. `npm run lint` runs
+`tsc --noEmit` together with the hook-order, dependency and explicit-`any`
+guards, so a hook mistake fails the same command as a type error.
 
 ## Explicit `any` guard
 
@@ -79,14 +83,13 @@ fails on every `any` type keyword under `src/`. Comments, strings and property
 or member names such as `.any` are not types and do not trigger it. The rule
 lives in `scripts/explicitAny.mjs`, with tests in `scripts/explicitAny.test.mjs`.
 
-Run it with `npm run check:any`. It also runs as part of `npm run check`, the CI
-validate job and `scripts/smoke.mjs`. Prefer a concrete type, a generic
+Run it with `npm run check:any`. It also runs as part of `npm run lint`,
+`npm run check`, the CI validate job and `scripts/smoke.mjs`. Prefer a concrete type, a generic
 parameter, or `unknown` plus a narrowing guard instead of an explicit `any`.
 
 ## TypeScript unused checks
 
 `tsconfig.json` enables `noUnusedLocals` and `noUnusedParameters`, so
 `npm run lint` rejects unused imports, locals and parameters. A leading
-underscore marks a parameter that is intentionally unused. These checks cover
-dead code while ESLint stays blocked, and the hook rules remain with the project
-guards above.
+underscore marks a parameter that is intentionally unused. These checks run in
+the same `npm run lint` command as the type check and the hook rules above.

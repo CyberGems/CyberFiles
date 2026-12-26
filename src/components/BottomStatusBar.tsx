@@ -57,7 +57,7 @@ const tooltipToneClasses: Record<NonNullable<StatusTooltipRow['tone']>, string> 
   rose: 'text-rose-300',
 };
 
-export const StatusTooltipCard: React.FC<StatusTooltipCardProps> = ({
+export function StatusTooltipCard({
   icon,
   title,
   badge,
@@ -65,8 +65,8 @@ export const StatusTooltipCard: React.FC<StatusTooltipCardProps> = ({
   description,
   rows = [],
   progress,
-}) => (
-  <div className="min-w-[15rem] max-w-[20rem] p-1 text-left">
+}: StatusTooltipCardProps) {
+  return <div className="min-w-[15rem] max-w-[20rem] p-1 text-left">
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2 text-cyan-300">
         <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-cyan-400/25 bg-cyan-400/10">
@@ -105,8 +105,8 @@ export const StatusTooltipCard: React.FC<StatusTooltipCardProps> = ({
         ))}
       </div>
     )}
-  </div>
-);
+  </div>;
+}
 
 function formatStorageSize(bytes: number, language: string) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -119,7 +119,7 @@ function formatStorageSize(bytes: number, language: string) {
   }).format(value)} ${units[unitIndex]}`;
 }
 
-export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
+export function BottomStatusBar({
   currentTab,
   activeFiles,
   hasMoreItems,
@@ -136,7 +136,7 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
   unreviewedCompletedCount = 0,
   unreviewedFailedCount = 0,
   onToggleOperations,
-}) => {
+}: BottomStatusBarProps) {
   const { language, t } = useLanguage();
   // Live clock updating every second.
   const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -632,4 +632,4 @@ export const BottomStatusBar: React.FC<BottomStatusBarProps> = ({
       </div>
     </footer>
   );
-};
+}

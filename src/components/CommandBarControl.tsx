@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Tooltip } from './Tooltip';
 
@@ -30,18 +30,18 @@ interface CommandBarLabelProps {
 }
 
 /** Shared label markup so every control renders the same typography. */
-export const CommandBarLabel: React.FC<CommandBarLabelProps> = ({ label }) => (
-  <span className="command-control-label">{label}</span>
-);
+export function CommandBarLabel({ label }: CommandBarLabelProps) {
+  return <span className="command-control-label">{label}</span>;
+}
 
 interface CommandBarIconProps {
   children: React.ReactNode;
   className?: string;
 }
 
-export const CommandBarIcon: React.FC<CommandBarIconProps> = ({ children, className }) => (
-  <span className={className ? `command-control-icon ${className}` : 'command-control-icon'}>{children}</span>
-);
+export function CommandBarIcon({ children, className }: CommandBarIconProps) {
+  return <span className={className ? `command-control-icon ${className}` : 'command-control-icon'}>{children}</span>;
+}
 
 export interface CommandBarButtonProps {
   label: string;
@@ -60,7 +60,7 @@ export interface CommandBarButtonProps {
  * Single command bar action. One height, one border and one label treatment for
  * every button in the bar; `data-label` drives the icon/label direction in CSS.
  */
-export const CommandBarButton: React.FC<CommandBarButtonProps> = ({
+export function CommandBarButton({
   label,
   labelPosition,
   icon,
@@ -71,8 +71,8 @@ export const CommandBarButton: React.FC<CommandBarButtonProps> = ({
   disabled,
   ariaLabel,
   badge,
-}) => {
-  const dense = React.useContext(ToolbarDensityContext);
+}: CommandBarButtonProps) {
+  const dense = useContext(ToolbarDensityContext);
   const button = (
     <button
       type="button"
@@ -103,12 +103,12 @@ export const CommandBarButton: React.FC<CommandBarButtonProps> = ({
     );
   }
   return <Tooltip label={tooltip} shortcut={tooltipShortcut} placement="bottom">{button}</Tooltip>;
-};
+}
 
 export type CommandBarSegmentProps = Omit<CommandBarButtonProps, 'iconClassName'>;
 
 /** One option inside a segmented command bar group (view modes, pane layouts). */
-export const CommandBarSegment: React.FC<CommandBarSegmentProps> = ({
+export function CommandBarSegment({
   label,
   labelPosition,
   icon,
@@ -118,7 +118,7 @@ export const CommandBarSegment: React.FC<CommandBarSegmentProps> = ({
   pressed,
   disabled,
   ariaLabel,
-}) => {
+}: CommandBarSegmentProps) {
   const button = (
     <button
       type="button"
@@ -135,18 +135,18 @@ export const CommandBarSegment: React.FC<CommandBarSegmentProps> = ({
   );
   if (!tooltip) return button;
   return <Tooltip label={tooltip} shortcut={tooltipShortcut} placement="bottom">{button}</Tooltip>;
-};
+}
 
 interface CommandBarGroupProps {
   label: string;
   children: React.ReactNode;
 }
 
-export const CommandBarGroup: React.FC<CommandBarGroupProps> = ({ label, children }) => (
-  <div role="group" aria-label={label} className="view-choice-group command-group">
+export function CommandBarGroup({ label, children }: CommandBarGroupProps) {
+  return <div role="group" aria-label={label} className="view-choice-group command-group">
     {children}
-  </div>
-);
+  </div>;
+}
 
 export interface CommandBarSplitProps {
   label: string;
@@ -167,7 +167,7 @@ export interface CommandBarSplitProps {
  * Primary action with a secondary menu: both halves live inside the same frame so
  * the control keeps the shared command bar height.
  */
-export const CommandBarSplit: React.FC<CommandBarSplitProps> = ({
+export function CommandBarSplit({
   label,
   labelPosition,
   icon,
@@ -180,8 +180,8 @@ export const CommandBarSplit: React.FC<CommandBarSplitProps> = ({
   disabled,
   caretDisabled,
   ariaLabel,
-}) => (
-  <div className="command-control command-split" data-label={labelPosition} data-expanded={caretExpanded ? 'true' : undefined}>
+}: CommandBarSplitProps) {
+  return <div className="command-control command-split" data-label={labelPosition} data-expanded={caretExpanded ? 'true' : undefined}>
     <Tooltip label={tooltip} shortcut={tooltipShortcut} placement="bottom">
       <button
         type="button"
@@ -208,5 +208,5 @@ export const CommandBarSplit: React.FC<CommandBarSplitProps> = ({
         <ChevronDown className="h-3 w-3" aria-hidden="true" />
       </button>
     </Tooltip>
-  </div>
-);
+  </div>;
+}

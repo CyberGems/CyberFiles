@@ -135,7 +135,7 @@ interface ContextMenuProps {
   onShellVerb?: (verbId: number) => void;
 }
 
-export const ContextMenu: React.FC<ContextMenuProps> = ({
+export function ContextMenu({
   position,
   viewMode,
   iconZoom,
@@ -205,7 +205,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onShowMoreOptions,
   shellMenuItems,
   onShellVerb,
-}) => {
+}: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   /* Submenus render as flyout panels anchored to their trigger, like native
      Windows menus, instead of expanding inline. One open flyout at a time. */
@@ -1172,18 +1172,18 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     </>,
     document.body
   );
-};
+}
 
 const MenuDivider = () => <div className="my-1 h-px bg-neutral-800/90" />;
 
-const HeaderActionButton: React.FC<{
+function HeaderActionButton({ icon, label, shortcut, onClick, disabled = false, danger = false }: {
   icon: React.ReactNode;
   label: string;
   shortcut?: string;
   onClick: () => void;
   disabled?: boolean;
   danger?: boolean;
-}> = ({ icon, label, shortcut, onClick, disabled = false, danger = false }) => {
+}) {
   const button = (
     <button
       type="button"
@@ -1210,9 +1210,9 @@ const HeaderActionButton: React.FC<{
   ) : (
     button
   );
-};
+}
 
-const MenuButton: React.FC<{
+function MenuButton({ icon, label, shortcut, onClick, onMouseEnter, onMouseLeave, onKeyDown, disabled = false, danger = false, trailing, expanded, flyoutId }: {
   icon: React.ReactNode;
   label: string;
   shortcut?: string;
@@ -1225,8 +1225,8 @@ const MenuButton: React.FC<{
   trailing?: React.ReactNode;
   expanded?: boolean;
   flyoutId?: string;
-}> = ({ icon, label, shortcut, onClick, onMouseEnter, onMouseLeave, onKeyDown, disabled = false, danger = false, trailing, expanded, flyoutId }) => (
-  <button
+}) {
+  return <button
       type="button"
       role="menuitem"
       disabled={disabled}
@@ -1259,16 +1259,16 @@ const MenuButton: React.FC<{
         </kbd>
       )}
       {trailing}
-    </button>
-);
+    </button>;
+}
 
-const ViewMenuButton: React.FC<{
+function ViewMenuButton({ icon, label, selected, onClick }: {
   icon: React.ReactNode;
   label: string;
   selected: boolean;
   onClick: () => void;
-}> = ({ icon, label, selected, onClick }) => (
-  <button
+}) {
+  return <button
       type="button"
       role="menuitemradio"
       aria-checked={selected}
@@ -1280,5 +1280,5 @@ const ViewMenuButton: React.FC<{
         <span>{label}</span>
       </span>
       {selected && <Check className="h-3.5 w-3.5 text-cyan-300" />}
-    </button>
-);
+    </button>;
+}

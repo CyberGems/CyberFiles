@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -47,12 +47,12 @@ interface FileAttributesModalProps {
 
 type TimestampKind = 'created' | 'modified' | 'accessed';
 
-export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
+export function FileAttributesModal({
   isOpen,
   items,
   onClose,
   onApply,
-}) => {
+}: FileAttributesModalProps) {
   const { t, language } = useLanguage();
   const applyButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -1005,4 +1005,4 @@ export const FileAttributesModal: React.FC<FileAttributesModalProps> = ({
       </div>
     </div>
   );
-};
+}

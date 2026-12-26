@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   Palette,
@@ -55,7 +55,7 @@ const BADGE_OPTIONS: FolderBadgeType[] = [
   'custom',
 ];
 
-export const FolderIconModal: React.FC<FolderIconModalProps> = ({
+export function FolderIconModal({
   isOpen,
   folderPath,
   folderName,
@@ -63,7 +63,7 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
   onApply,
   onImportIcons,
   onClose,
-}) => {
+}: FolderIconModalProps) {
   const { t } = useLanguage();
   const { presetLabel, iconLabel } = useFolderIconLabels();
   
@@ -704,4 +704,4 @@ export const FolderIconModal: React.FC<FolderIconModalProps> = ({
       </div>
     </div>
   );
-};
+}
