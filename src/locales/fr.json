@@ -2024,7 +2024,19 @@
     "search_history": "Rechercher dans l’historique",
     "filter_by_status": "Filtrer par état",
     "filter_all": "Tous",
-    "no_matching_operations": "Aucune opération ne correspond à la recherche ou au filtre actuels."
+    "no_matching_operations": "Aucune opération ne correspond à la recherche ou au filtre actuels.",
+    "filter_by_type": "Filtrer par type d’opération",
+    "filter_type_copy": "Copier",
+    "filter_type_move": "Déplacer",
+    "filter_type_extract": "Extraire",
+    "filter_type_compress": "Compresser",
+    "filter_type_delete": "Supprimer définitivement",
+    "filter_type_recycle": "Déplacer vers la Corbeille",
+    "filter_type_restore": "Restaurer",
+    "filter_type_create": "Créer",
+    "filter_type_rename": "Renommer",
+    "filter_type_attributes": "Horodatages et attributs",
+    "retry_all_count": "Tout réessayer ({count})"
   },
   "githubStar": {
     "idle": "Ajouter une étoile sur GitHub",

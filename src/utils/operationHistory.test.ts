@@ -4,6 +4,7 @@ import {
   MAX_OPERATION_HISTORY_ENTRIES,
   OPERATION_BADGES_STORAGE_KEY,
   OPERATION_HISTORY_STORAGE_KEY,
+  isRetryableHistoryOperation,
   isRetryableTransferOperation,
   pruneTransferOperations,
   readTransferHistory,
@@ -188,4 +189,14 @@ test('retry is offered only for kinds the queue or delete flow can replay, or wh
   assert.equal(retryable('create', ['C:\\a'], { type: 'create', request: { kind: 'folder', name: 'a', parentPath: 'C:\\', pane: 'left' } }), true);
   assert.equal(retryable('attributes', ['C:\\a'], { type: 'attributes', restoreEntries: [{ path: 'C:\\a', createdMs: null, modifiedMs: null, accessedMs: null, rawAttributes: 0 }] }), true);
   assert.equal(retryable('rename', ['C:\\a'], { type: 'attributes' }), false);
+});
+
+test('history retry requires a failure, cancellation, or partial failure', () => {
+  const history = (status: TransferOperationView['status'], failures?: TransferOperationView['failures'], retry?: TransferOperationView['retry']) =>
+    isRetryableHistoryOperation({ kind: 'rename', sourcePaths: ['C:\\a'], retry: retry ?? { type: 'rename', targets: [{ path: 'C:\\a', name: 'b' }] }, status, failures });
+  assert.equal(history('failed'), true);
+  assert.equal(history('cancelled'), true);
+  assert.equal(history('completed', [{ path: 'C:\\a', error: 'denied' }]), true);
+  assert.equal(history('completed'), false);
+  assert.equal(history('completed', [{ path: 'C:\\a', error: 'denied' }], { type: 'attributes' }), false);
 });

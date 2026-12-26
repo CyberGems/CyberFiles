@@ -32,7 +32,7 @@ import { plural } from '../locales/plural';
 import type { Language } from '../locales/translations';
 import { intlLocale } from '../locales/languages';
 import { localizeOperationError } from '../utils/operationErrors';
-import { isRetryableTransferOperation } from '../utils/operationHistory';
+import { isRetryableHistoryOperation } from '../utils/operationHistory';
 import { Tooltip } from './Tooltip';
 import type { FileMetadataUpdateRequest, NativeFileMetadataRestoreEntry, NativeTransferProgress } from '../utils/nativeFileSystem';
 import type { ArchiveExtractionMode } from '../types';
@@ -101,6 +101,7 @@ export interface FileOperationModalProps {
   onCancel: (jobId: string) => void;
   onCancelAll?: () => void;
   onRetry?: (operation: TransferOperationView) => void;
+  onRetryAll?: (operations: TransferOperationView[]) => void;
   onNavigateTo?: (path: string) => void;
   onSubmitPassword: (jobId: string, password: string) => void;
   onClearHistory: () => void;
@@ -228,6 +229,7 @@ function formatDuration(startedAt: number | null | undefined, finishedAt: number
 }
 
 type HistoryStatusFilter = 'all' | 'completed' | 'failed' | 'cancelled';
+type HistoryKindFilter = 'all' | TransferKind;
 
 function operationSearchText(operation: TransferOperationView, language: string): string {
   const error = operation.error ? localizeOperationError(operation.error, language) ?? operation.error : '';
@@ -261,6 +263,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   onCancel,
   onCancelAll,
   onRetry,
+  onRetryAll,
   onNavigateTo,
   onSubmitPassword,
   onClearHistory,
@@ -277,6 +280,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<HistoryStatusFilter>('all');
+  const [historyKindFilter, setHistoryKindFilter] = useState<HistoryKindFilter>('all');
 
   const panelRef = useRef<HTMLElement>(null);
   const lastSample = useRef<{ time: number; bytes: number } | null>(null);
@@ -294,9 +298,11 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const normalizedHistoryQuery = historyQuery.trim().toLowerCase();
   const recentOperations = terminalOperations.filter(operation => {
     if (historyStatusFilter !== 'all' && operation.status !== historyStatusFilter) return false;
+    if (historyKindFilter !== 'all' && operation.kind !== historyKindFilter) return false;
     if (!normalizedHistoryQuery) return true;
     return operationSearchText(operation, language).includes(normalizedHistoryQuery);
   });
+  const retryableHistoryOperations = recentOperations.filter(isRetryableHistoryOperation);
   const firstPasswordOperation = passwordOperations[0];
 
   const previousPendingCount = useRef(pendingCount);
@@ -546,6 +552,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   setConfirmClearHistory(false);
                   setHistoryQuery('');
                   setHistoryStatusFilter('all');
+                  setHistoryKindFilter('all');
                   onClearHistory();
                 }}
                 className={`grid h-8 w-8 place-items-center rounded-md transition hover:bg-neutral-800 ${confirmClearHistory ? 'text-rose-300 hover:text-rose-200' : 'text-neutral-400 hover:text-neutral-100'}`}
@@ -934,13 +941,23 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
 
           {terminalOperations.length > 0 && (
             <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={t.operations.recent_operations}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   {t.operations.activity_history} ({recentOperations.length === terminalOperations.length ? recentOperations.length : `${recentOperations.length}/${terminalOperations.length}`})
                 </h3>
+                {onRetryAll && retryableHistoryOperations.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onRetryAll(retryableHistoryOperations)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-medium text-neutral-200 transition hover:border-amber-500/50 hover:bg-neutral-800 hover:text-amber-200"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {t.operations.retry_all_count.replace('{count}', String(retryableHistoryOperations.length))}
+                  </button>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[140px] flex-1">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
                   <input
                     type="search"
@@ -964,6 +981,24 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   <option value="failed">{t.operations.failed}</option>
                   <option value="cancelled">{t.operations.cancelled}</option>
                 </select>
+                <select
+                  value={historyKindFilter}
+                  onChange={event => setHistoryKindFilter(event.target.value as HistoryKindFilter)}
+                  aria-label={t.operations.filter_by_type}
+                  className="shrink-0 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200 outline-none focus:border-cyan-500"
+                >
+                  <option value="all">{t.operations.filter_all}</option>
+                  <option value="copy">{t.operations.filter_type_copy}</option>
+                  <option value="move">{t.operations.filter_type_move}</option>
+                  <option value="extract">{t.operations.filter_type_extract}</option>
+                  <option value="compress">{t.operations.filter_type_compress}</option>
+                  <option value="delete">{t.operations.filter_type_delete}</option>
+                  <option value="recycle">{t.operations.filter_type_recycle}</option>
+                  <option value="restore">{t.operations.filter_type_restore}</option>
+                  <option value="create">{t.operations.filter_type_create}</option>
+                  <option value="rename">{t.operations.filter_type_rename}</option>
+                  <option value="attributes">{t.operations.filter_type_attributes}</option>
+                </select>
               </div>
               {recentOperations.length === 0 && (
                 <p className="py-3 text-center text-xs text-neutral-500">{t.operations.no_matching_operations}</p>
@@ -972,7 +1007,6 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                 {recentOperations.map(operation => {
                   const isCompleted = operation.status === 'completed';
                   const isFailed = operation.status === 'failed';
-                  const isCancelled = operation.status === 'cancelled';
                   const targetToNavigate = operation.kind === 'recycle'
                     ? '::recycle-bin::'
                     : operation.kind === 'compress' || operation.kind === 'create' || operation.kind === 'rename' || operation.kind === 'attributes'
@@ -1052,7 +1086,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             </Tooltip>
                           )}
 
-                          {(isFailed || isCancelled || Boolean(operation.failures && operation.failures.length > 0)) && onRetry && isRetryableTransferOperation(operation) && (
+                          {onRetry && isRetryableHistoryOperation(operation) && (
                             <Tooltip label={t.operations.retry_this_operation} placement="top">
                               <button
                                 type="button"

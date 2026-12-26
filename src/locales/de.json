@@ -2001,7 +2001,19 @@
     "search_history": "Verlauf durchsuchen",
     "filter_by_status": "Nach Status filtern",
     "filter_all": "Alle",
-    "no_matching_operations": "Keine Vorgänge entsprechen der aktuellen Suche oder dem Filter."
+    "no_matching_operations": "Keine Vorgänge entsprechen der aktuellen Suche oder dem Filter.",
+    "filter_by_type": "Nach Vorgangsart filtern",
+    "filter_type_copy": "Kopieren",
+    "filter_type_move": "Verschieben",
+    "filter_type_extract": "Extrahieren",
+    "filter_type_compress": "Komprimieren",
+    "filter_type_delete": "Endgültig löschen",
+    "filter_type_recycle": "In den Papierkorb verschieben",
+    "filter_type_restore": "Wiederherstellen",
+    "filter_type_create": "Erstellen",
+    "filter_type_rename": "Umbenennen",
+    "filter_type_attributes": "Zeitstempel & Attribute",
+    "retry_all_count": "Alle wiederholen ({count})"
   },
   "windowTitleBar": {
     "about_cyberfiles": "Über CyberFiles",

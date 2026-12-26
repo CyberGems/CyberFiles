@@ -142,6 +142,7 @@ import { bootRecoveryResult, clearRecoverySnapshot, compareSnapshots, writeRecov
 import { recentFileActions, recordRecentEntry, removeRecentEntry, renameRecentEntries, toRecentFileItem, type RecentEntry } from './utils/recentFiles';
 import { isTransferCancelledError, localizeOperationError } from './utils/operationErrors';
 import {
+  isRetryableHistoryOperation,
   isRetryableTransferOperation,
   pruneTransferOperations,
   readTransferHistory,
@@ -1030,6 +1031,7 @@ export default function App() {
   );
   const [isRecycleBinBusy, setIsRecycleBinBusy] = useState(false);
   const recycleBinRestoreInFlight = useRef(false);
+  const retryAllInFlightRef = useRef(false);
 
   const pushUndoAction = useCallback((action: Omit<UndoRecord, 'id' | 'timestamp'> & { id?: string; timestamp?: number }) => {
     const record: UndoRecord = {
@@ -3657,6 +3659,8 @@ export default function App() {
 
   const isFileOperationBusyRef = useRef(isFileOperationBusy);
   isFileOperationBusyRef.current = isFileOperationBusy;
+  const allFilesRef = useRef(allFiles);
+  allFilesRef.current = allFiles;
   const watchSuppressUntilRef = useRef<Map<string, number>>(new Map());
   const suppressWatchedDirectoryPaths = useCallback((paths: string[], durationMs = 600) => {
     const until = Date.now() + durationMs;
@@ -6332,7 +6336,7 @@ export default function App() {
       showToast(t.core.shortcutTargetRequired);
       return false;
     }
-    const existingNames = getChildItems(allFiles, request.parentPath).map(item => item.name);
+    const existingNames = getChildItems(allFilesRef.current, request.parentPath).map(item => item.name);
     const uniqueName = getUniqueName(itemName, existingNames);
     if (!isTauriDesktop() && request.kind !== 'folder') {
       showToast(t.core.desktopFileOperationsOnly);
@@ -6467,7 +6471,7 @@ export default function App() {
     } finally {
       setIsFileOperationBusy(false);
     }
-  }, [allFiles, isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.createdFile, t.core.createdFolder, t.core.createdShortcut, t.core.desktopFileOperationsOnly, t.core.invalidName, t.core.operationFailedWithReason, t.core.shortcutTargetRequired, t.toolbar.undoRecycleUnavailable, updateFlatDirectoriesForAddedItems, updatePaneTab]);
+  }, [isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.createdFile, t.core.createdFolder, t.core.createdShortcut, t.core.desktopFileOperationsOnly, t.core.invalidName, t.core.operationFailedWithReason, t.core.shortcutTargetRequired, t.toolbar.undoRecycleUnavailable, updateFlatDirectoriesForAddedItems, updatePaneTab]);
 
   const handleCreateItem = useCallback(async ({ name, targetPath }: { name: string; targetPath: string }) => {
     const request = pendingCreateItem;
@@ -6513,8 +6517,9 @@ export default function App() {
         finishedAt: Date.now(),
         error: failures[0]?.error,
       }));
+      const currentFiles = allFilesRef.current;
       const removedIds = new Set(
-        allFiles
+        currentFiles
           .filter(item => removedPaths.some(rootPath => isSameOrDescendantPath(item.path, rootPath)))
           .map(item => item.id)
       );
@@ -6522,7 +6527,7 @@ export default function App() {
         const removedPathKeys = new Set(removedPaths.map(getPathKey));
         const removedByParent = new Map<string, FileItem[]>();
         const foundKeys = new Set<string>();
-        for (const item of allFiles) {
+        for (const item of currentFiles) {
           const itemKey = getPathKey(item.path);
           if (!removedPathKeys.has(itemKey)) continue;
           foundKeys.add(itemKey);
@@ -6644,7 +6649,7 @@ export default function App() {
     } finally {
       setIsFileOperationBusy(false);
     }
-  }, [allFiles, isFileOperationBusy, leftTabs, pushUndoAction, recordTransferOperation, refreshChangedDirectories, refreshDriveCapacities, refreshRecycleBinContents, refreshRecycleBinStatus, removePathsFromFlatDirectories, removeRecentPaths, rightTabs, showToast, suppressWatchedDirectoryPaths, t.core.deleteFailed, t.core.deletePartial, t.core.deletedCount, t.core.permanentDeleteFailed, t.core.permanentDeletePartial, t.core.permanentlyDeletedCount, t.toolbar.undoRecycleUnavailable, t.toolbar.undoUnavailable, updateTransferOperation]);
+  }, [isFileOperationBusy, leftTabs, pushUndoAction, recordTransferOperation, refreshChangedDirectories, refreshDriveCapacities, refreshRecycleBinContents, refreshRecycleBinStatus, removePathsFromFlatDirectories, removeRecentPaths, rightTabs, showToast, suppressWatchedDirectoryPaths, t.core.deleteFailed, t.core.deletePartial, t.core.deletedCount, t.core.permanentDeleteFailed, t.core.permanentDeletePartial, t.core.permanentlyDeletedCount, t.toolbar.undoRecycleUnavailable, t.toolbar.undoUnavailable, updateTransferOperation]);
   performDeleteRef.current = performDelete;
 
   const handleDeleteSelected = useCallback((itemsToDelete?: FileItem[], options: { permanently?: boolean } = {}) => {
@@ -6997,58 +7002,63 @@ export default function App() {
     }
   }, [isFileOperationBusy, language, recordTransferOperation, refreshChangedDirectories, showToast, t.fileAttributes.applyFailed, t.fileAttributes.partialFailure, t.fileAttributes.successMany, t.fileAttributes.successOne]);
 
-  const retryTransfer = useCallback((operation: TransferOperationView) => {
-    if (!isRetryableTransferOperation(operation)) return;
+  const retryOperation = useCallback(async (operation: TransferOperationView): Promise<boolean> => {
+    if (!isRetryableTransferOperation(operation)) return false;
     const removeOperation = () => commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
     if (operation.kind === 'delete' || operation.kind === 'recycle') {
       const remainingPaths = operation.failures && operation.failures.length > 0
         ? operation.failures.map(failure => failure.path)
         : operation.sourcePaths;
+      const deleteOperation = performDeleteRef.current;
+      if (!isTauriDesktop() || isFileOperationBusyRef.current || !deleteOperation || remainingPaths.length === 0) return false;
       removeOperation();
-      void performDeleteRef.current?.(remainingPaths, operation.kind === 'delete');
-      return;
+      await deleteOperation(remainingPaths, operation.kind === 'delete');
+      return true;
     }
     switch (operation.kind) {
       case 'rename': {
-        if (operation.retry?.type !== 'rename' || isFileOperationBusy || !isTauriDesktop()) return;
+        if (operation.retry?.type !== 'rename' || isFileOperationBusyRef.current || !isTauriDesktop()) return false;
         const targets = operation.retry.targets;
         removeOperation();
-        void retryRenameTargets(targets);
-        return;
+        await retryRenameTargets(targets);
+        return true;
       }
       case 'restore': {
-        if (operation.retry?.type !== 'restore' || !isTauriDesktop() || recycleBinRestoreInFlight.current || recycleBinListingInFlight.current) return;
+        if (operation.retry?.type !== 'restore' || !isTauriDesktop() || recycleBinRestoreInFlight.current || recycleBinListingInFlight.current) return false;
         const items = operation.retry.items;
         removeOperation();
-        void performRecycleBinRestore(items);
-        return;
+        await performRecycleBinRestore(items);
+        return true;
       }
       case 'create': {
-        if (operation.retry?.type !== 'create' || isFileOperationBusy || !isTauriDesktop()) return;
+        if (operation.retry?.type !== 'create' || isFileOperationBusyRef.current || !isTauriDesktop()) return false;
         const createRequest = operation.retry.request;
         removeOperation();
-        void executeCreateItem(
+        await executeCreateItem(
           { kind: createRequest.kind, pane: createRequest.pane, parentPath: createRequest.parentPath },
           createRequest.name,
           createRequest.shortcutTarget ?? '',
         );
-        return;
+        return true;
       }
       case 'attributes': {
-        if (operation.retry?.type !== 'attributes' || isFileOperationBusy || !isTauriDesktop()) return;
-        const retryPayload = operation.retry;
+        if (operation.retry?.type !== 'attributes' || isFileOperationBusyRef.current || !isTauriDesktop()) return false;
+        const update = operation.retry.update;
+        const restoreEntries = operation.retry.restoreEntries;
+        if (!update?.paths.length && !restoreEntries?.length) return false;
         removeOperation();
-        if (retryPayload.update?.paths.length) {
-          void handleApplyFileAttributes(retryPayload.update);
-        } else if (retryPayload.restoreEntries?.length) {
-          void retryRestoreMetadataEntries(retryPayload.restoreEntries);
+        if (update?.paths.length) {
+          await handleApplyFileAttributes(update);
+        } else if (restoreEntries?.length) {
+          await retryRestoreMetadataEntries(restoreEntries);
         }
-        return;
+        return true;
       }
       case 'copy':
       case 'move':
       case 'extract':
       case 'compress': {
+        if (operation.sourcePaths.length === 0 || !operation.targetPath) return false;
         queueNativeTransfer(operation.kind, operation.sourcePaths, operation.targetPath, {
           sourcePane: operation.sourcePane,
           selectionPane: operation.selectionPane,
@@ -7057,10 +7067,39 @@ export default function App() {
           preserveNames: operation.preserveNames,
         });
         removeOperation();
-        return;
+        return true;
       }
     }
-  }, [commitTransferOperations, executeCreateItem, handleApplyFileAttributes, isFileOperationBusy, performRecycleBinRestore, queueNativeTransfer, retryRenameTargets, retryRestoreMetadataEntries]);
+  }, [commitTransferOperations, executeCreateItem, handleApplyFileAttributes, performRecycleBinRestore, queueNativeTransfer, retryRenameTargets, retryRestoreMetadataEntries]);
+
+  const retryTransfer = useCallback((operation: TransferOperationView) => {
+    void retryOperation(operation);
+  }, [retryOperation]);
+
+  const retryAllTransfers = useCallback(async (operations: TransferOperationView[]) => {
+    if (retryAllInFlightRef.current) return;
+    const pending = operations
+      .filter(isRetryableHistoryOperation)
+      .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
+    if (pending.length === 0) return;
+    retryAllInFlightRef.current = true;
+    try {
+      for (const operation of pending) {
+        if (!transferOperationsRef.current.some(item => item.jobId === operation.jobId)) continue;
+        while (isFileOperationBusyRef.current || recycleBinRestoreInFlight.current || recycleBinListingInFlight.current) {
+          await new Promise<void>(resolve => { window.setTimeout(resolve, 25); });
+        }
+        if (!transferOperationsRef.current.some(item => item.jobId === operation.jobId)) continue;
+        try {
+          await retryOperation(operation);
+        } catch {
+          // Each retry helper reports its own errors; keep the rest of the batch moving.
+        }
+      }
+    } finally {
+      retryAllInFlightRef.current = false;
+    }
+  }, [retryOperation]);
 
   const handleOpenRecycleBin = useCallback(async () => {
     await handleNavigate(RECYCLE_BIN_PATH, activePane);
@@ -9122,6 +9161,7 @@ export default function App() {
         onCancel={jobId => { void cancelTransfer(jobId); }}
         onCancelAll={cancelAllTransfers}
         onRetry={retryTransfer}
+        onRetryAll={operations => { void retryAllTransfers(operations); }}
         onNavigateTo={handleNavigateFromOperations}
         onSubmitPassword={submitArchivePassword}
         onClearHistory={clearTransferHistory}
