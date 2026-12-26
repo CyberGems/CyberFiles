@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Pipette } from 'lucide-react';
 import { useLanguage } from '../locales/LanguageContext';
 import { Tooltip } from './Tooltip';
@@ -64,6 +65,9 @@ function hsvToHex(hue: number, saturation: number, value: number) {
 export function ColorValueEditor({ label, value, disabled = false, onChange }: ColorValueEditorProps) {
   const { t } = useLanguage();
   const rootRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [popoverStyle, setPopoverStyle] = useState<{ top: number; left: number } | null>(null);
   const currentColor = parseHex(value) ? value.toUpperCase() : '#000000';
   const initialHsv = hexToHsv(currentColor);
   const [isOpen, setIsOpen] = useState(false);
@@ -85,10 +89,17 @@ export function ColorValueEditor({ label, value, disabled = false, onChange }: C
   useEffect(() => {
     if (!isOpen) return;
     const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setIsOpen(false);
+      if (!(event.target instanceof Node)) return;
+      if (rootRef.current?.contains(event.target) || popoverRef.current?.contains(event.target)) return;
+      setIsOpen(false);
     };
     const dismissOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
+      if (event.key !== 'Escape') return;
+      // The popover sits inside the Settings dialog: keep Escape from also
+      // closing the panel underneath it.
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOpen(false);
     };
     document.addEventListener('pointerdown', dismiss, true);
     document.addEventListener('keydown', dismissOnEscape, true);
@@ -97,6 +108,44 @@ export function ColorValueEditor({ label, value, disabled = false, onChange }: C
       document.removeEventListener('keydown', dismissOnEscape, true);
     };
   }, [isOpen]);
+
+  // The picker renders in a portal so a scrolling settings panel cannot clip
+  // it. Anchor it to the trigger, flipping below when there is more room there.
+  useLayoutEffect(() => {
+    if (!isOpen || disabled) {
+      setPopoverStyle(null);
+      return;
+    }
+    const anchor = anchorRef.current;
+    const popover = popoverRef.current;
+    if (!anchor || !popover) return;
+    const updatePosition = () => {
+      const anchorRect = anchor.getBoundingClientRect();
+      const popoverRect = popover.getBoundingClientRect();
+      const gap = 8;
+      const margin = 12;
+      const height = popoverRect.height;
+      const width = popoverRect.width;
+      const spaceAbove = anchorRect.top - margin;
+      const spaceBelow = window.innerHeight - anchorRect.bottom - margin;
+      const placeAbove = spaceAbove >= height + gap || spaceAbove >= spaceBelow;
+      const rawTop = placeAbove ? anchorRect.top - gap - height : anchorRect.bottom + gap;
+      const top = Math.max(margin, Math.min(rawTop, window.innerHeight - margin - height));
+      const left = Math.max(margin, Math.min(anchorRect.left, window.innerWidth - margin - width));
+      setPopoverStyle(previous => previous && previous.top === top && previous.left === left
+        ? previous
+        : { top, left });
+    };
+    updatePosition();
+    const frame = window.requestAnimationFrame(updatePosition);
+    window.addEventListener('resize', updatePosition);
+    document.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', updatePosition);
+      document.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen, disabled]);
 
   const updateFromHsv = (nextHue: number, nextSaturation: number, nextBrightness: number) => {
     const nextColor = hsvToHex(nextHue, nextSaturation, nextBrightness);
@@ -147,6 +196,7 @@ export function ColorValueEditor({ label, value, disabled = false, onChange }: C
         <span className="min-w-0 truncate text-neutral-300">{label}</span>
         <Tooltip label={t.settings.colorPickerOpen} placement="top">
           <button
+            ref={anchorRef}
             type="button"
             aria-label={t.settings.colorPickerOpen}
             aria-expanded={isOpen}
@@ -185,8 +235,17 @@ export function ColorValueEditor({ label, value, disabled = false, onChange }: C
         ))}
       </div>
 
-      {isOpen && !disabled && (
-        <div className="absolute bottom-full left-0 z-50 mb-2 w-[min(19rem,calc(100vw-4rem))] rounded-xl border border-neutral-700 bg-neutral-900 p-3 shadow-2xl shadow-black/40 animate-in fade-in zoom-in-95 duration-100">
+      {isOpen && !disabled && createPortal(
+        <div
+          ref={popoverRef}
+          style={{
+            position: 'fixed',
+            top: popoverStyle?.top ?? 0,
+            left: popoverStyle?.left ?? 0,
+            visibility: popoverStyle ? 'visible' : 'hidden',
+          }}
+          className="z-[120] w-[min(19rem,calc(100vw-4rem))] rounded-xl border border-neutral-700 bg-neutral-900 p-3 shadow-2xl shadow-black/40 animate-in fade-in zoom-in-95 duration-100"
+        >
           <Tooltip label={t.settings.colorSaturationBrightness} placement="top">
             <button
               type="button"
@@ -227,7 +286,8 @@ export function ColorValueEditor({ label, value, disabled = false, onChange }: C
             <span>{t.settings.colorHue}</span>
             <span className="font-mono">{Math.round(hue)}°</span>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
