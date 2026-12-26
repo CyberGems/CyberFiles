@@ -9465,6 +9465,11 @@ export default function App() {
               onboardingReplayRef.current = true;
               setIsOnboardingOpen(true);
             }}
+            onShowShortcuts={() => {
+              setIsSettingsOpen(false);
+              setFocusTabSettingsRequest(0);
+              setIsShortcutsOpen(true);
+            }}
           />
         </Suspense>
       )}
