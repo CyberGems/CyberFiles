@@ -1997,7 +1997,11 @@
     "error_portable_transfer_channel": "Could not open the portable device transfer channel: {reason}",
     "error_portable_open_stream": "Could not open the stream on the portable device: {reason}",
     "error_portable_commit_file": "Could not commit the file to the portable device: {reason}",
-    "error_portable_read_source": "Could not read the source file: {reason}"
+    "error_portable_read_source": "Could not read the source file: {reason}",
+    "search_history": "Search history",
+    "filter_by_status": "Filter by status",
+    "filter_all": "All",
+    "no_matching_operations": "No operations match the current search or filter."
   },
   "windowTitleBar": {
     "about_cyberfiles": "About CyberFiles",

@@ -20,6 +20,7 @@ import {
   Pin,
   Play,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Trash2,
   X,
@@ -33,11 +34,40 @@ import { intlLocale } from '../locales/languages';
 import { localizeOperationError } from '../utils/operationErrors';
 import { isRetryableTransferOperation } from '../utils/operationHistory';
 import { Tooltip } from './Tooltip';
-import type { NativeTransferProgress } from '../utils/nativeFileSystem';
+import type { FileMetadataUpdateRequest, NativeFileMetadataRestoreEntry, NativeTransferProgress } from '../utils/nativeFileSystem';
 import type { ArchiveExtractionMode } from '../types';
 
 export type TransferKind = 'copy' | 'move' | 'extract' | 'compress' | 'delete' | 'recycle' | 'restore' | 'create' | 'rename' | 'attributes';
 export type TransferStatus = 'queued' | 'awaiting-password' | 'running' | 'paused' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
+
+export interface RetryRenameTarget {
+  path: string;
+  name: string;
+}
+
+export interface RetryRestoreItem {
+  recycleId: string;
+  originalPath: string;
+  name: string;
+  frontendId?: string;
+}
+
+export interface RetryCreateRequest {
+  kind: 'folder' | 'text-file' | 'shortcut';
+  name: string;
+  parentPath: string;
+  pane: 'left' | 'right';
+  shortcutTarget?: string;
+}
+
+/* What the panel needs to replay a failed operation that does not run through
+   the transfer queue. Only the remaining failed work is stored, never the
+   parts that already succeeded. */
+export type TransferRetry =
+  | { type: 'rename'; targets: RetryRenameTarget[] }
+  | { type: 'restore'; items: RetryRestoreItem[] }
+  | { type: 'create'; request: RetryCreateRequest }
+  | { type: 'attributes'; update?: FileMetadataUpdateRequest; restoreEntries?: NativeFileMetadataRestoreEntry[] };
 
 export interface TransferOperationView extends NativeTransferProgress {
   kind: TransferKind;
@@ -57,6 +87,7 @@ export interface TransferOperationView extends NativeTransferProgress {
   error?: string;
   completedPaths?: string[];
   failures?: Array<{ path: string; error: string }>;
+  retry?: TransferRetry;
 }
 
 export interface FileOperationModalProps {
@@ -196,6 +227,29 @@ function formatDuration(startedAt: number | null | undefined, finishedAt: number
   return `${hours}h ${mins % 60}m`;
 }
 
+type HistoryStatusFilter = 'all' | 'completed' | 'failed' | 'cancelled';
+
+function operationSearchText(operation: TransferOperationView, language: string): string {
+  const error = operation.error ? localizeOperationError(operation.error, language) ?? operation.error : '';
+  const failures = (operation.failures ?? []).flatMap(failure => [
+    failure.path,
+    failure.error,
+    localizeOperationError(failure.error, language) ?? failure.error,
+  ]);
+  return [
+    operationActionLabel(operation, language),
+    statusLabel(operation, language),
+    ...operation.sourcePaths,
+    operation.targetPath,
+    operation.resultPath ?? '',
+    operation.archiveName ?? '',
+    operation.error ?? '',
+    error,
+    ...(operation.completedPaths ?? []),
+    ...failures,
+  ].join('\n').toLowerCase();
+}
+
 export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   operations,
   hidden = false,
@@ -221,6 +275,8 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const [copiedErrorJobId, setCopiedErrorJobId] = useState<string | null>(null);
   const [expandedFailuresJobId, setExpandedFailuresJobId] = useState<string | null>(null);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<HistoryStatusFilter>('all');
 
   const panelRef = useRef<HTMLElement>(null);
   const lastSample = useRef<{ time: number; bytes: number } | null>(null);
@@ -234,7 +290,13 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const pendingCount = operations.filter(operation => ['queued', 'awaiting-password', 'running', 'paused', 'cancelling'].includes(operation.status)).length;
   const queuedOperations = operations.filter(operation => operation.status === 'queued');
   const passwordOperations = operations.filter(operation => operation.status === 'awaiting-password');
-  const recentOperations = operations.filter(operation => ['completed', 'failed', 'cancelled'].includes(operation.status)).slice(-30).reverse();
+  const terminalOperations = operations.filter(operation => ['completed', 'failed', 'cancelled'].includes(operation.status)).slice().reverse();
+  const normalizedHistoryQuery = historyQuery.trim().toLowerCase();
+  const recentOperations = terminalOperations.filter(operation => {
+    if (historyStatusFilter !== 'all' && operation.status !== historyStatusFilter) return false;
+    if (!normalizedHistoryQuery) return true;
+    return operationSearchText(operation, language).includes(normalizedHistoryQuery);
+  });
   const firstPasswordOperation = passwordOperations[0];
 
   const previousPendingCount = useRef(pendingCount);
@@ -471,7 +533,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </button>
           </Tooltip>
 
-          {recentOperations.length > 0 && (
+          {terminalOperations.length > 0 && (
             <Tooltip label={confirmClearHistory ? t.operations.clear_history_confirm : t.operations.clear_operation_history} placement="top">
               <button
                 type="button"
@@ -482,6 +544,8 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                     return;
                   }
                   setConfirmClearHistory(false);
+                  setHistoryQuery('');
+                  setHistoryStatusFilter('all');
                   onClearHistory();
                 }}
                 className={`grid h-8 w-8 place-items-center rounded-md transition hover:bg-neutral-800 ${confirmClearHistory ? 'text-rose-300 hover:text-rose-200' : 'text-neutral-400 hover:text-neutral-100'}`}
@@ -868,13 +932,42 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </section>
           )}
 
-          {recentOperations.length > 0 && (
+          {terminalOperations.length > 0 && (
             <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={t.operations.recent_operations}>
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  {t.operations.activity_history} ({recentOperations.length})
+                  {t.operations.activity_history} ({recentOperations.length === terminalOperations.length ? recentOperations.length : `${recentOperations.length}/${terminalOperations.length}`})
                 </h3>
               </div>
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={historyQuery}
+                    onChange={event => setHistoryQuery(event.target.value)}
+                    placeholder={t.operations.search_history}
+                    aria-label={t.operations.search_history}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full rounded-md border border-neutral-700 bg-neutral-950 py-1.5 pl-8 pr-2 text-xs text-neutral-100 outline-none placeholder:text-neutral-500 focus:border-cyan-500"
+                  />
+                </div>
+                <select
+                  value={historyStatusFilter}
+                  onChange={event => setHistoryStatusFilter(event.target.value as HistoryStatusFilter)}
+                  aria-label={t.operations.filter_by_status}
+                  className="shrink-0 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200 outline-none focus:border-cyan-500"
+                >
+                  <option value="all">{t.operations.filter_all}</option>
+                  <option value="completed">{t.operations.completed}</option>
+                  <option value="failed">{t.operations.failed}</option>
+                  <option value="cancelled">{t.operations.cancelled}</option>
+                </select>
+              </div>
+              {recentOperations.length === 0 && (
+                <p className="py-3 text-center text-xs text-neutral-500">{t.operations.no_matching_operations}</p>
+              )}
               <div className="space-y-1.5">
                 {recentOperations.map(operation => {
                   const isCompleted = operation.status === 'completed';
@@ -959,7 +1052,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                             </Tooltip>
                           )}
 
-                          {(isFailed || isCancelled) && onRetry && isRetryableTransferOperation(operation) && (
+                          {(isFailed || isCancelled || Boolean(operation.failures && operation.failures.length > 0)) && onRetry && isRetryableTransferOperation(operation) && (
                             <Tooltip label={t.operations.retry_this_operation} placement="top">
                               <button
                                 type="button"
@@ -1022,7 +1115,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
             </section>
           )}
 
-          {!activeOperation && passwordOperations.length === 0 && queuedOperations.length === 0 && recentOperations.length === 0 && (
+          {!activeOperation && passwordOperations.length === 0 && queuedOperations.length === 0 && terminalOperations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-8 text-center text-neutral-500">
               <ListChecks className="mb-2 h-8 w-8 text-neutral-700" />
               <p className="text-sm">{t.operations.operation_history_is_empty}</p>

@@ -2020,7 +2020,11 @@
     "error_portable_transfer_channel": "Impossible d’ouvrir le canal de transfert du périphérique portable : {reason}",
     "error_portable_open_stream": "Impossible d’ouvrir le flux sur le périphérique portable : {reason}",
     "error_portable_commit_file": "Impossible de valider le fichier sur le périphérique portable : {reason}",
-    "error_portable_read_source": "Impossible de lire le fichier source : {reason}"
+    "error_portable_read_source": "Impossible de lire le fichier source : {reason}",
+    "search_history": "Rechercher dans l’historique",
+    "filter_by_status": "Filtrer par état",
+    "filter_all": "Tous",
+    "no_matching_operations": "Aucune opération ne correspond à la recherche ou au filtre actuels."
   },
   "githubStar": {
     "idle": "Ajouter une étoile sur GitHub",
