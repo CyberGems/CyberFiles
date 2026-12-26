@@ -1,6 +1,7 @@
 import { RECYCLE_BIN_PATH } from '../types';
 import type { ArchiveExtractionMode } from '../types';
-import type { TransferKind, TransferOperationView, TransferStatus } from '../components/FileOperationModal';
+import type { TransferKind, TransferOperationView, TransferRetry, TransferStatus } from '../components/FileOperationModal';
+import type { AttributeChangeAction, FileMetadataUpdateRequest, NativeFileMetadataRestoreEntry } from './nativeFileSystem';
 
 export const OPERATION_HISTORY_STORAGE_KEY = 'cyberfiles_operation_history_v1';
 export const OPERATION_BADGES_STORAGE_KEY = 'cyberfiles_operation_badges_v1';
@@ -17,18 +18,33 @@ export function isTerminalTransferStatus(status: TransferStatus): boolean {
 }
 
 /* The queue can only run archives and filesystem transfers, and delete/recycle
-   replay through performDelete. The remaining kinds need data the operation
-   record does not keep (rename pairs, Recycle Bin ids, attribute requests), so
-   offering retry for them produced a broken run. */
-export function isRetryableTransferOperation(operation: Pick<TransferOperationView, 'kind' | 'sourcePaths'>): boolean {
-  if (operation.kind === 'copy' || operation.kind === 'move' || operation.kind === 'extract' || operation.kind === 'compress') {
-    return true;
+   replay through performDelete. The other kinds can only be retried when the
+   operation kept the metadata needed to repeat the failed work. */
+export function isRetryableTransferOperation(operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'retry'>): boolean {
+  const retry = operation.retry;
+  switch (operation.kind) {
+    case 'copy':
+    case 'move':
+    case 'extract':
+    case 'compress':
+      return true;
+    case 'delete':
+    case 'recycle': {
+      const source = operation.sourcePaths[0];
+      return source !== RECYCLE_BIN_PATH && source !== LEGACY_RECYCLE_PATH;
+    }
+    case 'rename':
+      return retry?.type === 'rename' && retry.targets.length > 0;
+    case 'restore':
+      return retry?.type === 'restore' && retry.items.length > 0;
+    case 'create':
+      return retry?.type === 'create';
+    case 'attributes':
+      return retry?.type === 'attributes'
+        && ((retry.update?.paths.length ?? 0) > 0 || (retry.restoreEntries?.length ?? 0) > 0);
+    default:
+      return false;
   }
-  if (operation.kind === 'delete' || operation.kind === 'recycle') {
-    const source = operation.sourcePaths[0];
-    return source !== RECYCLE_BIN_PATH && source !== LEGACY_RECYCLE_PATH;
-  }
-  return false;
 }
 
 /** Keeps every pending operation and the newest terminal entries up to the cap. */
@@ -56,6 +72,139 @@ function optionalNumber(value: unknown): number | null {
 
 function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function booleanValue(value: unknown, fallback = false): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function sanitizeMetadataUpdate(value: unknown): FileMetadataUpdateRequest | undefined {
+  if (!isRecord(value)) return undefined;
+  const paths = stringList(value.paths).filter(Boolean);
+  if (paths.length === 0) return undefined;
+  const nullableNumber = (input: unknown) => typeof input === 'number' && Number.isFinite(input) ? input : null;
+  const attributeAction = (input: unknown): AttributeChangeAction =>
+    input === 'on' || input === 'off' || input === 'toggle' ? input : 'unchanged';
+  let copyTime: FileMetadataUpdateRequest['copyTime'] = null;
+  if (isRecord(value.copyTime)) {
+    const from = value.copyTime.from === 'created' || value.copyTime.from === 'modified' || value.copyTime.from === 'accessed'
+      ? value.copyTime.from
+      : undefined;
+    if (from) {
+      copyTime = {
+        from,
+        toCreated: booleanValue(value.copyTime.toCreated),
+        toModified: booleanValue(value.copyTime.toModified),
+        toAccessed: booleanValue(value.copyTime.toAccessed),
+      };
+    }
+  }
+  let timeOffset: FileMetadataUpdateRequest['timeOffset'];
+  if (isRecord(value.timeOffset) && typeof value.timeOffset.amount === 'number' && Number.isFinite(value.timeOffset.amount)) {
+    const unit = value.timeOffset.unit === 'seconds' || value.timeOffset.unit === 'minutes' || value.timeOffset.unit === 'hours' || value.timeOffset.unit === 'days'
+      ? value.timeOffset.unit
+      : undefined;
+    if (unit) {
+      timeOffset = {
+        amount: value.timeOffset.amount,
+        unit,
+        applyCreated: booleanValue(value.timeOffset.applyCreated),
+        applyModified: booleanValue(value.timeOffset.applyModified),
+        applyAccessed: booleanValue(value.timeOffset.applyAccessed),
+      };
+    }
+  }
+  return {
+    paths,
+    subfolderDepth: typeof value.subfolderDepth === 'number' && Number.isFinite(value.subfolderDepth) && value.subfolderDepth >= 0
+      ? Math.floor(value.subfolderDepth)
+      : null,
+    includeFiles: booleanValue(value.includeFiles),
+    includeFolders: booleanValue(value.includeFolders),
+    createdMs: nullableNumber(value.createdMs),
+    modifiedMs: nullableNumber(value.modifiedMs),
+    accessedMs: nullableNumber(value.accessedMs),
+    copyTime,
+    timeOffset,
+    readOnly: attributeAction(value.readOnly),
+    hidden: attributeAction(value.hidden),
+    system: attributeAction(value.system),
+  };
+}
+
+function sanitizeMetadataRestoreEntry(value: unknown): NativeFileMetadataRestoreEntry | undefined {
+  if (!isRecord(value) || typeof value.path !== 'string' || !value.path) return undefined;
+  if (typeof value.rawAttributes !== 'number' || !Number.isFinite(value.rawAttributes)) return undefined;
+  const nullableNumber = (input: unknown) => typeof input === 'number' && Number.isFinite(input) ? input : null;
+  return {
+    path: value.path,
+    createdMs: nullableNumber(value.createdMs),
+    modifiedMs: nullableNumber(value.modifiedMs),
+    accessedMs: nullableNumber(value.accessedMs),
+    rawAttributes: value.rawAttributes,
+  };
+}
+
+function sanitizeRetry(value: unknown): TransferRetry | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.type === 'rename') {
+    const targets = Array.isArray(value.targets)
+      ? value.targets.flatMap(target => (
+        isRecord(target) && typeof target.path === 'string' && target.path && typeof target.name === 'string' && target.name
+          ? [{ path: target.path, name: target.name }]
+          : []
+      ))
+      : [];
+    return targets.length > 0 ? { type: 'rename', targets } : undefined;
+  }
+  if (value.type === 'restore') {
+    const items = Array.isArray(value.items)
+      ? value.items.flatMap(item => (
+        isRecord(item) && typeof item.recycleId === 'string' && item.recycleId && typeof item.originalPath === 'string' && typeof item.name === 'string'
+          ? [{
+            recycleId: item.recycleId,
+            originalPath: item.originalPath,
+            name: item.name,
+            frontendId: typeof item.frontendId === 'string' ? item.frontendId : undefined,
+          }]
+          : []
+      ))
+      : [];
+    return items.length > 0 ? { type: 'restore', items } : undefined;
+  }
+  if (value.type === 'create') {
+    const request = value.request;
+    if (!isRecord(request)) return undefined;
+    const kind = request.kind === 'folder' || request.kind === 'text-file' || request.kind === 'shortcut' ? request.kind : undefined;
+    const pane = request.pane === 'left' || request.pane === 'right' ? request.pane : undefined;
+    if (!kind || !pane || typeof request.name !== 'string' || !request.name || typeof request.parentPath !== 'string' || !request.parentPath) {
+      return undefined;
+    }
+    return {
+      type: 'create',
+      request: {
+        kind,
+        name: request.name,
+        parentPath: request.parentPath,
+        pane,
+        shortcutTarget: typeof request.shortcutTarget === 'string' ? request.shortcutTarget : undefined,
+      },
+    };
+  }
+  if (value.type === 'attributes') {
+    const update = sanitizeMetadataUpdate(value.update);
+    const restoreEntries = Array.isArray(value.restoreEntries)
+      ? value.restoreEntries.flatMap(entry => {
+        const sanitized = sanitizeMetadataRestoreEntry(entry);
+        return sanitized ? [sanitized] : [];
+      })
+      : [];
+    if (update && restoreEntries.length > 0) return { type: 'attributes', update, restoreEntries };
+    if (update) return { type: 'attributes', update };
+    if (restoreEntries.length > 0) return { type: 'attributes', restoreEntries };
+    return undefined;
+  }
+  return undefined;
 }
 
 function sanitizeOperation(value: unknown): TransferOperationView | null {
@@ -106,6 +255,7 @@ function sanitizeOperation(value: unknown): TransferOperationView | null {
     error: typeof value.error === 'string' ? value.error : undefined,
     completedPaths: Array.isArray(value.completedPaths) ? stringList(value.completedPaths) : undefined,
     failures,
+    retry: sanitizeRetry(value.retry),
   };
 }
 

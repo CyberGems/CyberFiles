@@ -84,7 +84,7 @@ import { TextInputContextMenu } from './components/TextInputContextMenu';
 import { TooltipPreferenceContext } from './components/Tooltip';
 import { WorkspaceManagerModal } from './components/WorkspaceManagerModal';
 import { UnsavedWorkspaceChangesModal, type WorkspaceChangesSaveNames } from './components/UnsavedWorkspaceChangesModal';
-import { FileOperationModal, type TransferOperationView, type TransferKind, type TransferStatus } from './components/FileOperationModal';
+import { FileOperationModal, type TransferOperationView, type TransferKind, type TransferStatus, type TransferRetry, type RetryRenameTarget, type RetryRestoreItem } from './components/FileOperationModal';
 import type { UndoHistoryItem } from './components/UndoHistoryMenu';
 
 
@@ -4557,6 +4557,7 @@ export default function App() {
     completedPaths?: string[];
     failures?: Array<{ path: string; error: string }>;
     error?: string;
+    retry?: TransferRetry;
   }) => {
     const jobId = createOperationId(entry.kind);
     const operation: TransferOperationView = {
@@ -4580,6 +4581,7 @@ export default function App() {
       completedPaths: entry.completedPaths,
       failures: entry.failures,
       error: entry.error,
+      retry: entry.retry,
     };
     if (entry.status === 'completed') {
       setUnreviewedCompletedCount(count => count + 1);
@@ -5056,32 +5058,6 @@ export default function App() {
     }
   }, [cancelTransfer]);
 
-  const retryTransfer = useCallback((operation: TransferOperationView) => {
-    if (!isRetryableTransferOperation(operation)) return;
-    if (operation.kind === 'delete' || operation.kind === 'recycle') {
-      const remainingPaths = operation.failures && operation.failures.length > 0
-        ? operation.failures.map(f => f.path)
-        : operation.sourcePaths;
-      commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
-      void performDeleteRef.current?.(remainingPaths, operation.kind === 'delete');
-      return;
-    }
-    if (operation.kind !== 'copy' && operation.kind !== 'move' && operation.kind !== 'extract' && operation.kind !== 'compress') return;
-    queueNativeTransfer(
-      operation.kind,
-      operation.sourcePaths,
-      operation.targetPath,
-      {
-        sourcePane: operation.sourcePane,
-        selectionPane: operation.selectionPane,
-        extractionMode: operation.extractionMode,
-        archiveName: operation.archiveName,
-        preserveNames: operation.preserveNames,
-      }
-    );
-    commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
-  }, [commitTransferOperations, queueNativeTransfer]);
-
   const handleNavigateFromOperations = useCallback((targetPath: string) => {
     if (!targetPath) return;
     const isFile = /\.[a-z0-9]{1,8}$/i.test(targetPath.split(/[\\/]/).filter(Boolean).pop() ?? '');
@@ -5125,6 +5101,7 @@ export default function App() {
         const startedAt = Date.now();
         const remaining: typeof descriptor.pairs = [];
         const completedPairs: Array<{ before: string; after: string }> = [];
+        const failureDetails: Array<{ path: string; error: string }> = [];
         let completed = 0;
         if (isTauriDesktop()) {
           for (const pair of [...descriptor.pairs].reverse()) {
@@ -5135,8 +5112,9 @@ export default function App() {
               renameRecentPairs([{ before: pair.after, after: pair.before, name: originalName }]);
               completedPairs.push({ before: pair.after, after: pair.before });
               completed += 1;
-            } catch {
+            } catch (error) {
               remaining.unshift(pair);
+              failureDetails.unshift({ path: pair.after, error: String(error) });
             }
           }
           const changedParents = descriptor.pairs.flatMap(pair => [getParentPath(pair.before), getParentPath(pair.after)]);
@@ -5191,6 +5169,17 @@ export default function App() {
           itemsCompleted: completed,
           totalItems: descriptor.pairs.length,
           resultPath: descriptor.pairs.length === 1 ? descriptor.pairs[0].before : undefined,
+          failures: failureDetails.length > 0 ? failureDetails : undefined,
+          error: failureDetails[0]?.error,
+          retry: remaining.length > 0
+            ? {
+              type: 'rename',
+              targets: remaining.map(pair => ({
+                path: pair.after,
+                name: pair.before.split(/[\\/]/).filter(Boolean).pop() ?? pair.before,
+              })),
+            }
+            : undefined,
         });
         if (remaining.length > 0) {
           updateUndoAction(id, current => ({ ...current, count: remaining.length, undo: { type: 'rename', pairs: remaining } }));
@@ -5219,6 +5208,17 @@ export default function App() {
           totalItems: descriptor.items.length,
           completedPaths: restoredPaths,
           failures: result.failures,
+          error: result.failures[0]?.error,
+          retry: remaining.length > 0
+            ? {
+              type: 'restore',
+              items: remaining.map(item => ({
+                recycleId: item.id,
+                originalPath: item.originalPath,
+                name: item.originalPath.split(/[\\/]/).filter(Boolean).pop() ?? item.originalPath,
+              })),
+            }
+            : undefined,
         });
         if (restoredIds.size > 0) {
           await updateFlatDirectoriesForRestoredPaths(restoredPaths);
@@ -5303,6 +5303,8 @@ export default function App() {
           totalItems: descriptor.entries.length,
           completedPaths: result.updatedPaths,
           failures: result.failures,
+          error: result.failures[0]?.error,
+          retry: remainingEntries.length > 0 ? { type: 'attributes', restoreEntries: remainingEntries } : undefined,
         });
         if (result.updatedPaths.length > 0) {
           const affectedParents = Array.from(new Set(result.updatedPaths.map(getParentPath).filter(Boolean)));
@@ -5825,6 +5827,7 @@ export default function App() {
           status: 'failed',
           startedAt,
           error: String(error),
+          retry: { type: 'rename', targets: [{ path: item.path, name: newName }] },
         });
         const reason = localizeOperationError(String(error), language) ?? String(error);
         showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
@@ -5995,6 +5998,7 @@ export default function App() {
       const result = await updateNativeFileMetadataBatch(request);
       const updatedCount = result.updatedPaths.length;
       const failedCount = result.failures.length;
+      const failedPaths = Array.from(new Set(result.failures.map(failure => failure.path)));
       recordTransferOperation({
         kind: 'attributes',
         sourcePaths: request.paths,
@@ -6006,6 +6010,10 @@ export default function App() {
         resultPath: result.updatedPaths.length === 1 ? result.updatedPaths[0] : undefined,
         completedPaths: result.updatedPaths,
         failures: result.failures,
+        error: result.failures[0]?.error,
+        retry: failedPaths.length > 0
+          ? { type: 'attributes', update: { ...request, paths: failedPaths, subfolderDepth: null } }
+          : undefined,
       });
 
       if (result.previousSnapshots.length > 0) {
@@ -6050,12 +6058,23 @@ export default function App() {
         );
       }
       return { applied: true };
-    } catch {
+    } catch (error) {
+      recordTransferOperation({
+        kind: 'attributes',
+        sourcePaths: request.paths,
+        targetPath: getParentPath(request.paths[0] ?? ''),
+        status: 'failed',
+        startedAt,
+        itemsCompleted: 0,
+        totalItems: request.paths.length,
+        error: String(error),
+        retry: { type: 'attributes', update: request },
+      });
       return { applied: false, errorMessage: t.fileAttributes.applyFailed };
     } finally {
       setIsFileOperationBusy(false);
     }
-  }, [isFileOperationBusy, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.desktopFileOperationsOnly, t.fileAttributes.applyFailed, t.fileAttributes.nothingMatched, t.fileAttributes.partialFailure, t.fileAttributes.successMany, t.fileAttributes.successOne]);
+  }, [isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.desktopFileOperationsOnly, t.fileAttributes.applyFailed, t.fileAttributes.nothingMatched, t.fileAttributes.partialFailure, t.fileAttributes.successMany, t.fileAttributes.successOne]);
 
   const handleApplyBatchRename = useCallback(async (renames: { id: string; original: string; renamed: string }[]): Promise<boolean> => {
     const lookup = new Map(renames.map(rename => [rename.id, rename.renamed]));
@@ -6088,11 +6107,12 @@ export default function App() {
       const renamedPaths: string[] = [];
       const undoPairs: Array<{ before: string; after: string }> = [];
       const renamedEntries: FileItem[] = [];
-      const failures: string[] = [];
+      const failureDetails: Array<{ path: string; error: string }> = [];
+      const retryTargets: RetryRenameTarget[] = [];
       try {
         for (const root of changedRoots) {
+          const newName = lookup.get(root.id)!;
           try {
-            const newName = lookup.get(root.id)!;
             const path = await renameNativeItem(root.path, newName);
             const id = `native-${encodeURIComponent(path.toLowerCase())}`;
             renamedPaths.push(path);
@@ -6106,20 +6126,23 @@ export default function App() {
               type: detectFileType(newName, root.isFolder),
             });
           } catch (error) {
-            failures.push(String(error));
+            failureDetails.push({ path: root.path, error: String(error) });
+            retryTargets.push({ path: root.path, name: newName });
           }
         }
         recordTransferOperation({
           kind: 'rename',
           sourcePaths: changedRoots.map(r => r.path),
           targetPath: getParentPath(changedRoots[0]?.path ?? ''),
-          status: renamedPaths.length === 0 && failures.length > 0 ? 'failed' : 'completed',
+          status: renamedPaths.length === 0 && failureDetails.length > 0 ? 'failed' : 'completed',
           startedAt,
           itemsCompleted: renamedPaths.length,
           totalItems: changedRoots.length,
           resultPath: renamedPaths.length === 1 ? renamedPaths[0] : undefined,
           completedPaths: renamedPaths,
-          error: failures.length > 0 ? failures[0] : undefined,
+          failures: failureDetails.length > 0 ? failureDetails : undefined,
+          error: failureDetails[0]?.error,
+          retry: retryTargets.length > 0 ? { type: 'rename', targets: retryTargets } : undefined,
         });
         if (undoPairs.length > 0) {
           renameRecentPairs(undoPairs);
@@ -6144,11 +6167,11 @@ export default function App() {
         });
         const renamedIds = renamedPaths.map(path => `native-${encodeURIComponent(path.toLowerCase())}`);
         if (renamedIds.length > 0) updateActiveTab(tab => ({ ...tab, selectedIds: renamedIds, focusedId: renamedIds[0] }));
-        if (failures.length > 0) {
+        if (failureDetails.length > 0) {
           showToast(t.core.operationPartial
             .replace('{completed}', String(renamedPaths.length))
-            .replace('{failed}', String(failures.length))
-            .replace('{reason}', localizeOperationError(failures[0], language) ?? failures[0]));
+            .replace('{failed}', String(failureDetails.length))
+            .replace('{reason}', localizeOperationError(failureDetails[0].error, language) ?? failureDetails[0].error));
         } else {
           showToast(t.core.itemsRenamed.replace('{count}', String(renamedPaths.length)));
         }
@@ -6288,33 +6311,45 @@ export default function App() {
     openCreateItem('folder', cleanPane, cleanName);
   }, [activePane, openCreateItem]);
 
-  const handleCreateItem = useCallback(async ({ name, targetPath }: { name: string; targetPath: string }) => {
-    const request = pendingCreateItem;
-    if (!request || isFileOperationBusy) return;
-    let itemName = name.trim();
+  const executeCreateItem = useCallback(async (
+    request: { kind: NewItemKind; pane: 'left' | 'right'; parentPath: string },
+    desiredName: string,
+    shortcutTarget: string,
+  ): Promise<boolean> => {
+    if (isFileOperationBusy) return false;
+    let itemName = desiredName.trim();
     if (!isValidFileName(itemName)) {
       showToast(t.core.invalidName);
-      return;
+      return false;
     }
     if (request.kind === 'text-file' && !/\.[^\.]+$/.test(itemName)) itemName += '.txt';
     if (request.kind === 'shortcut' && !itemName.toLowerCase().endsWith('.lnk')) itemName += '.lnk';
     if (!isValidFileName(itemName)) {
       showToast(t.core.invalidName);
-      return;
+      return false;
     }
-    if (request.kind === 'shortcut' && !targetPath.trim()) {
+    if (request.kind === 'shortcut' && !shortcutTarget.trim()) {
       showToast(t.core.shortcutTargetRequired);
-      return;
+      return false;
     }
     const existingNames = getChildItems(allFiles, request.parentPath).map(item => item.name);
     const uniqueName = getUniqueName(itemName, existingNames);
     if (!isTauriDesktop() && request.kind !== 'folder') {
       showToast(t.core.desktopFileOperationsOnly);
-      return;
+      return false;
     }
-
-    setIsFileOperationBusy(true);
+    const retry: TransferRetry = {
+      type: 'create',
+      request: {
+        kind: request.kind,
+        name: uniqueName,
+        parentPath: request.parentPath,
+        pane: request.pane,
+        shortcutTarget: request.kind === 'shortcut' ? shortcutTarget.trim() : undefined,
+      },
+    };
     const startedAt = Date.now();
+    setIsFileOperationBusy(true);
     try {
       let created: { path: string; name: string };
       let refreshedEntry: FileItem | undefined;
@@ -6323,7 +6358,7 @@ export default function App() {
           ? await createNativeDirectory(request.parentPath, uniqueName)
           : request.kind === 'text-file'
             ? await createNativeTextFile(request.parentPath, uniqueName)
-            : await createNativeShortcut(request.parentPath, uniqueName, targetPath.trim());
+            : await createNativeShortcut(request.parentPath, uniqueName, shortcutTarget.trim());
         recordTransferOperation({
           kind: 'create',
           sourcePaths: [created.path],
@@ -6382,9 +6417,8 @@ export default function App() {
           canUndo: true,
           undo: { type: 'remove-virtual', paths: [virtualEntry.path] },
         });
-        setPendingCreateItem(null);
         showToast(t.core.createdFolder.replace('{name}', uniqueName));
-        return;
+        return true;
       }
 
       const createdId = `native-${encodeURIComponent(created.path.toLowerCase())}`;
@@ -6409,13 +6443,13 @@ export default function App() {
       ]);
       updateFlatDirectoriesForAddedItems([createdEntry]);
       updatePaneTab(request.pane, tab => ({ ...tab, selectedIds: [createdId], focusedId: createdId }));
-      setPendingCreateItem(null);
       const successMessage = request.kind === 'folder'
         ? t.core.createdFolder
         : request.kind === 'text-file'
           ? t.core.createdFile
           : t.core.createdShortcut;
       showToast(successMessage.replace('{name}', created.name));
+      return true;
     } catch (error) {
       recordTransferOperation({
         kind: 'create',
@@ -6425,13 +6459,23 @@ export default function App() {
         startedAt,
         archiveName: request.kind,
         error: String(error),
+        retry,
       });
       const reason = localizeOperationError(String(error), language) ?? String(error);
       showToast(t.core.operationFailedWithReason.replace('{reason}', reason));
+      return false;
     } finally {
       setIsFileOperationBusy(false);
     }
-  }, [allFiles, isFileOperationBusy, language, pendingCreateItem, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.createdFile, t.core.createdFolder, t.core.createdShortcut, t.core.desktopFileOperationsOnly, t.core.invalidName, t.core.operationFailedWithReason, t.core.shortcutTargetRequired, t.toolbar.undoRecycleUnavailable, updateFlatDirectoriesForAddedItems, updatePaneTab]);
+  }, [allFiles, isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, showToast, t.core.createdFile, t.core.createdFolder, t.core.createdShortcut, t.core.desktopFileOperationsOnly, t.core.invalidName, t.core.operationFailedWithReason, t.core.shortcutTargetRequired, t.toolbar.undoRecycleUnavailable, updateFlatDirectoriesForAddedItems, updatePaneTab]);
+
+  const handleCreateItem = useCallback(async ({ name, targetPath }: { name: string; targetPath: string }) => {
+    const request = pendingCreateItem;
+    if (!request || isFileOperationBusy) return;
+    if (await executeCreateItem(request, name, targetPath)) {
+      setPendingCreateItem(null);
+    }
+  }, [executeCreateItem, isFileOperationBusy, pendingCreateItem]);
 
   /* Deletes the given paths. Shared by the dialog, the remembered answer and the drop-to-recycle
      flows, so all of them update the list, the toast and the undo stack in exactly the same way. */
@@ -6711,20 +6755,15 @@ export default function App() {
     }
   }, [isRecycleBinBusy, pushUndoAction, recordTransferOperation, recycleBinStatus?.itemCount, refreshDriveCapacities, refreshRecycleBinContents, refreshRecycleBinStatus, showToast, t.core.recycleBinEmptied, t.core.recycleBinEmptyFailed, t.toolbar.undoUnavailable, updateTransferOperation]);
 
-  const handleRestoreRecycleBinItems = useCallback(async (items: FileItem[]) => {
+  const performRecycleBinRestore = useCallback(async (entries: RetryRestoreItem[], unavailableCount = 0) => {
     if (recycleBinRestoreInFlight.current || recycleBinListingInFlight.current) return;
-    const requests = items.flatMap(item => item.recycleBinId && item.originalPath
-      ? [{ id: item.recycleBinId }]
-      : []);
-    const unavailableCount = items.length - requests.length;
-    if (requests.length === 0) {
+    if (entries.length === 0) {
       showToast(t.core.recycleBinRestoreFailed);
       return;
     }
-
     recycleBinRestoreInFlight.current = true;
-    const sourcePaths = items.map(item => item.originalPath ?? item.name);
-    const targetFolder = items[0]?.originalPath ? getParentPath(items[0].originalPath) : '';
+    const sourcePaths = entries.map(entry => entry.originalPath || entry.name);
+    const targetFolder = entries[0]?.originalPath ? getParentPath(entries[0].originalPath) : '';
     const jobId = recordTransferOperation({
       kind: 'restore',
       sourcePaths,
@@ -6732,37 +6771,35 @@ export default function App() {
       status: 'running',
       startedAt: Date.now(),
       itemsCompleted: 0,
-      totalItems: requests.length,
+      totalItems: entries.length,
     });
     try {
-      const result = await restoreNativeRecycleBinItems(requests);
+      const result = await restoreNativeRecycleBinItems(entries.map(entry => ({ id: entry.recycleId })));
       const restoredIds = new Set(result.restoredIds);
-      const restoredItems = items.filter(item => item.recycleBinId && restoredIds.has(item.recycleBinId));
+      const restoredEntries = entries.filter(entry => restoredIds.has(entry.recycleId));
+      const failedEntries = entries.filter(entry => !restoredIds.has(entry.recycleId));
       updateTransferOperation(jobId, op => ({
         ...op,
-        status: result.restoredIds.length === 0 ? 'failed' : 'completed',
-        itemsCompleted: result.restoredIds.length,
-        totalItems: requests.length,
-        completedPaths: restoredItems.map(i => i.originalPath ?? i.path),
+        status: restoredEntries.length === 0 ? 'failed' : 'completed',
+        itemsCompleted: restoredEntries.length,
+        totalItems: entries.length,
+        completedPaths: restoredEntries.map(entry => entry.originalPath),
         failures: result.failures,
         finishedAt: Date.now(),
         error: result.failures[0]?.error,
+        retry: failedEntries.length > 0 ? { type: 'restore', items: failedEntries } : undefined,
       }));
-      if (restoredItems.length > 0) {
+      if (restoredEntries.length > 0) {
         pushUndoAction({
           kind: 'restore',
-          name: restoredItems.length === 1 ? restoredItems[0].name : '',
-          count: restoredItems.length,
+          name: restoredEntries.length === 1 ? restoredEntries[0].name : '',
+          count: restoredEntries.length,
           canUndo: true,
-          undo: { type: 'remove', paths: restoredItems.map(item => item.originalPath ?? item.path) },
+          undo: { type: 'remove', paths: restoredEntries.map(entry => entry.originalPath) },
         });
       }
-      const restoredFrontendIds = new Set(items
-        .filter(item => item.recycleBinId && restoredIds.has(item.recycleBinId))
-        .map(item => item.id));
-      const restoredOriginalPaths = items
-        .filter(item => item.recycleBinId && restoredIds.has(item.recycleBinId) && item.originalPath)
-        .map(item => item.originalPath!);
+      const restoredFrontendIds = new Set(restoredEntries.flatMap(entry => entry.frontendId ? [entry.frontendId] : []));
+      const restoredOriginalPaths = restoredEntries.map(entry => entry.originalPath).filter(Boolean);
       const restoredOriginalParents = restoredOriginalPaths.map(getParentPath);
       if (restoredFrontendIds.size > 0) {
         const clearRestoredSelections = (tabs: TabState[]) => tabs.map(tab => ({
@@ -6777,23 +6814,23 @@ export default function App() {
       if (restoredOriginalParents.length > 0) {
         void updateFlatDirectoriesForRestoredPaths(restoredOriginalPaths);
         void refreshChangedDirectories(restoredOriginalParents, { skipFlatInvalidation: true });
-      } else if (result.restoredIds.length > 0) {
+      } else if (restoredEntries.length > 0) {
         void refreshDriveCapacities();
       }
       void refreshRecycleBinStatus();
       void refreshRecycleBinContents();
-      const failedCount = result.failures.length + unavailableCount;
-      if (result.restoredIds.length === 0) {
+      const failedCount = failedEntries.length + unavailableCount;
+      if (restoredEntries.length === 0) {
         const reason = result.failures[0]?.error;
         showToast(reason
           ? t.core.recycleBinRestoreFailedWithReason.replace('{reason}', localizeOperationError(reason, language) ?? reason)
           : t.core.recycleBinRestoreFailed);
       } else if (failedCount > 0) {
         showToast(t.core.recycleBinRestorePartial
-          .replace('{restored}', String(result.restoredIds.length))
+          .replace('{restored}', String(restoredEntries.length))
           .replace('{failed}', String(failedCount)));
       } else {
-        showToast(t.core.recycleBinRestored.replace('{count}', String(result.restoredIds.length)));
+        showToast(t.core.recycleBinRestored.replace('{count}', String(restoredEntries.length)));
       }
     } catch (error) {
       updateTransferOperation(jobId, op => ({
@@ -6801,6 +6838,7 @@ export default function App() {
         status: 'failed',
         finishedAt: Date.now(),
         error: String(error),
+        retry: { type: 'restore', items: entries },
       }));
       void refreshRecycleBinStatus();
       void refreshRecycleBinContents();
@@ -6809,6 +6847,220 @@ export default function App() {
       recycleBinRestoreInFlight.current = false;
     }
   }, [language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, refreshDriveCapacities, refreshRecycleBinContents, refreshRecycleBinStatus, showToast, t.core.recycleBinRestoreFailed, t.core.recycleBinRestoreFailedWithReason, t.core.recycleBinRestorePartial, t.core.recycleBinRestored, updateFlatDirectoriesForRestoredPaths, updateTransferOperation]);
+
+  const handleRestoreRecycleBinItems = useCallback(async (items: FileItem[]) => {
+    const entries: RetryRestoreItem[] = items.flatMap(item => item.recycleBinId && item.originalPath
+      ? [{ recycleId: item.recycleBinId, originalPath: item.originalPath, name: item.name, frontendId: item.id }]
+      : []);
+    const unavailableCount = items.length - entries.length;
+    if (entries.length === 0) {
+      showToast(t.core.recycleBinRestoreFailed);
+      return;
+    }
+    await performRecycleBinRestore(entries, unavailableCount);
+  }, [performRecycleBinRestore, showToast, t.core.recycleBinRestoreFailed]);
+
+  const retryRenameTargets = useCallback(async (targets: RetryRenameTarget[]) => {
+    if (!isTauriDesktop() || isFileOperationBusy || targets.length === 0) return;
+    setIsFileOperationBusy(true);
+    const startedAt = Date.now();
+    const renamedPaths: string[] = [];
+    const completedPairs: Array<{ before: string; after: string }> = [];
+    const failureDetails: Array<{ path: string; error: string }> = [];
+    const remainingTargets: RetryRenameTarget[] = [];
+    try {
+      for (const target of targets) {
+        try {
+          const renamedPath = await renameNativeItem(target.path, target.name);
+          renamedPaths.push(renamedPath);
+          if (renamedPath !== target.path) completedPairs.push({ before: target.path, after: renamedPath });
+        } catch (error) {
+          failureDetails.push({ path: target.path, error: String(error) });
+          remainingTargets.push(target);
+        }
+      }
+      recordTransferOperation({
+        kind: 'rename',
+        sourcePaths: targets.map(target => target.path),
+        targetPath: getParentPath(targets[0]?.path ?? ''),
+        status: renamedPaths.length === 0 && failureDetails.length > 0 ? 'failed' : 'completed',
+        startedAt,
+        itemsCompleted: renamedPaths.length,
+        totalItems: targets.length,
+        resultPath: renamedPaths.length === 1 ? renamedPaths[0] : undefined,
+        completedPaths: renamedPaths,
+        failures: failureDetails.length > 0 ? failureDetails : undefined,
+        error: failureDetails[0]?.error,
+        retry: remainingTargets.length > 0 ? { type: 'rename', targets: remainingTargets } : undefined,
+      });
+      if (completedPairs.length > 0) {
+        renameRecentPairs(completedPairs);
+        updateFlatDirectoriesForRenamedItems(completedPairs);
+        const changedParents = completedPairs.flatMap(pair => [getParentPath(pair.before), getParentPath(pair.after)]);
+        await refreshChangedDirectories(changedParents, { skipFlatInvalidation: true });
+        setAllFiles(previous => previous.map(item => {
+          let next = item;
+          for (const pair of completedPairs) {
+            if (!isSameOrDescendantPath(next.path, pair.before)) continue;
+            const isRoot = getPathKey(next.path) === getPathKey(pair.before);
+            const nextPath = rewritePathPrefix(next.path, pair.before, pair.after);
+            const nextName = isRoot ? (pair.after.split(/[\\/]/).filter(Boolean).pop() ?? next.name) : next.name;
+            next = {
+              ...next,
+              id: `native-${encodeURIComponent(nextPath.toLowerCase())}`,
+              name: nextName,
+              path: nextPath,
+              extension: isRoot && !next.isFolder ? getFileExtension(nextName) : next.extension,
+              type: isRoot ? detectFileType(nextName, next.isFolder) : next.type,
+            };
+          }
+          return next;
+        }));
+        pushUndoAction({
+          kind: 'rename',
+          name: completedPairs.length === 1 ? completedPairs[0].after.split(/[\\/]/).filter(Boolean).pop() ?? '' : '',
+          count: completedPairs.length,
+          canUndo: true,
+          undo: { type: 'rename', pairs: completedPairs },
+        });
+      }
+      if (failureDetails.length > 0) {
+        const reason = localizeOperationError(failureDetails[0].error, language) ?? failureDetails[0].error;
+        showToast(t.core.operationPartial
+          .replace('{completed}', String(renamedPaths.length))
+          .replace('{failed}', String(failureDetails.length))
+          .replace('{reason}', reason));
+      } else {
+        showToast(t.core.itemsRenamed.replace('{count}', String(renamedPaths.length)));
+      }
+    } finally {
+      setIsFileOperationBusy(false);
+    }
+  }, [isFileOperationBusy, language, pushUndoAction, recordTransferOperation, refreshChangedDirectories, renameRecentPairs, showToast, t.core.itemsRenamed, t.core.operationPartial, updateFlatDirectoriesForRenamedItems]);
+
+  const retryRestoreMetadataEntries = useCallback(async (entries: NativeFileMetadataRestoreEntry[]) => {
+    if (!isTauriDesktop() || isFileOperationBusy || entries.length === 0) return;
+    setIsFileOperationBusy(true);
+    const startedAt = Date.now();
+    try {
+      const result = await restoreNativeFileMetadataBatch(entries);
+      const updatedCount = result.updatedPaths.length;
+      const failedCount = result.failures.length;
+      const updatedKeys = new Set(result.updatedPaths.map(getPathKey));
+      const remainingEntries = entries.filter(entry => !updatedKeys.has(getPathKey(entry.path)));
+      recordTransferOperation({
+        kind: 'attributes',
+        sourcePaths: entries.map(entry => entry.path),
+        targetPath: getParentPath(entries[0]?.path ?? ''),
+        status: updatedCount === 0 && failedCount > 0 ? 'failed' : 'completed',
+        startedAt,
+        itemsCompleted: updatedCount,
+        totalItems: entries.length,
+        completedPaths: result.updatedPaths,
+        failures: result.failures,
+        error: result.failures[0]?.error,
+        retry: remainingEntries.length > 0 ? { type: 'attributes', restoreEntries: remainingEntries } : undefined,
+      });
+      if (result.updatedPaths.length > 0) {
+        const affectedParents = Array.from(new Set(result.updatedPaths.map(getParentPath).filter(Boolean)));
+        await refreshChangedDirectories(affectedParents);
+      }
+      if (updatedCount === 0 && failedCount > 0) {
+        showToast(t.fileAttributes.applyFailed);
+      } else if (failedCount > 0) {
+        showToast(t.fileAttributes.partialFailure
+          .replace('{updated}', String(updatedCount))
+          .replace('{failed}', String(failedCount)));
+      } else if (updatedCount > 0) {
+        showToast(plural(
+          language,
+          updatedCount,
+          t.fileAttributes.successOne,
+          t.fileAttributes.successMany.replace('{count}', String(updatedCount)),
+        ));
+      }
+    } catch (error) {
+      recordTransferOperation({
+        kind: 'attributes',
+        sourcePaths: entries.map(entry => entry.path),
+        targetPath: getParentPath(entries[0]?.path ?? ''),
+        status: 'failed',
+        startedAt,
+        itemsCompleted: 0,
+        totalItems: entries.length,
+        error: String(error),
+        retry: { type: 'attributes', restoreEntries: entries },
+      });
+      showToast(t.fileAttributes.applyFailed);
+    } finally {
+      setIsFileOperationBusy(false);
+    }
+  }, [isFileOperationBusy, language, recordTransferOperation, refreshChangedDirectories, showToast, t.fileAttributes.applyFailed, t.fileAttributes.partialFailure, t.fileAttributes.successMany, t.fileAttributes.successOne]);
+
+  const retryTransfer = useCallback((operation: TransferOperationView) => {
+    if (!isRetryableTransferOperation(operation)) return;
+    const removeOperation = () => commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
+    if (operation.kind === 'delete' || operation.kind === 'recycle') {
+      const remainingPaths = operation.failures && operation.failures.length > 0
+        ? operation.failures.map(failure => failure.path)
+        : operation.sourcePaths;
+      removeOperation();
+      void performDeleteRef.current?.(remainingPaths, operation.kind === 'delete');
+      return;
+    }
+    switch (operation.kind) {
+      case 'rename': {
+        if (operation.retry?.type !== 'rename' || isFileOperationBusy || !isTauriDesktop()) return;
+        const targets = operation.retry.targets;
+        removeOperation();
+        void retryRenameTargets(targets);
+        return;
+      }
+      case 'restore': {
+        if (operation.retry?.type !== 'restore' || !isTauriDesktop() || recycleBinRestoreInFlight.current || recycleBinListingInFlight.current) return;
+        const items = operation.retry.items;
+        removeOperation();
+        void performRecycleBinRestore(items);
+        return;
+      }
+      case 'create': {
+        if (operation.retry?.type !== 'create' || isFileOperationBusy || !isTauriDesktop()) return;
+        const createRequest = operation.retry.request;
+        removeOperation();
+        void executeCreateItem(
+          { kind: createRequest.kind, pane: createRequest.pane, parentPath: createRequest.parentPath },
+          createRequest.name,
+          createRequest.shortcutTarget ?? '',
+        );
+        return;
+      }
+      case 'attributes': {
+        if (operation.retry?.type !== 'attributes' || isFileOperationBusy || !isTauriDesktop()) return;
+        const retryPayload = operation.retry;
+        removeOperation();
+        if (retryPayload.update?.paths.length) {
+          void handleApplyFileAttributes(retryPayload.update);
+        } else if (retryPayload.restoreEntries?.length) {
+          void retryRestoreMetadataEntries(retryPayload.restoreEntries);
+        }
+        return;
+      }
+      case 'copy':
+      case 'move':
+      case 'extract':
+      case 'compress': {
+        queueNativeTransfer(operation.kind, operation.sourcePaths, operation.targetPath, {
+          sourcePane: operation.sourcePane,
+          selectionPane: operation.selectionPane,
+          extractionMode: operation.extractionMode,
+          archiveName: operation.archiveName,
+          preserveNames: operation.preserveNames,
+        });
+        removeOperation();
+        return;
+      }
+    }
+  }, [commitTransferOperations, executeCreateItem, handleApplyFileAttributes, isFileOperationBusy, performRecycleBinRestore, queueNativeTransfer, retryRenameTargets, retryRestoreMetadataEntries]);
 
   const handleOpenRecycleBin = useCallback(async () => {
     await handleNavigate(RECYCLE_BIN_PATH, activePane);

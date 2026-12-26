@@ -1997,7 +1997,11 @@
     "error_portable_transfer_channel": "Impossibile aprire il canale di trasferimento del dispositivo portatile: {reason}",
     "error_portable_open_stream": "Impossibile aprire il flusso sul dispositivo portatile: {reason}",
     "error_portable_commit_file": "Impossibile confermare il file sul dispositivo portatile: {reason}",
-    "error_portable_read_source": "Impossibile leggere il file di origine: {reason}"
+    "error_portable_read_source": "Impossibile leggere il file di origine: {reason}",
+    "search_history": "Cerca nella cronologia",
+    "filter_by_status": "Filtra per stato",
+    "filter_all": "Tutti",
+    "no_matching_operations": "Nessuna operazione corrisponde alla ricerca o al filtro attuali."
   },
   "windowTitleBar": {
     "about_cyberfiles": "Informazioni su CyberFiles",

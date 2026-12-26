@@ -1997,7 +1997,11 @@
     "error_portable_transfer_channel": "Der Übertragungskanal des Wechseldatenträgers konnte nicht geöffnet werden: {reason}",
     "error_portable_open_stream": "Der Datenstrom auf dem Wechseldatenträger konnte nicht geöffnet werden: {reason}",
     "error_portable_commit_file": "Die Datei konnte auf dem Wechseldatenträger nicht bestätigt werden: {reason}",
-    "error_portable_read_source": "Die Quelldatei konnte nicht gelesen werden: {reason}"
+    "error_portable_read_source": "Die Quelldatei konnte nicht gelesen werden: {reason}",
+    "search_history": "Verlauf durchsuchen",
+    "filter_by_status": "Nach Status filtern",
+    "filter_all": "Alle",
+    "no_matching_operations": "Keine Vorgänge entsprechen der aktuellen Suche oder dem Filter."
   },
   "windowTitleBar": {
     "about_cyberfiles": "Über CyberFiles",
