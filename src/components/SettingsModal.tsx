@@ -1275,7 +1275,7 @@ export function SettingsModal({
             <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
               {renderSearchCategory(settingsTabLabels.appearance)}
 
-              <SettingsGroup label={t.settings.themeSection} description={t.settings.themeSectionDescription} first>
+              <SettingsGroup label={t.settings.themeSection} description={t.settings.themeSectionDescription} first collapsible defaultOpen forceOpen={searchActive}>
                 <SettingsCard searchUnit={false}>
                   <SettingsChoiceGrid
                     name="theme"
@@ -1323,7 +1323,7 @@ export function SettingsModal({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.listerTextSize} description={t.settings.listerTextSizeDescription}>
+              <SettingsGroup label={t.settings.listerTextSize} description={t.settings.listerTextSizeDescription} collapsible defaultOpen forceOpen={searchActive}>
                 <SettingsCard>
                   <SettingsChoiceGrid
                     name="lister-text-scale"
@@ -1336,7 +1336,7 @@ export function SettingsModal({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.interfaceSection} description={t.settings.interfaceSectionDescription}>
+              <SettingsGroup label={t.settings.interfaceSection} description={t.settings.interfaceSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive}>
                 <SettingsToggleCard
                   label={t.settings.showNotificationBanners}
                   description={t.settings.showNotificationBannersDescription}
@@ -1391,7 +1391,7 @@ export function SettingsModal({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.fileListAppearanceSection} description={t.settings.fileListAppearanceSectionDescription}>
+              <SettingsGroup label={t.settings.fileListAppearanceSection} description={t.settings.fileListAppearanceSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive}>
                 <SettingsToggleCard
                   label={t.settings.recentItemsTitle}
                   description={t.settings.recentItemsDescription}
