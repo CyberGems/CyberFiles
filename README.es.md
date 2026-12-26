@@ -359,7 +359,7 @@ Publicar una etiqueta `v*` cuya versión coincida con `package.json`, `src-tauri
 
 Las copias instaladas verifican cada actualización con una clave minisign. La clave pública vive en `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`); la privada es el secreto `TAURI_SIGNING_PRIVATE_KEY` del repositorio, junto con `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` si la clave tiene contraseña. Sin ese secreto el flujo de publicación se detiene antes de compilar, porque un instalador sin firma se instalaría y luego nunca se actualizaría.
 
-Cada versión escribe además `latest.json` (versión, notas, URL del instalador y firma) y lo publica en la rama `updater`. La app lee esa rama en lugar de `releases/latest/download/latest.json`, porque todas las versiones 0.x se marcan como pre-release y el endpoint `latest` de GitHub las ignora.
+Cada versión escribe además `latest.json` (versión, notas, URL del instalador y firma) y lo publica en la rama `updater`. La app lee esa rama en lugar de `releases/latest/download/latest.json`, para que el manifiesto del actualizador no dependa de qué versión marque GitHub como latest y quede fuera de la lista de releases. Las compilaciones portables descargan el archivo desde el release y verifican la misma firma minisign antes de reemplazarlo, por lo que el ZIP portable se publica junto a su archivo `.sig`.
 
 Secretos opcionales del release:
 

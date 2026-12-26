@@ -1,3 +1,5 @@
+<!-- release-version: 0.15.0 -->
+<!-- Update release-version with the template; it must match package.json, the newest CHANGELOG.md section and the release tag. -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/CyberGems/CyberFiles/main/public/icon.png" width="120" alt="CyberFiles">
 </p>

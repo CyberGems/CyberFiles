@@ -66,6 +66,22 @@ if (portableSignatureMentions < 2) {
   problems.push('release.yml does not attest and publish the portable update signature');
 }
 
+// Stable 0.x releases are eligible for winget like any other version, so only
+// prerelease tags (the ones carrying a hyphen) may be published as prerelease.
+if (/startsWith\(\s*github\.ref_name\s*,\s*'v0\.'\s*\)/.test(release)) {
+  problems.push('release.yml treats every v0.x tag as a prerelease, which keeps winget unreachable');
+}
+if (!/prerelease:\s*\$\{\{\s*contains\(github\.ref_name,\s*'-'\)\s*\}\}/.test(release)) {
+  problems.push('release.yml must publish a prerelease only for tags containing a hyphen');
+}
+const submitWinget = fs.readFileSync(path.join(workflowsDir, 'submit-winget.yml'), 'utf8');
+if (!/if:\s*github\.event_name == 'workflow_dispatch' \|\| !github\.event\.release\.prerelease/.test(submitWinget)) {
+  problems.push('submit-winget.yml no longer submits published stable releases automatically');
+}
+if (!/if \(\$release\.isDraft -or \$release\.isPrerelease\)/.test(submitWinget)) {
+  problems.push('submit-winget.yml does not reject draft or prerelease submissions explicitly');
+}
+
 for (const name of fs.readdirSync(workflowsDir).filter((entry) => /\.ya?ml$/.test(entry))) {
   const text = fs.readFileSync(path.join(workflowsDir, name), 'utf8');
   for (const line of text.split(/\r?\n/)) {

@@ -359,7 +359,7 @@ Pushing a `v*` tag whose version matches `package.json`, `src-tauri/tauri.conf.j
 
 Installed builds verify every update against a minisign key. The public key lives in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`); the private key is the `TAURI_SIGNING_PRIVATE_KEY` repository secret, with `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` when the key has a password. Without the secret the release job stops before building, because an unsigned installer would install and then never update.
 
-Each release also writes `latest.json` (version, notes, installer URL and signature) and publishes it to the `updater` branch. The app reads that branch instead of `releases/latest/download/latest.json`, because every 0.x release is marked as a pre-release and GitHub's `latest` endpoint skips those.
+Each release also writes `latest.json` (version, notes, installer URL and signature) and publishes it to the `updater` branch. The app reads that branch instead of `releases/latest/download/latest.json`, so the updater manifest stays independent of which release GitHub marks as latest and out of the release list. Portable builds download the archive from the release and verify the same minisign signature before replacing it, so the portable ZIP is published together with its `.sig` file.
 
 Optional release secrets:
 
