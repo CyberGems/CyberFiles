@@ -2013,7 +2013,18 @@
     "filter_type_create": "Create",
     "filter_type_rename": "Rename",
     "filter_type_attributes": "Timestamps & attributes",
-    "retry_all_count": "Retry all ({count})"
+    "retry_all_count": "Retry all ({count})",
+    "filter_partial": "Partial",
+    "filter_by_date": "Filter by date",
+    "filter_date_all": "Any time",
+    "filter_date_hour": "Last hour",
+    "filter_date_day": "Last 24 hours",
+    "filter_date_week": "Last 7 days",
+    "filter_date_month": "Last 30 days",
+    "retrying_all_count": "Retrying… ({completed}/{total})",
+    "cancel_retry_all": "Cancel retries",
+    "retry_all_cancelled": "Retry batch cancelled.",
+    "retry_all_finished": "Retry batch finished ({completed} of {total})."
   },
   "windowTitleBar": {
     "about_cyberfiles": "About CyberFiles",

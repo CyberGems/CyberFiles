@@ -32,7 +32,7 @@ import { plural } from '../locales/plural';
 import type { Language } from '../locales/translations';
 import { intlLocale } from '../locales/languages';
 import { localizeOperationError } from '../utils/operationErrors';
-import { isRetryableHistoryOperation } from '../utils/operationHistory';
+import { hasPartialFailures, isRetryableHistoryOperation, matchesOperationDateFilter, type OperationDateFilter } from '../utils/operationHistory';
 import { Tooltip } from './Tooltip';
 import type { FileMetadataUpdateRequest, NativeFileMetadataRestoreEntry, NativeTransferProgress } from '../utils/nativeFileSystem';
 import type { ArchiveExtractionMode } from '../types';
@@ -90,6 +90,12 @@ export interface TransferOperationView extends NativeTransferProgress {
   retry?: TransferRetry;
 }
 
+export interface RetryAllProgress {
+  active: boolean;
+  completed: number;
+  total: number;
+}
+
 export interface FileOperationModalProps {
   operations: TransferOperationView[];
   hidden?: boolean;
@@ -102,6 +108,8 @@ export interface FileOperationModalProps {
   onCancelAll?: () => void;
   onRetry?: (operation: TransferOperationView) => void;
   onRetryAll?: (operations: TransferOperationView[]) => void;
+  onCancelRetryAll?: () => void;
+  retryAllProgress?: RetryAllProgress | null;
   onNavigateTo?: (path: string) => void;
   onSubmitPassword: (jobId: string, password: string) => void;
   onClearHistory: () => void;
@@ -228,7 +236,7 @@ function formatDuration(startedAt: number | null | undefined, finishedAt: number
   return `${hours}h ${mins % 60}m`;
 }
 
-type HistoryStatusFilter = 'all' | 'completed' | 'failed' | 'cancelled';
+type HistoryStatusFilter = 'all' | 'completed' | 'failed' | 'cancelled' | 'partial';
 type HistoryKindFilter = 'all' | TransferKind;
 
 function operationSearchText(operation: TransferOperationView, language: string): string {
@@ -264,6 +272,8 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   onCancelAll,
   onRetry,
   onRetryAll,
+  onCancelRetryAll,
+  retryAllProgress,
   onNavigateTo,
   onSubmitPassword,
   onClearHistory,
@@ -281,6 +291,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<HistoryStatusFilter>('all');
   const [historyKindFilter, setHistoryKindFilter] = useState<HistoryKindFilter>('all');
+  const [historyDateFilter, setHistoryDateFilter] = useState<OperationDateFilter>('all');
 
   const panelRef = useRef<HTMLElement>(null);
   const lastSample = useRef<{ time: number; bytes: number } | null>(null);
@@ -297,11 +308,17 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   const terminalOperations = operations.filter(operation => ['completed', 'failed', 'cancelled'].includes(operation.status)).slice().reverse();
   const normalizedHistoryQuery = historyQuery.trim().toLowerCase();
   const recentOperations = terminalOperations.filter(operation => {
-    if (historyStatusFilter !== 'all' && operation.status !== historyStatusFilter) return false;
+    if (historyStatusFilter === 'partial') {
+      if (!hasPartialFailures(operation)) return false;
+    } else if (historyStatusFilter !== 'all' && operation.status !== historyStatusFilter) {
+      return false;
+    }
     if (historyKindFilter !== 'all' && operation.kind !== historyKindFilter) return false;
+    if (!matchesOperationDateFilter(operation, historyDateFilter)) return false;
     if (!normalizedHistoryQuery) return true;
     return operationSearchText(operation, language).includes(normalizedHistoryQuery);
   });
+  const retryAllRunning = Boolean(retryAllProgress?.active);
   const retryableHistoryOperations = recentOperations.filter(isRetryableHistoryOperation);
   const firstPasswordOperation = passwordOperations[0];
 
@@ -553,6 +570,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   setHistoryQuery('');
                   setHistoryStatusFilter('all');
                   setHistoryKindFilter('all');
+                  setHistoryDateFilter('all');
                   onClearHistory();
                 }}
                 className={`grid h-8 w-8 place-items-center rounded-md transition hover:bg-neutral-800 ${confirmClearHistory ? 'text-rose-300 hover:text-rose-200' : 'text-neutral-400 hover:text-neutral-100'}`}
@@ -941,11 +959,36 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
 
           {terminalOperations.length > 0 && (
             <section className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-950/40 p-3" aria-label={t.operations.recent_operations}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   {t.operations.activity_history} ({recentOperations.length === terminalOperations.length ? recentOperations.length : `${recentOperations.length}/${terminalOperations.length}`})
                 </h3>
-                {onRetryAll && retryableHistoryOperations.length > 0 && (
+                {onRetryAll && retryAllRunning && retryAllProgress && (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled
+                      aria-busy="true"
+                      className="inline-flex shrink-0 cursor-default items-center gap-1.5 rounded-md border border-amber-500/30 bg-neutral-950 px-2 py-1 text-[11px] font-medium text-amber-200/80 opacity-70"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 animate-spin" />
+                      {t.operations.retrying_all_count
+                        .replace('{completed}', String(retryAllProgress.completed))
+                        .replace('{total}', String(retryAllProgress.total))}
+                    </button>
+                    {onCancelRetryAll && (
+                      <button
+                        type="button"
+                        onClick={onCancelRetryAll}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-medium text-neutral-200 transition hover:border-rose-500/50 hover:bg-neutral-800 hover:text-rose-200"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        {t.operations.cancel_retry_all}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {onRetryAll && !retryAllRunning && retryableHistoryOperations.length > 0 && (
                   <button
                     type="button"
                     onClick={() => onRetryAll(retryableHistoryOperations)}
@@ -979,6 +1022,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   <option value="all">{t.operations.filter_all}</option>
                   <option value="completed">{t.operations.completed}</option>
                   <option value="failed">{t.operations.failed}</option>
+                  <option value="partial">{t.operations.filter_partial}</option>
                   <option value="cancelled">{t.operations.cancelled}</option>
                 </select>
                 <select
@@ -998,6 +1042,18 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
                   <option value="create">{t.operations.filter_type_create}</option>
                   <option value="rename">{t.operations.filter_type_rename}</option>
                   <option value="attributes">{t.operations.filter_type_attributes}</option>
+                </select>
+                <select
+                  value={historyDateFilter}
+                  onChange={event => setHistoryDateFilter(event.target.value as OperationDateFilter)}
+                  aria-label={t.operations.filter_by_date}
+                  className="shrink-0 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200 outline-none focus:border-cyan-500"
+                >
+                  <option value="all">{t.operations.filter_date_all}</option>
+                  <option value="hour">{t.operations.filter_date_hour}</option>
+                  <option value="day">{t.operations.filter_date_day}</option>
+                  <option value="week">{t.operations.filter_date_week}</option>
+                  <option value="month">{t.operations.filter_date_month}</option>
                 </select>
               </div>
               {recentOperations.length === 0 && (

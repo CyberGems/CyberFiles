@@ -84,7 +84,7 @@ import { TextInputContextMenu } from './components/TextInputContextMenu';
 import { TooltipPreferenceContext } from './components/Tooltip';
 import { WorkspaceManagerModal } from './components/WorkspaceManagerModal';
 import { UnsavedWorkspaceChangesModal, type WorkspaceChangesSaveNames } from './components/UnsavedWorkspaceChangesModal';
-import { FileOperationModal, type TransferOperationView, type TransferKind, type TransferStatus, type TransferRetry, type RetryRenameTarget, type RetryRestoreItem } from './components/FileOperationModal';
+import { FileOperationModal, type TransferOperationView, type TransferKind, type TransferStatus, type TransferRetry, type RetryRenameTarget, type RetryRestoreItem, type RetryAllProgress } from './components/FileOperationModal';
 import type { UndoHistoryItem } from './components/UndoHistoryMenu';
 
 
@@ -142,11 +142,11 @@ import { bootRecoveryResult, clearRecoverySnapshot, compareSnapshots, writeRecov
 import { recentFileActions, recordRecentEntry, removeRecentEntry, renameRecentEntries, toRecentFileItem, type RecentEntry } from './utils/recentFiles';
 import { isTransferCancelledError, localizeOperationError } from './utils/operationErrors';
 import {
-  isRetryableHistoryOperation,
   isRetryableTransferOperation,
   pruneTransferOperations,
   readTransferHistory,
   readUnreviewedOperationCounts,
+  selectRetryableHistoryOperations,
   serializeTransferHistory,
   writeTransferHistorySnapshot,
   writeUnreviewedOperationCounts,
@@ -1032,6 +1032,8 @@ export default function App() {
   const [isRecycleBinBusy, setIsRecycleBinBusy] = useState(false);
   const recycleBinRestoreInFlight = useRef(false);
   const retryAllInFlightRef = useRef(false);
+  const retryAllCancelRef = useRef(false);
+  const [retryAllProgress, setRetryAllProgress] = useState<RetryAllProgress | null>(null);
 
   const pushUndoAction = useCallback((action: Omit<UndoRecord, 'id' | 'timestamp'> & { id?: string; timestamp?: number }) => {
     const record: UndoRecord = {
@@ -7078,28 +7080,43 @@ export default function App() {
 
   const retryAllTransfers = useCallback(async (operations: TransferOperationView[]) => {
     if (retryAllInFlightRef.current) return;
-    const pending = operations
-      .filter(isRetryableHistoryOperation)
-      .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
+    const pending = selectRetryableHistoryOperations(operations);
     if (pending.length === 0) return;
     retryAllInFlightRef.current = true;
+    retryAllCancelRef.current = false;
+    let completed = 0;
+    setRetryAllProgress({ active: true, completed: 0, total: pending.length });
     try {
       for (const operation of pending) {
+        if (retryAllCancelRef.current) break;
         if (!transferOperationsRef.current.some(item => item.jobId === operation.jobId)) continue;
-        while (isFileOperationBusyRef.current || recycleBinRestoreInFlight.current || recycleBinListingInFlight.current) {
+        while (!retryAllCancelRef.current && (isFileOperationBusyRef.current || recycleBinRestoreInFlight.current || recycleBinListingInFlight.current)) {
           await new Promise<void>(resolve => { window.setTimeout(resolve, 25); });
         }
+        if (retryAllCancelRef.current) break;
         if (!transferOperationsRef.current.some(item => item.jobId === operation.jobId)) continue;
         try {
-          await retryOperation(operation);
+          if (await retryOperation(operation)) completed += 1;
         } catch {
           // Each retry helper reports its own errors; keep the rest of the batch moving.
         }
+        setRetryAllProgress({ active: true, completed, total: pending.length });
       }
     } finally {
+      const wasCancelled = retryAllCancelRef.current;
       retryAllInFlightRef.current = false;
+      retryAllCancelRef.current = false;
+      setRetryAllProgress(null);
+      showToast(wasCancelled
+        ? t.operations.retry_all_cancelled
+        : t.operations.retry_all_finished.replace('{completed}', String(completed)).replace('{total}', String(pending.length)));
     }
-  }, [retryOperation]);
+  }, [retryOperation, showToast, t.operations.retry_all_cancelled, t.operations.retry_all_finished]);
+
+  const cancelRetryAll = useCallback(() => {
+    if (!retryAllInFlightRef.current) return;
+    retryAllCancelRef.current = true;
+  }, []);
 
   const handleOpenRecycleBin = useCallback(async () => {
     await handleNavigate(RECYCLE_BIN_PATH, activePane);
@@ -9162,6 +9179,8 @@ export default function App() {
         onCancelAll={cancelAllTransfers}
         onRetry={retryTransfer}
         onRetryAll={operations => { void retryAllTransfers(operations); }}
+        onCancelRetryAll={cancelRetryAll}
+        retryAllProgress={retryAllProgress}
         onNavigateTo={handleNavigateFromOperations}
         onSubmitPassword={submitArchivePassword}
         onClearHistory={clearTransferHistory}

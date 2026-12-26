@@ -2013,7 +2013,18 @@
     "filter_type_create": "Criar",
     "filter_type_rename": "Renomear",
     "filter_type_attributes": "Timestamps e atributos",
-    "retry_all_count": "Tentar tudo novamente ({count})"
+    "retry_all_count": "Tentar tudo novamente ({count})",
+    "filter_partial": "Parcial",
+    "filter_by_date": "Filtrar por data",
+    "filter_date_all": "Qualquer período",
+    "filter_date_hour": "Última hora",
+    "filter_date_day": "Últimas 24 horas",
+    "filter_date_week": "Últimos 7 dias",
+    "filter_date_month": "Últimos 30 dias",
+    "retrying_all_count": "Tentando novamente… ({completed}/{total})",
+    "cancel_retry_all": "Cancelar novas tentativas",
+    "retry_all_cancelled": "Lote de novas tentativas cancelado.",
+    "retry_all_finished": "Lote de novas tentativas concluído ({completed} de {total})."
   },
   "windowTitleBar": {
     "about_cyberfiles": "Sobre o CyberFiles",

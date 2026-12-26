@@ -2036,7 +2036,18 @@
     "filter_type_create": "Créer",
     "filter_type_rename": "Renommer",
     "filter_type_attributes": "Horodatages et attributs",
-    "retry_all_count": "Tout réessayer ({count})"
+    "retry_all_count": "Tout réessayer ({count})",
+    "filter_partial": "Partiel",
+    "filter_by_date": "Filtrer par date",
+    "filter_date_all": "Tout moment",
+    "filter_date_hour": "Dernière heure",
+    "filter_date_day": "Dernières 24 heures",
+    "filter_date_week": "7 derniers jours",
+    "filter_date_month": "30 derniers jours",
+    "retrying_all_count": "Nouvelle tentative… ({completed}/{total})",
+    "cancel_retry_all": "Annuler les nouvelles tentatives",
+    "retry_all_cancelled": "Lot de nouvelles tentatives annulé.",
+    "retry_all_finished": "Lot de nouvelles tentatives terminé ({completed} sur {total})."
   },
   "githubStar": {
     "idle": "Ajouter une étoile sur GitHub",

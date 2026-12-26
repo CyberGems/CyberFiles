@@ -4,11 +4,14 @@ import {
   MAX_OPERATION_HISTORY_ENTRIES,
   OPERATION_BADGES_STORAGE_KEY,
   OPERATION_HISTORY_STORAGE_KEY,
+  hasPartialFailures,
   isRetryableHistoryOperation,
   isRetryableTransferOperation,
+  matchesOperationDateFilter,
   pruneTransferOperations,
   readTransferHistory,
   readUnreviewedOperationCounts,
+  selectRetryableHistoryOperations,
   serializeTransferHistory,
   writeTransferHistorySnapshot,
   writeUnreviewedOperationCounts,
@@ -199,4 +202,27 @@ test('history retry requires a failure, cancellation, or partial failure', () =>
   assert.equal(history('completed', [{ path: 'C:\\a', error: 'denied' }]), true);
   assert.equal(history('completed'), false);
   assert.equal(history('completed', [{ path: 'C:\\a', error: 'denied' }], { type: 'attributes' }), false);
+});
+
+test('retry all selects retryable history entries oldest first', () => {
+  const oldest = { ...operation(1, 'failed'), startedAt: 100 };
+  const middle = { ...operation(2, 'completed'), startedAt: 200, failures: [{ path: 'C:\\x', error: 'denied' }] };
+  const newest = { ...operation(3, 'cancelled'), startedAt: 300 };
+  const selected = selectRetryableHistoryOperations([newest, operation(4), middle, oldest]);
+  assert.deepEqual(selected.map(item => item.jobId), ['job-1', 'job-2', 'job-3']);
+});
+
+test('partial and date filters classify history entries', () => {
+  assert.equal(hasPartialFailures({ status: 'completed', failures: [{ path: 'C:\\x', error: 'denied' }] }), true);
+  assert.equal(hasPartialFailures({ status: 'completed' }), false);
+  assert.equal(hasPartialFailures({ status: 'failed', failures: [{ path: 'C:\\x', error: 'denied' }] }), false);
+  const now = 1_000_000_000;
+  const entry = { startedAt: now - 10_000, finishedAt: now - 5_000 };
+  assert.equal(matchesOperationDateFilter(entry, 'all', now), true);
+  assert.equal(matchesOperationDateFilter(entry, 'hour', now), true);
+  assert.equal(matchesOperationDateFilter({ startedAt: now - 2 * 60 * 60 * 1000, finishedAt: now - 2 * 60 * 60 * 1000 }, 'hour', now), false);
+  assert.equal(matchesOperationDateFilter({ startedAt: now - 2 * 60 * 60 * 1000, finishedAt: now - 2 * 60 * 60 * 1000 }, 'day', now), true);
+  assert.equal(matchesOperationDateFilter({ startedAt: now - 8 * 24 * 60 * 60 * 1000, finishedAt: null }, 'week', now), false);
+  assert.equal(matchesOperationDateFilter({ startedAt: now - 8 * 24 * 60 * 60 * 1000, finishedAt: null }, 'month', now), true);
+  assert.equal(matchesOperationDateFilter({ startedAt: null, finishedAt: null }, 'day', now), false);
 });

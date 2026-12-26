@@ -2013,7 +2013,18 @@
     "filter_type_create": "Erstellen",
     "filter_type_rename": "Umbenennen",
     "filter_type_attributes": "Zeitstempel & Attribute",
-    "retry_all_count": "Alle wiederholen ({count})"
+    "retry_all_count": "Alle wiederholen ({count})",
+    "filter_partial": "Teilweise",
+    "filter_by_date": "Nach Datum filtern",
+    "filter_date_all": "Beliebiger Zeitraum",
+    "filter_date_hour": "Letzte Stunde",
+    "filter_date_day": "Letzte 24 Stunden",
+    "filter_date_week": "Letzte 7 Tage",
+    "filter_date_month": "Letzte 30 Tage",
+    "retrying_all_count": "Wiederholen… ({completed}/{total})",
+    "cancel_retry_all": "Wiederholungen abbrechen",
+    "retry_all_cancelled": "Wiederholungsstapel abgebrochen.",
+    "retry_all_finished": "Wiederholungsstapel abgeschlossen ({completed} von {total})."
   },
   "windowTitleBar": {
     "about_cyberfiles": "Über CyberFiles",
