@@ -7000,16 +7000,15 @@ export default function App() {
   const retryTransfer = useCallback((operation: TransferOperationView) => {
     if (!isRetryableTransferOperation(operation)) return;
     const removeOperation = () => commitTransferOperations(transferOperationsRef.current.filter(op => op.jobId !== operation.jobId));
+    if (operation.kind === 'delete' || operation.kind === 'recycle') {
+      const remainingPaths = operation.failures && operation.failures.length > 0
+        ? operation.failures.map(failure => failure.path)
+        : operation.sourcePaths;
+      removeOperation();
+      void performDeleteRef.current?.(remainingPaths, operation.kind === 'delete');
+      return;
+    }
     switch (operation.kind) {
-      case 'delete':
-      case 'recycle': {
-        const remainingPaths = operation.failures && operation.failures.length > 0
-          ? operation.failures.map(failure => failure.path)
-          : operation.sourcePaths;
-        removeOperation();
-        void performDeleteRef.current?.(remainingPaths, operation.kind === 'delete');
-        return;
-      }
       case 'rename': {
         if (operation.retry?.type !== 'rename' || isFileOperationBusy || !isTauriDesktop()) return;
         const targets = operation.retry.targets;
