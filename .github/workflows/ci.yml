@@ -61,6 +61,11 @@ jobs:
       - name: Theme accent
         run: node scripts/check-light-theme.mjs
 
+      # Every raw palette shade used by a component needs a gray and light
+      # override so the three themes cannot silently drift apart.
+      - name: Theme palette
+        run: node scripts/check-theme-palette.mjs
+
       # The column normalizer had two copies and they drifted. This keeps one
       # owner, for the same reason as above.
       - name: Shared normalizers
