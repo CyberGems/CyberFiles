@@ -970,6 +970,46 @@ fn send_message_to_existing_instance(portable: bool, message: &str) -> bool {
 
 static PENDING_OPEN_PATHS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/* Folders the renderer has actually listed in this session. The elevated terminal
+   entry point only accepts one of them, so an injected IPC call cannot open a
+   PowerShell or cmd prompt in a folder the UI never showed. */
+const MAX_LISTED_TERMINAL_DIRECTORIES: usize = 256;
+static LISTED_TERMINAL_DIRECTORIES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn terminal_directory_key(path: &Path) -> String {
+    display_path(path)
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_lowercase()
+}
+
+fn terminal_directory_is_listed(path: &Path, listed: &[String]) -> bool {
+    let key = terminal_directory_key(path);
+    !key.is_empty() && listed.iter().any(|entry| entry == &key)
+}
+
+fn remember_listed_terminal_directory(path: &Path) {
+    let key = terminal_directory_key(path);
+    if key.is_empty() {
+        return;
+    }
+    if let Ok(mut listed) = LISTED_TERMINAL_DIRECTORIES.lock() {
+        listed.retain(|entry| entry != &key);
+        listed.push(key);
+        let overflow = listed.len().saturating_sub(MAX_LISTED_TERMINAL_DIRECTORIES);
+        if overflow > 0 {
+            listed.drain(0..overflow);
+        }
+    }
+}
+
+fn terminal_directory_was_listed(path: &Path) -> bool {
+    LISTED_TERMINAL_DIRECTORIES
+        .lock()
+        .map(|listed| terminal_directory_is_listed(path, &listed))
+        .unwrap_or(false)
+}
+
 #[tauri::command]
 fn take_pending_open_paths() -> Result<Vec<String>, String> {
     let mut paths = PENDING_OPEN_PATHS.lock().map_err(|error| error.to_string())?;
@@ -4320,6 +4360,7 @@ async fn list_directory(path: String, offset: usize) -> Result<DirectoryListing,
             .unwrap_or_else(|| root.to_string_lossy().to_string());
         let read_dir = fs::read_dir(&root)
             .map_err(|error| format_network_access_error(&expanded, &error, "Cannot read folder"))?;
+        remember_listed_terminal_directory(&root);
         // Count every valid entry so the status bar totals stay exact, but keep
         // only the requested page in memory and in the IPC payload. A folder
         // with hundreds of thousands of files therefore cannot allocate a giant
@@ -4540,6 +4581,7 @@ async fn list_flat_directory(path: String) -> Result<FlatDirectoryListing, Strin
                 });
             }
         }
+        remember_listed_terminal_directory(&root);
         Ok(FlatDirectoryListing {
             entries,
             counts,
@@ -11538,6 +11580,9 @@ fn launch_terminal_in_folder(path: &str, terminal: &str) -> Result<(), String> {
     if !folder.is_dir() {
         return Err("The active location is not an available folder.".to_string());
     }
+    if !terminal_directory_was_listed(&folder) {
+        return Err("Open the folder in CyberFiles before launching a terminal there.".to_string());
+    }
     let (executable, elevated) = match terminal {
         "cmd" => ("cmd.exe", false),
         "cmd-admin" => ("cmd.exe", true),
@@ -12703,6 +12748,7 @@ mod tests {
         canonical_directory, choose_monitor_index, classify_address_target, decide_restore,
         load_instance_preferences, pipe_open_path_is_valid, preserve_corrupt_file,
         expand_windows_environment_path, normalize_external_drop_paths, plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
+        terminal_directory_is_listed, terminal_directory_key,
         tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
         MonitorDescriptor, StoredWindowState, TRAY_MENU_FLYOUT_EXTRA_WIDTH,
     };
@@ -12716,6 +12762,16 @@ mod tests {
         assert!(!pipe_open_path_is_valid("__WIN_E__"));
         assert!(!pipe_open_path_is_valid("__FOCUS__"));
         assert!(!pipe_open_path_is_valid(r"C:\cyberfiles-definitely-missing-path-xyz"));
+    }
+
+    #[test]
+    fn terminal_folders_must_match_a_listed_directory_case_insensitively() {
+        let folder = Path::new(r"C:\Users\Example\Docs");
+        let listed = vec![terminal_directory_key(Path::new(r"\\?\c:\users\example\docs\"))];
+        assert_eq!(listed, vec![r"c:\users\example\docs".to_string()]);
+        assert!(terminal_directory_is_listed(folder, &listed));
+        assert!(!terminal_directory_is_listed(Path::new(r"C:\Users\Example\Other"), &listed));
+        assert!(!terminal_directory_is_listed(folder, &[]));
     }
 
     #[test]

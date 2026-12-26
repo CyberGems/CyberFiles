@@ -1,3 +1,5 @@
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use minisign_verify::{PublicKey, Signature};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -16,10 +18,52 @@ type AbortDownload = Box<dyn Fn() + Send>;
 /// Portable archives are normally a few tens of megabytes; the cap bounds a
 /// misbehaving or malicious server before it can fill the download directory.
 const MAX_PORTABLE_ARCHIVE_BYTES: u64 = 500 * 1024 * 1024;
+const TAURI_CONFIG: &str = include_str!("../tauri.conf.json");
 
 fn portable_download_within_limit(downloaded: u64, chunk_len: usize, total: Option<u64>) -> bool {
     let next = downloaded.saturating_add(chunk_len as u64);
     next <= MAX_PORTABLE_ARCHIVE_BYTES && total.is_none_or(|total| total <= MAX_PORTABLE_ARCHIVE_BYTES)
+}
+
+/* The updater public key is the same minisign key the installer updater verifies
+   with, decoded once from the embedded Tauri config. */
+fn updater_public_key() -> Result<PublicKey, String> {
+    let config: serde_json::Value =
+        serde_json::from_str(TAURI_CONFIG).map_err(|error| format!("Invalid Tauri config: {error}"))?;
+    let encoded = config
+        .pointer("/plugins/updater/pubkey")
+        .and_then(|value| value.as_str())
+        .filter(|value| !value.is_empty())
+        .ok_or("The updater public key is not configured")?;
+    let decoded = STANDARD
+        .decode(encoded)
+        .map_err(|error| format!("Invalid updater public key: {error}"))?;
+    let public_key_text = String::from_utf8(decoded)
+        .map_err(|error| format!("Invalid updater public key: {error}"))?;
+    PublicKey::decode(&public_key_text).map_err(|error| format!("Invalid updater public key: {error}"))
+}
+
+/* Tauri's signer writes its minisign signature base64-encoded in the .sig file,
+   carrying the version in the signed trusted comment. */
+fn decode_portable_signature(encoded: &str, expected_version: &str) -> Result<Signature, String> {
+    let decoded = STANDARD
+        .decode(encoded.trim())
+        .map_err(|error| format!("Invalid portable update signature: {error}"))?;
+    let signature_text = String::from_utf8(decoded)
+        .map_err(|error| format!("Invalid portable update signature: {error}"))?;
+    let signature = Signature::decode(&signature_text)
+        .map_err(|error| format!("Invalid portable update signature: {error}"))?;
+    let signed_version = signature
+        .trusted_comment()
+        .split('\t')
+        .find_map(|part| part.strip_prefix("version:"))
+        .ok_or("The portable update signature does not name a version")?;
+    if signed_version != expected_version {
+        return Err(format!(
+            "The portable update signature is for version {signed_version}, not {expected_version}"
+        ));
+    }
+    Ok(signature)
 }
 
 #[derive(Default)]
@@ -182,6 +226,20 @@ async fn download_portable(
         .map_err(|error| error.to_string())?;
     let expected = archive_checksum(&checksums, &filename)
         .ok_or("The release does not publish the portable archive checksum")?;
+    let signature_text = client
+        .get(format!("{base}/{filename}.sig"))
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|error| format!("Could not download the portable update signature: {error}"))?
+        .text()
+        .await
+        .map_err(|error| format!("Could not read the portable update signature: {error}"))?;
+    let public_key = updater_public_key()?;
+    let signature = decode_portable_signature(&signature_text, version)?;
+    let mut signature_verifier = public_key
+        .verify_stream(&signature)
+        .map_err(|error| format!("Could not verify the portable update signature: {error}"))?;
 
     fs::create_dir_all(directory).map_err(|error| error.to_string())?;
     let destination = directory.join(&filename);
@@ -213,6 +271,7 @@ async fn download_portable(
         }
         file.write_all(&chunk).map_err(|error| error.to_string())?;
         hash.update(&chunk);
+        signature_verifier.update(&chunk);
         downloaded += chunk.len() as u64;
         let _ = progress.send(Progress { downloaded, total });
     }
@@ -221,6 +280,9 @@ async fn download_portable(
     if !format!("{:x}", hash.finalize()).eq_ignore_ascii_case(expected) {
         return Err("The portable archive checksum does not match".into());
     }
+    signature_verifier
+        .finalize()
+        .map_err(|error| format!("The portable update signature does not match: {error}"))?;
     fs::rename(&partial.0, &destination).map_err(|error| error.to_string())?;
     Ok(VerifiedPackage::Portable(destination))
 }
@@ -237,7 +299,14 @@ fn archive_checksum<'a>(manifest: &'a str, filename: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{archive_checksum, portable_download_within_limit, MAX_PORTABLE_ARCHIVE_BYTES};
+    use super::{
+        archive_checksum, decode_portable_signature, portable_download_within_limit, updater_public_key,
+        MAX_PORTABLE_ARCHIVE_BYTES,
+    };
+    use minisign_verify::PublicKey;
+
+    const TEST_PUBLIC_KEY_TEXT: &str = "untrusted comment: minisign public key: 42776A5AF732AED4\nRWTUrjL3Wmp3QriT74la0PqJXiWR6Aqr+XN2/yOqXLGsh+B0Ty4yoy3r\n";
+    const TEST_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVXJqTDNXbXAzUWcwL2FNTENTN05TM2RJcm40VVJ5MEppRUZmYk84Y2dLQkI5U2VaYkxhOGtBY0dZYS9ROWVlSENLRHJRSDRvTlpMSVA2V3NCbkUvU01YTzNzeFhUSlFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjYzNTMxCWZpbGU6ZGF0YS5iaW4JdmVyc2lvbjowLjE1LjAKbW1Na1U1TWF4WWNkVkxoR01reCsyUkdRZ1dFREdZNFNVQ2ZCcUNWVHg1RVdYL1VUSE1FTDJDcU9FN1lOZXRiSzJXVDFwZXMxdnBkdmNjUFV2MlQxRHc9PQo=";
 
     #[test]
     fn portable_download_cap_applies_to_header_and_streamed_bytes() {
@@ -246,6 +315,30 @@ mod tests {
         assert!(portable_download_within_limit(MAX_PORTABLE_ARCHIVE_BYTES, 0, None));
         assert!(!portable_download_within_limit(MAX_PORTABLE_ARCHIVE_BYTES, 1, None));
         assert!(!portable_download_within_limit(u64::MAX, 1, None));
+    }
+
+    #[test]
+    fn portable_update_signature_requires_a_matching_signed_version_and_data() {
+        let public_key = PublicKey::decode(TEST_PUBLIC_KEY_TEXT).expect("fixture public key");
+        let data = b"portable-fixture-data";
+        let signature = decode_portable_signature(TEST_SIGNATURE, "0.15.0").expect("fixture signature");
+        public_key.verify(data, &signature, false).expect("fixture signature verifies");
+        let mut stream = public_key.verify_stream(&signature).expect("fixture stream verifies");
+        stream.update(data);
+        stream.finalize().expect("fixture stream finalizes");
+        let mut tampered = public_key.verify_stream(&signature).expect("tampered stream starts");
+        tampered.update(b"tampered");
+        assert!(tampered.finalize().is_err());
+        assert!(public_key.verify(b"tampered", &signature, false).is_err());
+        assert!(decode_portable_signature(TEST_SIGNATURE, "0.16.0").is_err());
+        assert!(decode_portable_signature("not base64", "0.15.0").is_err());
+    }
+
+    #[test]
+    fn embedded_updater_public_key_decodes() {
+        let key = updater_public_key().expect("the configured updater public key is a valid minisign key");
+        let signature = decode_portable_signature(TEST_SIGNATURE, "0.15.0").expect("fixture signature");
+        assert!(key.verify(b"portable-fixture-data", &signature, false).is_err());
     }
 
     #[test]

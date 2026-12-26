@@ -52,6 +52,20 @@ if (sbomMentions < 2) {
   problems.push('sbom.spdx.json is generated but never uploaded with the release');
 }
 
+// Portable builds fetch the archive directly from the release and verify its
+// minisign signature before replacing it, so the workflow has to sign it with
+// the app version and publish the .sig beside the archive.
+if (!/npx\s+tauri\s+signer\s+sign\b[^\n]*--app-version/.test(release)) {
+  problems.push('release.yml does not sign the portable archive with the Tauri minisign signer and --app-version');
+}
+if (!/Test-Path\s+-LiteralPath\s+\$portableSignaturePath/.test(release)) {
+  problems.push('release.yml does not verify that the portable update signature exists');
+}
+const portableSignatureMentions = (release.match(/CyberFiles_\*_x64-portable\.zip\.sig/g) ?? []).length;
+if (portableSignatureMentions < 2) {
+  problems.push('release.yml does not attest and publish the portable update signature');
+}
+
 for (const name of fs.readdirSync(workflowsDir).filter((entry) => /\.ya?ml$/.test(entry))) {
   const text = fs.readFileSync(path.join(workflowsDir, name), 'utf8');
   for (const line of text.split(/\r?\n/)) {
