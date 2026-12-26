@@ -66,6 +66,23 @@ Revisit the ESLint adoption when this project moves to a supported TypeScript
 line, or when `typescript-eslint` adds TS 7 support. `npm run lint` (tsc) still
 catches type errors; it does not catch hook-order or dependency mistakes.
 
+## Explicit `any` guard
+
+`tsconfig.json` enables `strict`, `noUnusedLocals` and `noUnusedParameters`,
+but none of those reject an explicit `any`: a parameter annotation, cast or
+generic argument written as `any` still compiles and turns off checking for
+every value that flows through it. `tsc` has no flag to ban it, and ESLint
+remains blocked on TypeScript 7.
+
+`scripts/check-explicit-any.mjs` walks the AST that Vite already ships and
+fails on every `any` type keyword under `src/`. Comments, strings and property
+or member names such as `.any` are not types and do not trigger it. The rule
+lives in `scripts/explicitAny.mjs`, with tests in `scripts/explicitAny.test.mjs`.
+
+Run it with `npm run check:any`. It also runs as part of `npm run check`, the CI
+validate job and `scripts/smoke.mjs`. Prefer a concrete type, a generic
+parameter, or `unknown` plus a narrowing guard instead of an explicit `any`.
+
 ## TypeScript unused checks
 
 `tsconfig.json` enables `noUnusedLocals` and `noUnusedParameters`, so

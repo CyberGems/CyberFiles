@@ -82,6 +82,12 @@ jobs:
       - name: Hook dependencies
         run: node scripts/check-hook-dependencies.mjs
 
+      # Explicit `any` turns off type checking for everything it touches, and
+      # tsc has no flag to reject it. The AST walk in scripts/explicitAny.mjs
+      # is the guard while ESLint remains blocked on TypeScript 7.
+      - name: Explicit any
+        run: npm run check:any
+
       # The window state is written by Rust and read by Node. This prints it,
       # and fails only if the file is present but malformed.
       - name: Window state reader

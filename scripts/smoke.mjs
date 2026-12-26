@@ -223,6 +223,10 @@ execFileSync(process.execPath, ['scripts/check-react-hooks.mjs'], { stdio: 'inhe
 // Stale closures: a hook that reads a value its array omits. One documented
 // exception is the baseline, so a new one fails instead of joining a list.
 execFileSync(process.execPath, ['scripts/check-hook-dependencies.mjs'], { stdio: 'inherit' });
+// Explicit `any` turns off type checking wherever it appears. TypeScript has
+// no flag to reject it and ESLint cannot run on TypeScript 7 yet, so this
+// AST walk over src keeps the cleanup from drifting back.
+execFileSync(process.execPath, ['scripts/check-explicit-any.mjs'], { stdio: 'inherit' });
 // Static layer of the Keyboard Everywhere pilot: the documented local
 // shortcut inventory must still exist at its dispatch sites, and no local
 // chord may take a second modifier beyond the recorded findings. The
