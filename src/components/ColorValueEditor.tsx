@@ -238,6 +238,7 @@ export function ColorValueEditor({ label, value, disabled = false, onChange }: C
       {isOpen && !disabled && createPortal(
         <div
           ref={popoverRef}
+          data-color-picker-popover=""
           style={{
             position: 'fixed',
             top: popoverStyle?.top ?? 0,

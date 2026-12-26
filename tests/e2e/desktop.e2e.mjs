@@ -719,6 +719,172 @@ async function clickCss(session, css, { label = css } = {}) {
   }, { label: `clicking ${label}` });
 }
 
+/**
+ * Settings panel regression: tab switching, live search across the grouped
+ * sections, the collapsible Appearance groups, and Escape layering inside the
+ * color picker. Runs in the real WebView2 window.
+ */
+async function checkSettingsPanel(session) {
+  const { webdriver } = session;
+  // Start from English so the copy assertions are stable after the Help checks.
+  await reloadMainInLanguage(session, 'en');
+
+  await retryStale(async () => {
+    const button = await webdriver.findElement('header.cyberfiles-title-bar button[aria-label="Open settings"]');
+    await clickElement(session, button);
+  }, { label: 'opening Settings' });
+  await waitFor(() => webdriver.execute(`return Boolean(document.querySelector('.cyberfiles-settings-panel'));`), {
+    label: 'the Settings panel',
+  });
+
+  const tabs = await webdriver.execute(`return [...document.querySelectorAll('.cyberfiles-settings-panel [role="tab"]')].map(tab => tab.id);`);
+  const expectedTabs = [
+    'settings-tab-general',
+    'settings-tab-appearance',
+    'settings-tab-navigation',
+    'settings-tab-folders',
+    'settings-tab-shortcuts',
+    'settings-tab-system',
+  ];
+  if (JSON.stringify(tabs) !== JSON.stringify(expectedTabs)) {
+    fail(`Settings tabs changed: ${JSON.stringify(tabs)}`);
+  }
+
+  await webdriver.execute(`document.getElementById('settings-tab-appearance')?.click();`);
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const appearance = panel?.querySelector('[data-settings-tab-content="appearance"]');
+    const general = panel?.querySelector('[data-settings-tab-content="general"]');
+    return Boolean(appearance && !appearance.hidden && general?.hidden)
+      && document.getElementById('settings-tab-appearance')?.getAttribute('aria-selected') === 'true';
+  `), { label: 'the Appearance tab to become active' });
+
+  const groupState = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return [...panel.querySelectorAll('[data-settings-tab-content="appearance"] [data-settings-group-label]')].map(heading => {
+      const toggle = heading.querySelector('button[aria-controls]');
+      return { label: heading.textContent.trim(), expanded: toggle?.getAttribute('aria-expanded') ?? null };
+    });
+  `);
+  const collapsedLabels = groupState.filter(group => group.expanded === 'false').map(group => group.label);
+  if (groupState.length !== 4 || !collapsedLabels.includes('Interface') || !collapsedLabels.includes('File list appearance')) {
+    fail(`Appearance groups did not render with the expected collapsed defaults: ${JSON.stringify(groupState)}`);
+  }
+
+  await webdriver.execute(`document.getElementById('settings-tab-system')?.click();`);
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const system = panel?.querySelector('[data-settings-tab-content="system"]');
+    const labels = [...(system?.querySelectorAll('[data-settings-group-label]') ?? [])].map(label => label.textContent.trim());
+    return Boolean(system && !system.hidden && labels.includes('Windows integration'))
+      && document.getElementById('settings-tab-system')?.getAttribute('aria-selected') === 'true';
+  `), { label: 'the System tab and its Windows integration group' });
+
+  await webdriver.execute(`document.getElementById('settings-tab-appearance')?.click();`);
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return !panel?.querySelector('[data-settings-tab-content="appearance"]')?.hidden
+      && document.getElementById('settings-tab-appearance')?.getAttribute('aria-selected') === 'true';
+  `), { label: 'the Appearance tab to return' });
+
+  await typeIntoCss(session, '#settings-search', ['Win+E'], { clear: true, label: 'the Settings search field' });
+  const searchState = await waitFor(async () => {
+    const state = await webdriver.execute(`
+      const panel = document.querySelector('.cyberfiles-settings-panel');
+      if (!panel) return null;
+      const status = [...panel.querySelectorAll('[role="status"]')].map(node => node.textContent.trim()).join(' | ');
+      const headings = [...panel.querySelectorAll('[data-settings-search-category-heading]')]
+        .filter(node => node.offsetParent !== null)
+        .map(node => node.textContent.trim());
+      const units = [...panel.querySelectorAll('[data-settings-search-unit]')]
+        .filter(unit => !unit.querySelector('[data-settings-search-unit]'))
+        .filter(unit => !unit.hasAttribute('data-settings-search-hidden') && unit.offsetParent !== null)
+        .map(unit => unit.textContent.trim().replace(/\\s+/g, ' '));
+      return { status, headings, units };
+    `);
+    if (!state) return null;
+    return state.units.length === 2 && state.status.includes('2 results') ? state : null;
+  }, { timeoutMs: 10_000, label: 'the Win+E search to return the two Windows integration settings' });
+  if (searchState.headings.length !== 1 || searchState.headings[0] !== 'System') {
+    fail(`the Win+E search showed unexpected categories: ${JSON.stringify(searchState.headings)}`);
+  }
+  if (!searchState.units.every(text => text.includes('Win+E'))) {
+    fail(`the Win+E search returned unrelated settings: ${JSON.stringify(searchState.units)}`);
+  }
+
+  await pressKey(session, KEYS.Escape);
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return Boolean(panel)
+      && document.getElementById('settings-search')?.value === ''
+      && !panel.querySelector('[data-settings-search-category-heading]');
+  `), { timeoutMs: 8_000, label: 'Escape to clear the Settings search without closing the panel' });
+
+  const expanded = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const heading = [...panel.querySelectorAll('[data-settings-tab-content="appearance"] [data-settings-group-label]')]
+      .find(node => node.textContent.trim() === 'File list appearance');
+    const toggle = heading?.querySelector('button[aria-controls]');
+    if (!toggle) return false;
+    if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    return true;
+  `);
+  if (!expanded) fail('the File list appearance group could not be expanded');
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const heading = [...panel.querySelectorAll('[data-settings-tab-content="appearance"] [data-settings-group-label]')]
+      .find(node => node.textContent.trim() === 'File list appearance');
+    return heading?.querySelector('button[aria-controls]')?.getAttribute('aria-expanded') === 'true';
+  `), { timeoutMs: 5_000, label: 'the File list appearance group to expand' });
+
+  const openedPicker = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const button = [...panel.querySelectorAll('button[aria-label="Open color picker"]')]
+      .find(node => !node.disabled && node.offsetParent !== null);
+    if (!button) return false;
+    button.closest('[data-settings-search-unit]')?.scrollIntoView({ block: 'center' });
+    button.click();
+    return true;
+  `);
+  if (!openedPicker) fail('the color picker trigger is missing from Appearance');
+
+  const picker = await waitFor(async () => {
+    const state = await webdriver.execute(`
+      const popover = document.querySelector('[data-color-picker-popover]');
+      const panel = document.querySelector('.cyberfiles-settings-panel');
+      if (!popover || !panel) return null;
+      const rect = popover.getBoundingClientRect();
+      return {
+        visible: getComputedStyle(popover).visibility !== 'hidden' && rect.width > 0 && rect.height > 0,
+        inBody: popover.parentElement === document.body,
+        inBounds: rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth,
+        rect: {
+          top: Math.round(rect.top),
+          bottom: Math.round(rect.bottom),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+        },
+      };
+    `);
+    return state?.visible ? state : null;
+  }, { timeoutMs: 8_000, label: 'the color picker popover to open visibly' });
+  if (!picker.inBody) fail(`the color picker popover is not rendered in a body portal: ${JSON.stringify(picker)}`);
+  if (!picker.inBounds) fail(`the color picker popover escaped the viewport: ${JSON.stringify(picker)}`);
+
+  await pressKey(session, KEYS.Escape);
+  await waitFor(() => webdriver.execute(`
+    return Boolean(document.querySelector('.cyberfiles-settings-panel'))
+      && !document.querySelector('[data-color-picker-popover]');
+  `), { timeoutMs: 8_000, label: 'Escape to close only the color picker' });
+
+  await pressKey(session, KEYS.Escape);
+  await waitFor(() => webdriver.execute(`return !document.querySelector('.cyberfiles-settings-panel');`), {
+    timeoutMs: 8_000,
+    label: 'Settings to close after Escape',
+  });
+  log(`Settings panel: 6 tabs, search, collapsible groups and color picker Escape verified (picker ${picker.rect.left},${picker.rect.top}..${picker.rect.right},${picker.rect.bottom})`);
+}
+
 async function clickFileRow(session, name) {
   await retryStale(async () => clickElement(session, await waitForFileRow(session, name)), { label: `clicking the "${name}" row` });
 }
@@ -1316,6 +1482,9 @@ async function runScenario({ profile, drivers }) {
     // 6b. The Help submenu standard in both surfaces, in every shipped language.
     await checkHelpMenus(session);
     log('Help menus match the suite standard in six languages without clipping');
+
+    // 6c. Settings panel: tabs, live search, collapsible groups and Escape layering.
+    await checkSettingsPanel(session);
 
     // 7. The live recovery snapshot exists before quitting...
     const recoveryPath = path.join(profile.appdata, CONFIG_IDENTIFIER, RECOVERY_SNAPSHOT_FILE);
