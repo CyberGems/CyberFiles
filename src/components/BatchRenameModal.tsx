@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   ArrowRight,
@@ -24,12 +24,12 @@ interface BatchRenameModalProps {
   onApplyRename: (renames: { id: string; original: string; renamed: string }[]) => boolean | Promise<boolean>;
 }
 
-export const BatchRenameModal: React.FC<BatchRenameModalProps> = ({
+export function BatchRenameModal({
   isOpen,
   onClose,
   selectedItems,
   onApplyRename,
-}) => {
+}: BatchRenameModalProps) {
   const { t } = useLanguage();
   const applyButtonRef = useRef<HTMLButtonElement>(null);
   const [applyError, setApplyError] = useState('');
@@ -420,4 +420,4 @@ export const BatchRenameModal: React.FC<BatchRenameModalProps> = ({
       </div>
     </div>
   );
-};
+}

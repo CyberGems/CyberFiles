@@ -148,7 +148,7 @@ interface PreviewPaneProps {
   onOpenWithDefaultApp: () => void;
 }
 
-export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onClose, nativePropertiesSupported, onOpenWindowsProperties, onOpenWithDefaultApp }) => {
+export function PreviewPane({ item, dateFormat, onClose, nativePropertiesSupported, onOpenWindowsProperties, onOpenWithDefaultApp }: PreviewPaneProps) {
   const [copied, setCopied] = useState(false);
   const [collapsedSection, setCollapsedSection] = useState<'preview' | 'properties' | null>(null);
   const previewCollapsed = collapsedSection === 'preview';
@@ -674,4 +674,4 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
 
     </aside>
   );
-};
+}

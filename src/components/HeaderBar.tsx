@@ -1,4 +1,4 @@
-import React from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Columns2,
   FolderPlus,
@@ -81,7 +81,7 @@ interface HeaderBarProps {
   onToggleStyleLock: () => void;
 }
 
-export const HeaderBar: React.FC<HeaderBarProps> = ({
+export function HeaderBar({
   layout,
   onLayoutChange,
   isCompactWindow,
@@ -122,17 +122,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleAutoSaveWorkspace,
   styleLocked,
   onToggleStyleLock,
-}) => {
+}: HeaderBarProps) {
   const { t, language } = useLanguage();
   const disabled = selectedCount === 0;
-  const [openToolbarMenu, setOpenToolbarMenu] = React.useState<'terminal' | 'view' | 'layout' | null>(null);
-  const terminalControlRef = React.useRef<HTMLDivElement>(null);
-  const viewControlRef = React.useRef<HTMLDivElement>(null);
-  const layoutControlRef = React.useRef<HTMLDivElement>(null);
-  const menuRootRef = React.useRef<HTMLDivElement>(null);
-  const barRef = React.useRef<HTMLElement>(null);
-  const [collapsedGroups, setCollapsedGroups] = React.useState<string[]>([]);
-  const [denseToolbar, setDenseToolbar] = React.useState(false);
+  const [openToolbarMenu, setOpenToolbarMenu] = useState<'terminal' | 'view' | 'layout' | null>(null);
+  const terminalControlRef = useRef<HTMLDivElement>(null);
+  const viewControlRef = useRef<HTMLDivElement>(null);
+  const layoutControlRef = useRef<HTMLDivElement>(null);
+  const menuRootRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLElement>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [denseToolbar, setDenseToolbar] = useState(false);
   const hasDriveRoot = /^[a-z]:/i.test(currentFolderPath) && (currentFolderPath[2] === '\\' || currentFolderPath[2] === '/');
   const canOpenInExplorer = windowsActionsAvailable && !currentFolderPath.startsWith('::') && (hasDriveRoot || currentFolderPath.startsWith('\\\\') || isPortablePath(currentFolderPath));
   const canOpenTerminal = windowsActionsAvailable && !currentFolderPath.startsWith('::') && (hasDriveRoot || currentFolderPath.startsWith('\\\\'));
@@ -180,7 +180,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
      would reach the same result does not touch the DOM again: mutating classes
      re-fires the ResizeObserver, and an unconditional reset loop would peg the
      main thread. */
-  const fitSignatureRef = React.useRef('');
+  const fitSignatureRef = useRef('');
   fitSignatureRef.current = [
     toolbarLabelPosition,
     language,
@@ -192,9 +192,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     propertiesPanelOpen ? 'props' : 'noprops',
     flatView ? 'flat' : 'nflat',
   ].join('|');
-  const lastFitKeyRef = React.useRef('');
+  const lastFitKeyRef = useRef('');
 
-  const fitToolbar = React.useCallback(() => {
+  const fitToolbar = useCallback(() => {
     const bar = barRef.current;
     if (!bar) return;
     const key = [
@@ -256,11 +256,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     setDenseToolbar(prev => (prev === desiredDense ? prev : desiredDense));
   }, []);
 
-  React.useLayoutEffect(() => {
+  useLayoutEffect(() => {
     fitToolbar();
   });
 
-  React.useEffect(() => {
+  useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
     const observer = new ResizeObserver(() => fitToolbar());
@@ -271,7 +271,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     return () => observer.disconnect();
   }, [fitToolbar]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!openToolbarMenu) return;
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
@@ -711,4 +711,4 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     </header>
     </ToolbarDensityContext.Provider>
   );
-};
+}

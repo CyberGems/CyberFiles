@@ -58,10 +58,10 @@ function KeyChips({ chord }: { chord: string }) {
   );
 }
 
-export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
+export function KeyboardShortcutsModal({
   isOpen,
   onClose,
-}) => {
+}: KeyboardShortcutsModalProps) {
   const { t } = useLanguage();
   const sheet = t.shortcutsSheet;
   const [query, setQuery] = useState('');
@@ -250,4 +250,4 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       </div>
     </div>
   );
-};
+}

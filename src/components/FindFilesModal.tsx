@@ -114,7 +114,7 @@ interface FindFilesModalProps {
   onPreviewFile?: (file: FileItem) => void;
 }
 
-export const FindFilesModal: React.FC<FindFilesModalProps> = ({
+export function FindFilesModal({
   isOpen,
   onClose,
   allFiles,
@@ -123,7 +123,7 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
   dateFormat,
   onNavigateToFile,
   onPreviewFile,
-}) => {
+}: FindFilesModalProps) {
   const { t, language } = useLanguage();
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -1007,4 +1007,4 @@ export const FindFilesModal: React.FC<FindFilesModalProps> = ({
       </div>
     </div>
   );
-};
+}

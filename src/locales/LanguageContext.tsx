@@ -64,10 +64,10 @@ export async function resolveInitialLanguage(): Promise<string> {
   return language;
 }
 
-export const LanguageProvider: React.FC<{
+export function LanguageProvider({ children, initialLanguage }: {
   children: React.ReactNode;
   initialLanguage?: string;
-}> = ({ children, initialLanguage }) => {
+}) {
   const [language, setLanguageState] = useState<Language>(() =>
     asLanguage(initialLanguage ?? readStoredLanguage() ?? DEFAULT_LANGUAGE)
   );
@@ -98,7 +98,7 @@ export const LanguageProvider: React.FC<{
       {children}
     </LanguageContext.Provider>
   );
-};
+}
 
 export const useLanguage = (): LanguageContextType => {
   const context = useContext(LanguageContext);

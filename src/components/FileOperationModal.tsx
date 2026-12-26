@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -260,7 +260,7 @@ function operationSearchText(operation: TransferOperationView, language: string)
   ].join('\n').toLowerCase();
 }
 
-export const FileOperationModal: React.FC<FileOperationModalProps> = ({
+export function FileOperationModal({
   operations,
   hidden = false,
   isOpen = false,
@@ -277,7 +277,7 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
   onNavigateTo,
   onSubmitPassword,
   onClearHistory,
-}) => {
+}: FileOperationModalProps) {
   const t = translations[language as Language];
   const [isPinned, setIsPinned] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -1219,4 +1219,4 @@ export const FileOperationModal: React.FC<FileOperationModalProps> = ({
     </aside>,
     document.body,
   );
-};
+}

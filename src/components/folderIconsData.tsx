@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   Folder,
   FolderOpen,
@@ -193,7 +193,7 @@ export function useFolderIconLabels(): {
   const { t } = useLanguage();
   /* The read functions are stable for a given catalog so a `useMemo` that lists
      one of them as a dependency does not re-run on every render. */
-  const labels = React.useMemo(() => {
+  const labels = useMemo(() => {
     const folderIconModal = t.folderIconModal as unknown as {
       presets: Record<string, string>;
       icons: Record<string, string>;
@@ -205,9 +205,9 @@ export function useFolderIconLabels(): {
       folderIconModal,
     };
   }, [t]);
-  const presetLabel = React.useCallback((id: string) => labels.presets[id] ?? id, [labels]);
-  const iconLabel = React.useCallback((id: string) => labels.icons[id] ?? id, [labels]);
-  const badgeLabel = React.useCallback((type: FolderBadgeType, customLabel?: string) => {
+  const presetLabel = useCallback((id: string) => labels.presets[id] ?? id, [labels]);
+  const iconLabel = useCallback((id: string) => labels.icons[id] ?? id, [labels]);
+  const badgeLabel = useCallback((type: FolderBadgeType, customLabel?: string) => {
     const trimmed = customLabel?.trim();
     if (trimmed) return trimmed;
     const key = BADGE_LABEL_KEYS[type];
@@ -217,10 +217,10 @@ export function useFolderIconLabels(): {
   return { presetLabel, iconLabel, badgeLabel };
 }
 
-export const FolderStatusBadge: React.FC<{
+export function FolderStatusBadge({ badge, className = '' }: {
   badge?: FolderBadgeConfig;
   className?: string;
-}> = ({ badge, className = '' }) => {
+}) {
   const { badgeLabel } = useFolderIconLabels();
   if (!badge || badge.type === 'none') return null;
   const color = getBadgeColor(badge.type, badge.color);
@@ -239,7 +239,7 @@ export const FolderStatusBadge: React.FC<{
       {label && <span className="truncate max-w-[80px]">{label}</span>}
     </span>
   );
-};
+}
 
 interface FolderIconRendererProps {
   config?: CustomFolderIconConfig;
@@ -248,12 +248,12 @@ interface FolderIconRendererProps {
   fallbackIcon?: React.ReactNode;
 }
 
-export const FolderIconRenderer: React.FC<FolderIconRendererProps> = ({
+export function FolderIconRenderer({
   config,
   size = 'small',
   className = '',
   fallbackIcon,
-}) => {
+}: FolderIconRendererProps) {
   if (!config) {
     if (fallbackIcon) return <>{fallbackIcon}</>;
     const defaultColor = FOLDER_COLOR_PRESETS[0];
@@ -424,4 +424,4 @@ export const FolderIconRenderer: React.FC<FolderIconRendererProps> = ({
       )}
     </div>
   );
-};
+}

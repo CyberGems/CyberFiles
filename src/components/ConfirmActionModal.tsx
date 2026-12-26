@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, File, Folder, X } from 'lucide-react';
 import { FileItem } from '../types';
 import { useLanguage } from '../locales/LanguageContext';
@@ -28,7 +28,7 @@ interface ConfirmActionModalProps {
   errorMessage?: string;
 }
 
-export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
+export function ConfirmActionModal({
   items,
   onCancel,
   onConfirm,
@@ -43,7 +43,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
   initialPermanentlyDelete = false,
   showRememberOption = false,
   errorMessage,
-}) => {
+}: ConfirmActionModalProps) {
   const { t, language } = useLanguage();
   const dialogRef = useRef<HTMLElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
@@ -184,4 +184,4 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
       </section>
     </div>
   );
-};
+}

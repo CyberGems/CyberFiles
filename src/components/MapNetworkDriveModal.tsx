@@ -26,14 +26,14 @@ const CANDIDATE_DRIVE_LETTERS = [
   'O:', 'N:', 'M:', 'L:', 'K:', 'J:', 'I:', 'H:', 'G:', 'F:', 'E:', 'D:',
 ];
 
-export const MapNetworkDriveModal: React.FC<MapNetworkDriveModalProps> = ({
+export function MapNetworkDriveModal({
   initialPath = '',
   usedDriveLetters,
   errorMessage,
   isBusy = false,
   onClose,
   onSubmit,
-}) => {
+}: MapNetworkDriveModalProps) {
   const { t } = useLanguage();
   const dialogRef = useRef<HTMLDivElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -321,4 +321,4 @@ export const MapNetworkDriveModal: React.FC<MapNetworkDriveModalProps> = ({
       </div>
     </div>
   );
-};
+}

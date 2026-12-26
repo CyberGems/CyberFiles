@@ -57,7 +57,7 @@ interface ToolbarOverflowMenuProps {
  * of view. Keyboard handling (arrows, Home/End, Escape returning focus to the
  * trigger) lives here once instead of being reimplemented per bar.
  */
-export const ToolbarOverflowMenu: React.FC<ToolbarOverflowMenuProps> = ({
+export function ToolbarOverflowMenu({
   label,
   groups,
   collapsedIds,
@@ -68,7 +68,7 @@ export const ToolbarOverflowMenu: React.FC<ToolbarOverflowMenuProps> = ({
   menuClassName = 'w-[min(22rem,calc(100vw-1rem))] bg-neutral-950/95 p-1.5 text-xs backdrop-blur-md',
   placementMinHeight,
   placementFlip = true,
-}) => {
+}: ToolbarOverflowMenuProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -200,4 +200,4 @@ export const ToolbarOverflowMenu: React.FC<ToolbarOverflowMenuProps> = ({
       )}
     </div>
   );
-};
+}

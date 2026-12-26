@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useContext, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useContext, useCallback, useMemo } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { 
   Folder, 
@@ -325,7 +325,7 @@ function readCollapsedSystemHomeSections(paneId: 'left' | 'right'): CollapsedSys
 }
 
 
-export const FilePane: React.FC<FilePaneProps> = ({
+export function FilePane({
   paneId,
   tabStripPosition,
   showNewTabButton,
@@ -416,7 +416,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   columnPreferences,
   onColumnPreferencesChange,
   paneActions,
-}) => {
+}: FilePaneProps) {
   const { t, language } = useLanguage();
   const windowsSpecialFolderLabels: Record<WindowsSpecialFolder['id'], string> = {
     programFilesX86: t.toolbar.programFilesX86,
@@ -476,15 +476,15 @@ export const FilePane: React.FC<FilePaneProps> = ({
   const manualFolderSizeJobsRef = useRef(new Set<string>());
   const folderChildCountJobsRef = useRef(new Map<string, string>());
   const folderItemPathsRef = useRef(new Map<string, string>());
-  const availableDriveLetters = React.useMemo(
+  const availableDriveLetters = useMemo(
     () => new Set(drives.map(drive => normalizeDriveLetter(drive.letter)).filter(Boolean)),
     [drives],
   );
-  const availablePortableRoots = React.useMemo(
+  const availablePortableRoots = useMemo(
     () => new Set(drives.filter(drive => drive.type === 'portable' && drive.rootPath).map(drive => drive.rootPath!.toLowerCase())),
     [drives],
   );
-  const isPathOffline = React.useCallback((path: string) => (
+  const isPathOffline = useCallback((path: string) => (
     (availableDriveLetters.size > 0 && isPathOnUnavailableDrive(path, availableDriveLetters)) ||
     (drives.length > 0 && isPathOnUnavailablePortableDevice(path, availablePortableRoots))
   ), [availableDriveLetters, availablePortableRoots, drives.length]);
@@ -924,10 +924,10 @@ export const FilePane: React.FC<FilePaneProps> = ({
     alignActiveTabIntoView(firstAlign);
   }, [activeTabIndex, tabStripPosition, tabSizePreferences, tabs[activeTabIndex]?.id, alignActiveTabIntoView]);
 
-  const visibleFileColumns = React.useMemo(() => columnLayout.order.filter(column =>
+  const visibleFileColumns = useMemo(() => columnLayout.order.filter(column =>
     columnLayout.visible.includes(column) || (editingItemId !== null && column === 'name'),
   ), [columnLayout, editingItemId]);
-  const relativeGraphWidths = React.useMemo(() => {
+  const relativeGraphWidths = useMemo(() => {
     const widths = new Map<string, RelativeGraphWidths>();
     if (!relativeGraphsEnabled || isSystemHome || effectiveViewMode !== 'details') return widths;
 
@@ -1076,7 +1076,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     : `calc(100% - ${LISTER_HORIZONTAL_GUTTER * 2}px)`;
   const getFileTypeLabel = (item: FileItem) => t.pane.folderTypeLabels[item.type]
     .replace('{extension}', item.extension.toUpperCase()).trim();
-  const getGroupForItem = React.useCallback((item: FileItem): { id: string; label: string } => {
+  const getGroupForItem = useCallback((item: FileItem): { id: string; label: string } => {
     if (tab.groupBy === 'name') {
       const initial = item.name.trim().charAt(0).toLocaleUpperCase() || '#';
       return { id: initial, label: initial };
@@ -1100,7 +1100,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     }
     return { id: 'all', label: '' };
   }, [tab.groupBy, t]);
-  const fileGroups = React.useMemo(() => {
+  const fileGroups = useMemo(() => {
     if (!tab.groupBy || tab.groupBy === 'none') return [{ id: 'all', label: '', items: files }];
     const groups = new Map<string, { id: string; label: string; items: FileItem[] }>();
     files.forEach(item => {
@@ -1111,17 +1111,17 @@ export const FilePane: React.FC<FilePaneProps> = ({
     });
     return [...groups.values()];
   }, [files, getGroupForItem, tab.groupBy]);
-  const navigableFiles = React.useMemo(() => fileGroups.flatMap(group =>
+  const navigableFiles = useMemo(() => fileGroups.flatMap(group =>
     collapsedGroups[`${paneId}:${tab.id}:${tab.groupBy}:${group.id}`] ? [] : group.items
   ), [fileGroups, collapsedGroups, paneId, tab.id, tab.groupBy]);
   const selectionContext = `${tab.id}\u0000${tab.currentPath}`;
-  const navigableIdSet = React.useMemo(() => new Set(navigableFiles.map(item => item.id)), [navigableFiles]);
-  const selectedIdSet = React.useMemo(() => new Set(tab.selectedIds), [tab.selectedIds]);
-  const selectedItems = React.useMemo(
+  const navigableIdSet = useMemo(() => new Set(navigableFiles.map(item => item.id)), [navigableFiles]);
+  const selectedIdSet = useMemo(() => new Set(tab.selectedIds), [tab.selectedIds]);
+  const selectedItems = useMemo(
     () => files.filter(item => selectedIdSet.has(item.id)),
     [files, selectedIdSet],
   );
-  const fileIndexById = React.useMemo(() => new Map(files.map((item, index) => [item.id, index])), [files]);
+  const fileIndexById = useMemo(() => new Map(files.map((item, index) => [item.id, index])), [files]);
   const virtualizeFiles = !isSystemHome && effectiveViewMode !== 'compact' && files.length > 300;
   const iconZoomLevel: IconZoomLevel = tab.folderStyle?.iconZoom ?? 'medium';
   const iconZoomPreset = ICON_ZOOM_PRESETS[iconZoomLevel];
@@ -1143,7 +1143,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     : effectiveViewMode === 'compact' ? 34 * listerTextScaleFactorValue
       : effectiveViewMode === 'tiles' ? tileZoomPreset.rowStride : iconZoomPreset.rowStride;
   const headingStride = effectiveViewMode === 'details' ? 30 : effectiveViewMode === 'compact' ? 32 : 40;
-  const focusedGroupPosition = React.useMemo(() => {
+  const focusedGroupPosition = useMemo(() => {
     if (!tab.focusedId) return null;
     for (const group of fileGroups) {
       const index = group.items.findIndex(item => item.id === tab.focusedId);
@@ -1185,7 +1185,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   });
   const renderedFiles = renderGroups.flatMap(group => group.visibleItems);
 
-  const { requests: nativeFileIconRequests, key: nativeFileIconRequestKey } = React.useMemo(() => {
+  const { requests: nativeFileIconRequests, key: nativeFileIconRequestKey } = useMemo(() => {
     const requests: NativeFileIconRequest[] = [];
     const keyParts: string[] = [];
     renderedFiles.forEach(item => {
@@ -1247,7 +1247,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
      folder change drops stale work. Folders carrying a custom icon are skipped: the assigned
      icon is the owner's statement of what the folder looks like. */
   const nativeThumbnailScope = `${tab.currentPath}\u0000thumb`;
-  const { requests: nativeThumbnailRequests, key: nativeThumbnailRequestKey } = React.useMemo(() => {
+  const { requests: nativeThumbnailRequests, key: nativeThumbnailRequestKey } = useMemo(() => {
     const requests: NativeFileIconRequest[] = [];
     const keyParts: string[] = [];
     // Compact rows never draw thumbnails, so the Shell queue stays parked there; the cached
@@ -2158,7 +2158,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   };
 
   // Breadcrumbs generator for Windows, portable, and UNC paths
-  const breadcrumbSegments = React.useMemo(() => {
+  const breadcrumbSegments = useMemo(() => {
     if (!tab.currentPath || isSystemHome || isNetworkLocation || isRecycleBin || isRecentLocation) return [];
     const normalized = normalizeWindowsPath(tab.currentPath);
     if (isPortablePath(normalized)) {
@@ -3005,7 +3005,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     onCalculateFolderSize: (event, item) => { void calculateFolderSize(item, event); },
     renderRenameInput: renderInlineRenameInput,
   };
-  const detailsRowHandlers = React.useMemo<DetailsRowHandlers>(() => ({
+  const detailsRowHandlers = useMemo<DetailsRowHandlers>(() => ({
     onPointerDown: (event, item) => latestRowHandlersRef.current?.onPointerDown(event, item),
     onClick: (event, item, index) => latestRowHandlersRef.current?.onClick(event, item, index),
     onSingleClick: (event, item) => latestRowHandlersRef.current?.onSingleClick(event, item),
@@ -3016,7 +3016,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     onCalculateFolderSize: (event, item) => latestRowHandlersRef.current?.onCalculateFolderSize(event, item),
     renderRenameInput: (item, formClassName, inputAlignment) => latestRowHandlersRef.current?.renderRenameInput(item, formClassName, inputAlignment),
   }), []);
-  const detailsRowConfig = React.useMemo<DetailsRowConfig>(() => ({
+  const detailsRowConfig = useMemo<DetailsRowConfig>(() => ({
     customFolderIcons,
     recentItemStyle,
     hiddenItemStyle,
@@ -3128,11 +3128,11 @@ export const FilePane: React.FC<FilePaneProps> = ({
   };
 
   const visibleSelectedIds = marqueePreviewIds ?? tab.selectedIds;
-  const visibleSelectedIdSet = React.useMemo(() => new Set(visibleSelectedIds), [visibleSelectedIds]);
-  const selectedFiles = React.useMemo(() => files.filter(file => visibleSelectedIdSet.has(file.id)), [files, visibleSelectedIdSet]);
-  const selectedBytes = React.useMemo(() => selectedFiles.reduce((total, file) => total + file.size, 0), [selectedFiles]);
+  const visibleSelectedIdSet = useMemo(() => new Set(visibleSelectedIds), [visibleSelectedIds]);
+  const selectedFiles = useMemo(() => files.filter(file => visibleSelectedIdSet.has(file.id)), [files, visibleSelectedIdSet]);
+  const selectedBytes = useMemo(() => selectedFiles.reduce((total, file) => total + file.size, 0), [selectedFiles]);
 
-  const folderBytes = React.useMemo(() => files.reduce((total, file) => total + (file.isFolder ? 0 : file.size), 0), [files]);
+  const folderBytes = useMemo(() => files.reduce((total, file) => total + (file.isFolder ? 0 : file.size), 0), [files]);
 
   /* The counters in the status bar are the permanent home of the selection shortcuts. */
   const toggleStatusCountMenu = () => {
@@ -3444,7 +3444,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   const matchesNetworkFilter = (...values: Array<string | undefined>) => !networkFilterQuery || values.some(value =>
     Boolean(value && value.toLowerCase().includes(networkFilterQuery)),
   );
-  const savedHostByPath = React.useMemo(() => {
+  const savedHostByPath = useMemo(() => {
     const map = new Map<string, SavedNetworkHost>();
     for (const saved of savedNetworkHosts) {
       const normalized = normalizeWindowsPath(saved.path);
@@ -3452,7 +3452,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     }
     return map;
   }, [savedNetworkHosts]);
-  const combinedNetworkHosts = React.useMemo(() => {
+  const combinedNetworkHosts = useMemo(() => {
     type CombinedHost = NetworkResource & {
       alias?: string;
       note?: string;
@@ -3497,7 +3497,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
         return 0;
       });
   }, [networkResources, savedNetworkHosts, savedHostByPath, networkFilterQuery]);
-  const visibleNetworkShares = React.useMemo(
+  const visibleNetworkShares = useMemo(
     () => networkResources
       .filter(resource => resource.kind !== 'host')
       .filter(resource => matchesNetworkFilter(resource.name, resource.path, resource.comment, resource.driveLetter)),
@@ -5540,4 +5540,4 @@ export const FilePane: React.FC<FilePaneProps> = ({
       </div>
     </div>
   );
-};
+}
