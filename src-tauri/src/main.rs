@@ -751,6 +751,17 @@ fn focus_existing_main_window() {
     }
 }
 
+/* Global\ rather than Local\: a Local mutex only covers one logon session, so
+   a second session for the same user started another copy of the app. */
+#[cfg(target_os = "windows")]
+fn single_instance_mutex_name(portable: bool) -> &'static str {
+    if portable {
+        r"Global\com.cybergems.cyberfiles.portable.single-instance"
+    } else {
+        r"Global\com.cybergems.cyberfiles.single-instance"
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn acquire_single_instance_guard(portable: bool) -> Result<Option<SingleInstanceGuard>, String> {
     use windows_sys::Win32::{
@@ -758,11 +769,7 @@ fn acquire_single_instance_guard(portable: bool) -> Result<Option<SingleInstance
         System::Threading::CreateMutexW,
     };
 
-    let mutex_name = if portable {
-        "Local\\com.cybergems.cyberfiles.portable.single-instance"
-    } else {
-        "Local\\com.cybergems.cyberfiles.single-instance"
-    };
+    let mutex_name = single_instance_mutex_name(portable);
     let name: Vec<u16> = mutex_name.encode_utf16().chain(Some(0)).collect();
     unsafe {
         SetLastError(0);
@@ -12749,6 +12756,7 @@ mod tests {
         load_instance_preferences, pipe_open_path_is_valid, preserve_corrupt_file,
         expand_windows_environment_path, normalize_external_drop_paths, plan_saved_window_state, plan_window_placement, read_view_state_mode, runtime_info,
         terminal_directory_is_listed, terminal_directory_key,
+        single_instance_mutex_name,
         tray_menu_bounds, tray_menu_flyout_canvas_bounds, validate_recycle_source,
         MonitorDescriptor, StoredWindowState, TRAY_MENU_FLYOUT_EXTRA_WIDTH,
     };
@@ -12772,6 +12780,15 @@ mod tests {
         assert!(terminal_directory_is_listed(folder, &listed));
         assert!(!terminal_directory_is_listed(Path::new(r"C:\Users\Example\Other"), &listed));
         assert!(!terminal_directory_is_listed(folder, &[]));
+    }
+
+    #[test]
+    fn the_single_instance_mutex_covers_all_sessions_of_the_user() {
+        let installed = single_instance_mutex_name(false);
+        let portable = single_instance_mutex_name(true);
+        assert!(installed.starts_with(r"Global\"));
+        assert!(portable.starts_with(r"Global\"));
+        assert_ne!(installed, portable);
     }
 
     #[test]
