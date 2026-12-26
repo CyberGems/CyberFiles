@@ -64,6 +64,7 @@ const RECOVERY_SNAPSHOT_FILE = 'cyberfiles-recovery.json';
 const ONBOARDING_STATE_FILE = 'cyberfiles-onboarding.json';
 
 const HELP_LANGUAGES = ['en', 'es', 'de', 'fr', 'it', 'pt'];
+const HELP_THEMES = ['cyberfiles', 'gray', 'light'];
 const HELP_TRAY_KEYS = [
   'trayMenu.shortcuts',
   'trayMenu.docs',
@@ -950,38 +951,54 @@ async function switchToWindow(session, selector, label) {
   }, { timeoutMs: 30_000, label });
 }
 
-async function reloadMainInLanguage(session, code) {
+async function reloadMainInLanguage(session, code, theme = null) {
   const { webdriver } = session;
   await switchToWindow(session, SELECTORS.activePane, 'the main window for the Help checks');
-  await webdriver.execute(`localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});`);
+  const storage = theme
+    ? `localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});
+       localStorage.setItem('cyberfiles_theme', ${JSON.stringify(theme)});`
+    : `localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});`;
+  await webdriver.execute(storage);
   await webdriver.refresh();
+  const themeCheck = theme
+    ? `&& document.documentElement.dataset.theme === ${JSON.stringify(theme)}`
+    : '';
   await waitFor(async () => {
     try {
       return await webdriver.execute(`
         return Boolean(document.querySelector('[data-active-pane="true"]'))
-          && Boolean(document.querySelector('header.cyberfiles-title-bar button[aria-haspopup="menu"]'));
+          && Boolean(document.querySelector('header.cyberfiles-title-bar button[aria-haspopup="menu"]'))
+          ${themeCheck};
       `);
     } catch {
       return false;
     }
-  }, { timeoutMs: 60_000, label: `the main window in ${code}` });
+  }, { timeoutMs: 60_000, label: `the main window in ${code}${theme ? `/${theme}` : ''}` });
 }
 
-async function reloadTrayInLanguage(session, code) {
+async function reloadTrayInLanguage(session, code, theme = null) {
   const { webdriver } = session;
   await switchToWindow(session, '.tray-root', 'the tray menu window for the Help checks');
-  await webdriver.execute(`localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});`);
+  const storage = theme
+    ? `localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});
+       localStorage.setItem('cyberfiles_theme', ${JSON.stringify(theme)});`
+    : `localStorage.setItem('cyberfiles_lang', ${JSON.stringify(code)});`;
+  await webdriver.execute(storage);
   await webdriver.refresh();
+  const themeCheck = theme
+    ? `&& document.documentElement.dataset.theme === ${JSON.stringify(theme)}`
+    : '';
   await waitFor(async () => {
     try {
       return await webdriver.execute(`
         return Boolean(document.querySelector('.tray-card'))
-          && Boolean(document.querySelector('[aria-controls="flyout-help"]'));
+          && Boolean(document.querySelector('[aria-controls="flyout-help"]'))
+          ${themeCheck};
       `);
     } catch {
       return false;
     }
-  }, { timeoutMs: 30_000, label: `the tray menu in ${code}` });
+  }, { timeoutMs: 30_000, label: `the tray menu in ${code}${theme ? `/${theme}` : ''}` });
 }
 
 async function measureMoreHelp(session, code) {
@@ -1064,7 +1081,17 @@ async function measureMoreHelp(session, code) {
       ? menuRect.left - helpRect.right
       : helpRect.left - menuRect.right;
     const overlapsMore = helpRect.left < menuRect.right - 1 && helpRect.right > menuRect.left + 1;
+    const root = document.documentElement;
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--color-neutral-900)';
+    document.body.appendChild(probe);
+    const themedSurface = getComputedStyle(probe).backgroundColor;
+    probe.remove();
     return {
+      theme: root.dataset.theme,
+      helpBackground: getComputedStyle(help).backgroundColor,
+      menuBackground: getComputedStyle(menu).backgroundColor,
+      themedSurface,
       topLabels: topRows.map(row => row.label),
       topRows,
       helpRows,
@@ -1099,25 +1126,36 @@ async function measureMoreHelp(session, code) {
 
 async function measureTrayHelp(session, code) {
   const { webdriver } = session;
-  const opened = await webdriver.execute(`
-    const trigger = document.querySelector('[aria-controls="flyout-help"]');
-    if (!trigger) return false;
-    trigger.click();
-    return true;
-  `);
-  if (!opened) fail(`the tray Help trigger is missing in ${code}`);
-  await waitFor(async () => {
+  let waitError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const opened = await webdriver.execute(`
+      const trigger = document.querySelector('[aria-controls="flyout-help"]');
+      if (!trigger) return false;
+      trigger.click();
+      return true;
+    `);
+    if (!opened) fail(`the tray Help trigger is missing in ${code}`);
     try {
-      return await webdriver.execute(`
-        const help = document.getElementById('flyout-help');
-        if (!help?.classList.contains('is-open')) return false;
-        const transform = getComputedStyle(help).transform;
-        return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)';
-      `);
-    } catch {
-      return false;
+      await waitFor(async () => {
+        try {
+          return await webdriver.execute(`
+            const help = document.getElementById('flyout-help');
+            if (!help?.classList.contains('is-open')) return false;
+            const transform = getComputedStyle(help).transform;
+            return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)';
+          `);
+        } catch {
+          return false;
+        }
+      }, { timeoutMs: 5_000, label: `the tray Help flyout in ${code}` });
+      waitError = null;
+      break;
+    } catch (error) {
+      waitError = error;
+      await sleep(150);
     }
-  }, { timeoutMs: 5_000, label: `the tray Help flyout in ${code}` });
+  }
+  if (waitError) throw waitError;
   return webdriver.execute(`
     const card = document.querySelector('.tray-card');
     const slot = document.querySelector('.tray-flyout-slot');
@@ -1152,7 +1190,17 @@ async function measureTrayHelp(session, code) {
     const helpRect = help.getBoundingClientRect();
     const side = stage?.dataset.flyoutSide || 'left';
     const gap = side === 'left' ? cardRect.left - helpRect.right : helpRect.left - cardRect.right;
+    const root = document.documentElement;
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--tray-bg)';
+    document.body.appendChild(probe);
+    const themedSurface = getComputedStyle(probe).backgroundColor;
+    probe.remove();
     return {
+      theme: root.dataset.theme,
+      cardBackground: getComputedStyle(card).backgroundColor,
+      helpBackground: getComputedStyle(help).backgroundColor,
+      themedSurface,
       rows,
       side,
       cardWidth: cardRect.width,
@@ -1176,47 +1224,80 @@ async function checkHelpMenus(session) {
   ]));
   for (const code of HELP_LANGUAGES) {
     const catalog = catalogs[code];
-    await reloadMainInLanguage(session, code);
-    const more = await measureMoreHelp(session, code);
-    const donate = catalogValue(catalog, 'trayMenu.donate');
-    if (more.topLabels[0] !== donate) {
-      fail(`More menu in ${code} must start with ${JSON.stringify(donate)}, got ${JSON.stringify(more.topLabels)}`);
-    }
-    if (more.topRows.some(row => row.clipped)) {
-      fail(`More menu in ${code} clips a top-level label: ${JSON.stringify(more.topRows)}`);
-    }
-    if (more.topRows.some(row => !row.nowrap)) {
-      fail(`More menu in ${code} allows a label to wrap: ${JSON.stringify(more.topRows)}`);
-    }
-    if (more.menuLeft < -1 || more.menuRight > more.viewportWidth + 1) {
-      fail(`More menu in ${code} leaves the viewport: left=${more.menuLeft} right=${more.menuRight} viewport=${more.viewportWidth}`);
-    }
-    if (more.scrollWidth > more.clientWidth + 1) {
-      fail(`More menu in ${code} overflows: ${more.scrollWidth} > ${more.clientWidth}`);
-    }
-    assertHelpRows(`More Help in ${code}`, more.helpRows, catalog, HELP_MORE_KEYS);
-    if (more.overlapsMore) fail(`More Help flyout in ${code} overlaps the More menu: ${JSON.stringify(more)}`);
-    if (more.gap < 2 || more.gap > 16) fail(`More Help flyout in ${code} gap to More menu is ${more.gap}px, expected ~6px`);
-    if (!more.insideViewport) fail(`More Help flyout in ${code} leaves the viewport: ${JSON.stringify(more)}`);
-    if (!more.moreHeightUnchanged) fail(`More Help flyout in ${code} changed the More menu height (${more.moreHeightBefore} -> ${more.moreHeightAfter})`);
+    const moreSurfaces = new Set();
+    const traySurfaces = new Set();
+    for (const theme of HELP_THEMES) {
+      const label = `${code}/${theme}`;
+      await reloadMainInLanguage(session, code, theme);
+      const more = await measureMoreHelp(session, label);
+      if (more.theme !== theme) {
+        fail(`More Help in ${label} reports theme ${JSON.stringify(more.theme)}`);
+      }
+      if (more.helpBackground !== more.menuBackground || more.helpBackground !== more.themedSurface) {
+        fail(`More Help in ${label} does not use the active theme surface: ${JSON.stringify({
+          help: more.helpBackground,
+          menu: more.menuBackground,
+          themed: more.themedSurface,
+        })}`);
+      }
+      moreSurfaces.add(more.helpBackground);
+      const donate = catalogValue(catalog, 'trayMenu.donate');
+      if (more.topLabels[0] !== donate) {
+        fail(`More menu in ${label} must start with ${JSON.stringify(donate)}, got ${JSON.stringify(more.topLabels)}`);
+      }
+      if (more.topRows.some(row => row.clipped)) {
+        fail(`More menu in ${label} clips a top-level label: ${JSON.stringify(more.topRows)}`);
+      }
+      if (more.topRows.some(row => !row.nowrap)) {
+        fail(`More menu in ${label} allows a label to wrap: ${JSON.stringify(more.topRows)}`);
+      }
+      if (more.menuLeft < -1 || more.menuRight > more.viewportWidth + 1) {
+        fail(`More menu in ${label} leaves the viewport: left=${more.menuLeft} right=${more.menuRight} viewport=${more.viewportWidth}`);
+      }
+      if (more.scrollWidth > more.clientWidth + 1) {
+        fail(`More menu in ${label} overflows: ${more.scrollWidth} > ${more.clientWidth}`);
+      }
+      assertHelpRows(`More Help in ${label}`, more.helpRows, catalog, HELP_MORE_KEYS);
+      if (more.overlapsMore) fail(`More Help flyout in ${label} overlaps the More menu: ${JSON.stringify(more)}`);
+      if (more.gap < 2 || more.gap > 16) fail(`More Help flyout in ${label} gap to More menu is ${more.gap}px, expected ~6px`);
+      if (!more.insideViewport) fail(`More Help flyout in ${label} leaves the viewport: ${JSON.stringify(more)}`);
+      if (!more.moreHeightUnchanged) fail(`More Help flyout in ${label} changed the More menu height (${more.moreHeightBefore} -> ${more.moreHeightAfter})`);
 
-    await reloadTrayInLanguage(session, code);
-    const tray = await measureTrayHelp(session, code);
-    if (Math.abs(tray.slotWidth - 360) > 0.5) {
-      fail(`tray flyout slot in ${code} is ${tray.slotWidth}px, expected 360px`);
+      await reloadTrayInLanguage(session, code, theme);
+      const tray = await measureTrayHelp(session, label);
+      if (tray.theme !== theme) {
+        fail(`tray Help in ${label} reports theme ${JSON.stringify(tray.theme)}`);
+      }
+      if (tray.helpBackground !== tray.cardBackground || tray.cardBackground !== tray.themedSurface) {
+        fail(`tray Help in ${label} does not use the active theme surface: ${JSON.stringify({
+          help: tray.helpBackground,
+          card: tray.cardBackground,
+          themed: tray.themedSurface,
+        })}`);
+      }
+      traySurfaces.add(tray.helpBackground);
+      if (Math.abs(tray.slotWidth - 360) > 0.5) {
+        fail(`tray flyout slot in ${label} is ${tray.slotWidth}px, expected 360px`);
+      }
+      if (tray.helpWidth > tray.slotWidth + 0.5) {
+        fail(`tray Help card in ${label} is ${tray.helpWidth}px, wider than the ${tray.slotWidth}px slot`);
+      }
+      if (!tray.insideSlot) fail(`tray Help card in ${label} leaves the flyout slot: ${JSON.stringify(tray)}`);
+      if (Math.abs(tray.gap - 4) > 0.75) {
+        fail(`tray Help card in ${label} sits ${tray.gap}px from the main card, expected 4px: ${JSON.stringify(tray)}`);
+      }
+      if (tray.scrollWidth > tray.clientWidth + 1) {
+        fail(`tray Help card in ${label} overflows: ${tray.scrollWidth} > ${tray.clientWidth}`);
+      }
+      assertHelpRows(`tray Help in ${label}`, tray.rows, catalog, HELP_TRAY_KEYS);
+      log(`Help menus ${label}: tray card ${Math.round(tray.helpWidth)}px / slot ${Math.round(tray.slotWidth)}px, More ${Math.round(more.menuWidth)}px`);
     }
-    if (tray.helpWidth > tray.slotWidth + 0.5) {
-      fail(`tray Help card in ${code} is ${tray.helpWidth}px, wider than the ${tray.slotWidth}px slot`);
+    if (moreSurfaces.size !== HELP_THEMES.length) {
+      fail(`More Help in ${code} did not change surface across themes: ${JSON.stringify([...moreSurfaces])}`);
     }
-    if (!tray.insideSlot) fail(`tray Help card in ${code} leaves the flyout slot: ${JSON.stringify(tray)}`);
-    if (Math.abs(tray.gap - 4) > 0.75) {
-      fail(`tray Help card in ${code} sits ${tray.gap}px from the main card, expected 4px: ${JSON.stringify(tray)}`);
+    if (traySurfaces.size !== HELP_THEMES.length) {
+      fail(`tray Help in ${code} did not change surface across themes: ${JSON.stringify([...traySurfaces])}`);
     }
-    if (tray.scrollWidth > tray.clientWidth + 1) {
-      fail(`tray Help card in ${code} overflows: ${tray.scrollWidth} > ${tray.clientWidth}`);
-    }
-    assertHelpRows(`tray Help in ${code}`, tray.rows, catalog, HELP_TRAY_KEYS);
-    log(`Help menus ${code}: tray card ${Math.round(tray.helpWidth)}px / slot ${Math.round(tray.slotWidth)}px, More ${Math.round(more.menuWidth)}px`);
   }
   await switchToWindow(session, SELECTORS.activePane, 'the main window after the Help checks');
 }
@@ -1479,9 +1560,9 @@ async function runScenario({ profile, drivers }) {
     if (!fs.statSync(copiedFolder).isDirectory()) fail(`${copiedFolder} is not a directory after the copy`);
     log('copied it to the opposite pane with F5 and verified it on disk');
 
-    // 6b. The Help submenu standard in both surfaces, in every shipped language.
+    // 6b. The Help submenu standard in both surfaces, in every shipped language and theme.
     await checkHelpMenus(session);
-    log('Help menus match the suite standard in six languages without clipping');
+    log('Help menus match the suite standard in six languages and three themes without clipping');
 
     // 6c. Settings panel: tabs, live search, collapsible groups and Escape layering.
     await checkSettingsPanel(session);
