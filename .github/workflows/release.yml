@@ -42,6 +42,8 @@ jobs:
           config: .github/about-icons.json
 
       - name: Validate release summary
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: node .github/scripts/validate-release-summary.mjs
 
       - name: Set up Node.js
@@ -265,7 +267,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: CyberFiles ${{ github.ref_name }}
           draft: true
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           body_path: release_notes.md
           fail_on_unmatched_files: true
           files: |
@@ -343,10 +345,9 @@ jobs:
           "path=$manifestPath" >> $env:GITHUB_OUTPUT
 
       # The updater endpoint is a raw file on a dedicated branch, not
-      # /releases/latest/download/latest.json: every CyberFiles release is a pre-release, and
-      # GitHub's "latest" only resolves published, non-pre-release tags (it answers 404 here).
-      # A branch also keeps the manifest out of the release list. This job runs on the
-      # release `published` event, so the manifest only points at live release assets.
+      # /releases/latest/download/latest.json: that keeps the manifest independent of
+      # GitHub's latest-release resolution and out of the release list. This job runs on
+      # the release `published` event, so the manifest only points at live release assets.
       - name: Publish the updater manifest
         shell: pwsh
         env:

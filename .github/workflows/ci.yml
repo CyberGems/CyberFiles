@@ -55,6 +55,9 @@ jobs:
       - name: Localization
         run: npm run i18n:check
 
+      - name: Release summary
+        run: node .github/scripts/validate-release-summary.mjs
+
       # The light theme accent has its own guard. `scripts/smoke.mjs` also
       # calls it, but CI must not depend on the smoke check's ordering to
       # notice a palette drift.
