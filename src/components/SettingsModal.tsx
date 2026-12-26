@@ -24,6 +24,8 @@ import { ColorValueEditor } from './ColorValueEditor';
 import { TOOLBAR_LABEL_POSITIONS, type ToolbarLabelPosition } from './CommandBarControl';
 import { readPreserveSearchPreference, writePreserveSearchPreference, type PreserveSearchPreference } from './FindFilesModal';
 import { listerTextScaleFactor, type ListerTextScale } from '../utils/listerTextScale';
+import { leafSearchUnits, matchesSettingsSearch, normalizeSettingsSearch, settingsSearchTokens } from '../utils/settingsSearch';
+import { HIDDEN_ITEM_AUTO_COLORS, RECENT_ITEM_AUTO_COLORS } from '../utils/itemStyleColors';
 
 import { getUpdateSupport } from '../utils/updates';
 
@@ -139,21 +141,6 @@ const SETTINGS_SAVED_VISIBLE_MS = 2200;
 const themes: AppTheme[] = ['cyberfiles', 'gray', 'light'];
 type SettingsTab = 'general' | 'appearance' | 'navigation' | 'folders' | 'shortcuts';
 const settingsTabs: SettingsTab[] = ['general', 'appearance', 'navigation', 'folders', 'shortcuts'];
-function normalizeSettingsSearch(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-}
-
-const RECENT_ITEM_AUTO_COLORS: Record<AppTheme, string> = {
-  cyberfiles: '#fef3c7',
-  gray: '#e5e5e5',
-  light: '#8a5b00',
-};
-const HIDDEN_ITEM_AUTO_COLORS: Record<AppTheme, string> = {
-  cyberfiles: '#fb7185',
-  gray: '#f87171',
-  light: '#b91c1c',
-};
-
 function keyFromEvent(event: KeyboardEvent): string | null {
   const { code } = event;
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
@@ -931,7 +918,7 @@ export function SettingsModal({
     const panel = contentRef.current;
     if (!isOpen || !panel) return;
     const sections = Array.from(panel.querySelectorAll<HTMLElement>('[data-settings-tab-content]'));
-    const tokens = normalizeSettingsSearch(settingsSearch).split(' ').filter(Boolean);
+    const tokens = settingsSearchTokens(settingsSearch);
     const visibleSections: Array<{ element: HTMLElement; tab: SettingsTab; hasMatches: boolean }> = [];
     let count = 0;
 
@@ -940,16 +927,17 @@ export function SettingsModal({
       if (!tabName || !settingsTabs.includes(tabName)) return;
       const marked = Array.from(section.querySelectorAll<HTMLElement>('[data-settings-search-unit]'));
       marked.forEach(unit => unit.removeAttribute('data-settings-search-hidden'));
-      const units = marked.filter(unit => !marked.some(other => other !== unit && other.contains(unit)));
+      const units = leafSearchUnits(marked);
       const matchingUnits = new Set<HTMLElement>();
 
       units.forEach(unit => {
         let group = unit;
         while (group.parentElement && group.parentElement !== section) group = group.parentElement;
         const heading = group === unit ? '' : group.querySelector<HTMLElement>('[data-settings-group-label]')?.textContent ?? '';
+        const groupDescription = group === unit ? '' : group.querySelector<HTMLElement>('[data-settings-group-description]')?.textContent ?? '';
         const accessibleLabels = Array.from(unit.querySelectorAll<HTMLElement>('[aria-label]'), control => control.getAttribute('aria-label') ?? '');
-        const corpus = normalizeSettingsSearch([settingsTabLabels[tabName], heading, unit.textContent, ...accessibleLabels].join(' '));
-        const matches = searchActive && tokens.length > 0 && tokens.every(token => corpus.includes(token));
+        const corpus = normalizeSettingsSearch([settingsTabLabels[tabName], heading, groupDescription, unit.textContent, ...accessibleLabels].join(' '));
+        const matches = searchActive && matchesSettingsSearch(corpus, tokens);
         unit.toggleAttribute('data-settings-search-hidden', searchActive && !matches);
         if (matches) {
           matchingUnits.add(unit);
@@ -1055,9 +1043,9 @@ export function SettingsModal({
             </div>
           </div>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-          <aside className="shrink-0 border-b border-neutral-800 bg-neutral-950/55 p-2.5 sm:flex sm:w-40 sm:flex-col sm:border-b-0 sm:border-r">
-            <div role="tablist" aria-label={t.settings.title} className={'flex gap-1 overflow-x-auto sm:flex-col sm:overflow-y-auto' + (searchActive ? ' hidden' : '')}>
+        <div className="flex min-h-0 flex-1 flex-row">
+          <aside className="flex w-40 shrink-0 flex-col border-r border-neutral-800 bg-neutral-950/55 p-2.5">
+            <div role="tablist" aria-label={t.settings.title} className={'mb-3 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto' + (searchActive ? ' hidden' : '')}>
               {([
                 { id: 'general', label: t.settings.generalTab, icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
                 { id: 'appearance', label: t.settings.appearance, icon: <Palette className="h-3.5 w-3.5" /> },
@@ -1086,7 +1074,7 @@ export function SettingsModal({
                     selectTab(settingsTabs[nextIndex]);
                     document.getElementById('settings-tab-' + settingsTabs[nextIndex])?.focus();
                   }}
-                  className={'flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-[13px] font-medium transition-colors sm:w-full ' + (tab === item.id ? 'border-cyan-600/60 bg-cyan-950/45 text-cyan-200' : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100')}
+                  className={'flex w-full shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-[13px] font-medium transition-colors ' + (tab === item.id ? 'border-cyan-600/60 bg-cyan-950/45 text-cyan-200' : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100')}
                 >
                   {item.icon}
                   {item.label}
@@ -1095,7 +1083,7 @@ export function SettingsModal({
             </div>
             {/* Suite pattern: the Close action lives at the foot of the tab rail,
                 so it keeps its place whether the tabs are visible or searching. */}
-            <div className="cyberfiles-settings-save-footer mt-3 sm:mt-auto">
+            <div className="cyberfiles-settings-save-footer mt-auto">
               <span key={savePulse} className={'cyberfiles-settings-save-pulse' + (savePulse > 0 ? ' is-active' : '')} aria-hidden="true" />
               <div className={'cyberfiles-settings-saved-slot' + (savedVisible ? ' is-visible' : '')} aria-live="polite" aria-atomic="true">
                 <div className="cyberfiles-settings-saved-slot-inner">
@@ -1225,7 +1213,7 @@ export function SettingsModal({
           <div data-settings-search-unit className="pt-4">
             <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{t.settings.language}</div>
             <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
-            <div className="mt-2 inline-flex rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
+            <div className="mt-2 inline-flex max-w-full flex-wrap rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
               {LANGUAGE_OPTIONS.map(option => (
                 <button key={option.value} onClick={() => setLanguage(option.value)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${language === option.value ? 'bg-cyan-950 text-cyan-200' : 'text-neutral-400 hover:text-neutral-100'}`}>{option.label}</button>
               ))}
