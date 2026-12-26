@@ -20,17 +20,28 @@ Ten accent tints and live theme previews refresh the interface, a searchable sho
 
 ### ✨ Key Features & Highlights
 
+**New features**
+
 - 🎨 **Ten accent tints with live previews**: choose Cyan, Coral, Blue, Violet, Pink, Green, Amber, Rose, Red or Silver in the CyberFiles, Gray and Light themes, watch each theme repaint in a mini-window preview, and get an in-app brand mark that follows the active theme and tint. Teal is replaced by coral, and action hovers stay readable in the light theme.
 - 🚀 **A rebuilt welcome flow**: the first-run guide moves through Appearance, Setup and Ready, applies Explorer integration on every exit, traps focus, supports arrow and Enter navigation and keeps its height steady between steps. Settings gains a searchable Welcome guide row, and the installer adds a localized Start with Windows page that mirrors existing entries on upgrades.
 - ⌨️ **Searchable shortcuts guide**: the shortcuts sheet is grouped and filters by action, key or group while ignoring case and accents, with Esc clearing the query before closing. Open it with `?`, the toolbar, the status bar, the title bar More menu or the tray Help menu.
+- 💛 **Support the project**: release notes now include a donation link in their footer.
+
+**Improvements**
+
 - 🎯 **Keyboard and dialog polish**: Copy path moves to `Alt+C`, dialogs restore focus to the control that opened them when they close, and Esc closes Settings even while the shortcut recorder has focus.
 - ⚙️ **Settings redesign**: every tab gets a title and description, every group gets help text, typography and separators are unified, Close moves to the foot of the tab rail and a footer shows the brand, version and About link. A tinted Saved indicator confirms changes without flashing when Settings opens.
 - 🧰 **Toolbar and pane workflow**: the header organizes into three zones with the view menu centered, labels collapse to icons before groups hide, one overflow menu serves the command bar and pane action bar, the layout toggle becomes a split button, lister view modes move into each pane filter bar with Flat view beside them, pane action buttons lose their resting outlines and the window can be dragged from titlebar buttons.
 - 📊 **Accessible operations panel**: the panel is a labelled non-modal dialog with live status announcements and progressbar semantics, progress slides while scanning, metrics stack on narrow panels, errors and cancelled transfers follow the active language, archive passwords can be revealed, durations include hours and sub-second values, and clearing history asks for a second click.
-- 🗑️ **Recycle Bin and sidebar fixes**: the Recycle Bin size appears beside its Empty action while the title keeps its full width until hover, and the disabled Recycle Bin tooltip and drive-row keyboard guard are fixed.
 - 📌 **Tray pin tip refinements**: scheduling and persistence move to the backend, its buttons dismiss the tip immediately, the card sits against the taskbar with softer shadows, its animation matches the suite and the accent highlight behind the dragged icon is gone.
+
+**Fixes**
+
+- 🗑️ **Recycle Bin and sidebar fixes**: the Recycle Bin size appears beside its Empty action while the title keeps its full width until hover, and the disabled Recycle Bin tooltip and drive-row keyboard guard are fixed.
+
+**Security**
+
 - 🛡️ **Security hardening**: the webview enforces a content security policy, link opening is limited to CyberGems hosts, and the unused process plugin permission is removed.
-- 💛 **Support the project**: release notes now include a donation link in their footer.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
@@ -45,17 +56,28 @@ Diez tonos de acento y vistas previas de tema en vivo renuevan la interfaz, una 
 
 ### ✨ Novedades destacadas
 
+**Funciones nuevas**
+
 - 🎨 **Diez tonos de acento con vistas previas en vivo**: elige Cian, Coral, Azul, Violeta, Fucsia, Verde, Ámbar, Rosa, Rojo o Plata en los temas CyberFiles, Gray y Light, ve cada tema repintado en una vista previa en miniatura y obtén una marca de la app que sigue el tema y el tono activos. El verde azulado se sustituye por coral, y el hover de acciones sigue siendo legible en el tema claro.
 - 🚀 **Un flujo de bienvenida reconstruido**: la guía de primer inicio recorre Apariencia, Configuración y Listo, aplica la integración con el Explorador en cada salida, confina el foco, admite navegación con flechas e Intro y mantiene la misma altura entre pasos. Configuración añade una fila buscable de Guía de bienvenida, y el instalador añade una página localizada de Iniciar con Windows que refleja las entradas existentes en las actualizaciones.
 - ⌨️ **Guía de atajos con búsqueda**: la hoja de atajos está agrupada y filtra por acción, tecla o grupo sin distinguir mayúsculas ni acentos, y Esc limpia la consulta antes de cerrarla. Ábrela con `?`, la barra de herramientas, la barra de estado, el menú Más de la barra de título o el menú Ayuda de la bandeja.
+- 💛 **Apoya el proyecto**: las notas de la versión incluyen ahora un enlace de donación en el pie.
+
+**Mejoras**
+
 - 🎯 **Mejoras de teclado y diálogos**: Copiar ruta pasa a `Alt+C`, los diálogos restauran el foco al control que los abrió al cerrarse y Esc cierra Configuración incluso con el grabador de atajos enfocado.
 - ⚙️ **Rediseño de Configuración**: cada pestaña recibe un título y una descripción, cada grupo recibe texto de ayuda, se unifican tipografía y separadores, Cerrar pasa al pie de la barra de pestañas y un pie muestra la marca, la versión y el enlace Acerca de. Un indicador Guardado con tinte confirma los cambios sin destellar al abrir Configuración.
 - 🧰 **Barra de herramientas y paneles**: la cabecera se organiza en tres zonas con el menú de vistas centrado, las etiquetas se colapsan a iconos antes de ocultar grupos, un menú de desbordamiento sirve a la barra de comandos y a la barra de acciones del panel, el conmutador de diseño pasa a botón dividido, los modos del listador se mueven a la barra de filtro de cada panel con la vista plana al lado, los botones de acción del panel pierden sus contornos en reposo y la ventana se puede arrastrar desde los botones de la barra de título.
 - 📊 **Panel de operaciones accesible**: el panel es un diálogo no modal etiquetado con anuncios de estado en vivo y semántica de barra de progreso, el progreso se desliza durante el escaneo, las métricas se apilan en paneles estrechos, los errores y transferencias canceladas siguen el idioma activo, las contraseñas de archivo se pueden mostrar, las duraciones incluyen horas y valores de menos de un segundo, y borrar el historial pide un segundo clic.
-- 🗑️ **Papelera y correcciones de la barra lateral**: el tamaño de la Papelera aparece junto a su acción Vaciar mientras el título conserva todo el ancho hasta pasar el cursor, y se corrigen el tooltip desactivado de la Papelera y la guarda de teclado de las filas de unidad.
 - 📌 **Ajustes del consejo de anclaje de la bandeja**: la programación y la persistencia pasan al backend, sus botones descartan el consejo de inmediato, la tarjeta se apoya en la barra de tareas con sombras más suaves, su animación coincide con la de la suite y desaparece el resaltado de acento tras el icono arrastrado.
+
+**Correcciones**
+
+- 🗑️ **Papelera y correcciones de la barra lateral**: el tamaño de la Papelera aparece junto a su acción Vaciar mientras el título conserva todo el ancho hasta pasar el cursor, y se corrigen el tooltip desactivado de la Papelera y la guarda de teclado de las filas de unidad.
+
+**Seguridad**
+
 - 🛡️ **Seguridad reforzada**: el webview aplica una política de seguridad de contenidos, la apertura de enlaces se limita a los hosts de CyberGems y se elimina el permiso del plugin de procesos sin uso.
-- 💛 **Apoya el proyecto**: las notas de la versión incluyen ahora un enlace de donación en el pie.
 
 ### ℹ️ Antes de instalar
 
