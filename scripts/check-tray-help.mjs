@@ -6,7 +6,7 @@
  * keep the same order, names, icons and destinations, the flyout must reserve
  * enough width for every shipped language, and the website row must use the
  * suite gem glyph. The runtime counterpart lives in tests/e2e/desktop.e2e.mjs,
- * which measures the real windows in all six languages.
+ * which measures the real windows in all six languages and three themes.
  *
  * Usage: node scripts/check-tray-help.mjs
  */
