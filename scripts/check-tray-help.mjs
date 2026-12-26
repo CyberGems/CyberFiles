@@ -290,6 +290,25 @@ if (!helpMenu) {
   if (jsxElements(helpMenu).some(element => jsxTagName(element) === 'Globe')) {
     fail('check-tray-help: the More Help submenu still uses a globe icon');
   }
+  const flyoutClass = stringAttribute(helpMenu, 'className') ?? '';
+  if (!flyoutClass.split(/\s+/).includes('window-titlebar-help-flyout') || !flyoutClass.split(/\s+/).includes('fixed')) {
+    fail('check-tray-help: More Help must use the fixed-position window-titlebar-help-flyout surface');
+  }
+  if (moreMenu && jsxElements(moreMenu).includes(helpMenu)) {
+    fail('check-tray-help: More Help must portal outside the More dropdown, never render inline inside it');
+  }
+  for (const marker of [
+    'createPortal(',
+    'document.body',
+    'ref={morePanelRef}',
+    'ref={helpTriggerRef}',
+    'const positionHelpFlyout = useCallback(',
+    'helpFlyoutRef.current?.contains(event.target as Node)',
+  ]) {
+    if (!titlebarSource.includes(marker)) {
+      fail(`check-tray-help: WindowTitleBar.tsx is missing the More Help flyout wiring ${marker}`);
+    }
+  }
 }
 
 // ── Destinations and geometry / no-clipping contract ───────────────────

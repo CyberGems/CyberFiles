@@ -834,6 +834,9 @@ async function measureMoreHelp(session, code) {
       return false;
     }
   }, { timeoutMs: 5_000, label: `the More menu in ${code}` });
+  const menuHeightBefore = await webdriver.execute(`
+    return document.querySelector('header.cyberfiles-title-bar [role="menu"]')?.getBoundingClientRect().height ?? 0;
+  `);
   const helpOpened = await webdriver.execute(`
     const menu = document.querySelector('header.cyberfiles-title-bar [role="menu"]');
     const trigger = menu?.querySelector('button[aria-haspopup="menu"]');
@@ -845,17 +848,17 @@ async function measureMoreHelp(session, code) {
   await waitFor(async () => {
     try {
       return await webdriver.execute(`
-        const menu = document.querySelector('header.cyberfiles-title-bar [role="menu"]');
-        return Boolean(menu && [...menu.children].some(child => child.getAttribute('role') === 'menu'));
+        const help = document.querySelector('.window-titlebar-help-flyout');
+        return Boolean(help && help.parentElement === document.body);
       `);
     } catch {
       return false;
     }
-  }, { timeoutMs: 5_000, label: `the More Help submenu in ${code}` });
+  }, { timeoutMs: 5_000, label: `the More Help flyout in ${code}` });
   const measurement = await webdriver.execute(`
     const header = document.querySelector('header.cyberfiles-title-bar');
     const menu = header.querySelector('[role="menu"]');
-    const help = [...menu.children].find(child => child.getAttribute('role') === 'menu');
+    const help = document.querySelector('.window-titlebar-help-flyout');
     const labelOf = (child) => child.querySelector('span.flex-1') ?? child.querySelector('span');
     const rowFor = (child) => {
       if (child.getAttribute('role') === 'separator') return { type: 'separator' };
@@ -880,8 +883,21 @@ async function measureMoreHelp(session, code) {
     const topRows = [...menu.children]
       .filter(child => child.matches('button[role="menuitem"]'))
       .map(rowFor);
-    const helpRows = [...help.children].map(rowFor).filter(Boolean);
+    const helpRect = help.getBoundingClientRect();
+    const helpRows = [...help.children]
+      .map((child) => {
+        const row = rowFor(child);
+        if (row?.type === 'item' && child.getBoundingClientRect().right > helpRect.right + 0.5) {
+          row.clipped = true;
+        }
+        return row;
+      })
+      .filter(Boolean);
     const menuRect = menu.getBoundingClientRect();
+    const gap = helpRect.right <= menuRect.left
+      ? menuRect.left - helpRect.right
+      : helpRect.left - menuRect.right;
+    const overlapsMore = helpRect.left < menuRect.right - 1 && helpRect.right > menuRect.left + 1;
     return {
       topLabels: topRows.map(row => row.label),
       topRows,
@@ -889,13 +905,30 @@ async function measureMoreHelp(session, code) {
       menuWidth: menuRect.width,
       menuLeft: menuRect.left,
       menuRight: menuRect.right,
+      helpWidth: helpRect.width,
+      helpLeft: helpRect.left,
+      helpRight: helpRect.right,
+      helpTop: helpRect.top,
+      helpBottom: helpRect.bottom,
+      gap,
+      overlapsMore,
+      insideViewport: helpRect.left >= -0.5
+        && helpRect.right <= window.innerWidth + 0.5
+        && helpRect.top >= -0.5
+        && helpRect.bottom <= window.innerHeight + 0.5,
+      moreHeightBefore: ${JSON.stringify(menuHeightBefore)},
+      moreHeightAfter: menuRect.height,
       viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
       scrollWidth: menu.scrollWidth,
       clientWidth: menu.clientWidth,
     };
   `);
   await webdriver.execute(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`).catch(() => {});
-  return measurement;
+  return {
+    ...measurement,
+    moreHeightUnchanged: Math.abs(measurement.moreHeightAfter - menuHeightBefore) <= 1,
+  };
 }
 
 async function measureTrayHelp(session, code) {
@@ -996,6 +1029,10 @@ async function checkHelpMenus(session) {
       fail(`More menu in ${code} overflows: ${more.scrollWidth} > ${more.clientWidth}`);
     }
     assertHelpRows(`More Help in ${code}`, more.helpRows, catalog, HELP_MORE_KEYS);
+    if (more.overlapsMore) fail(`More Help flyout in ${code} overlaps the More menu: ${JSON.stringify(more)}`);
+    if (more.gap < 2 || more.gap > 16) fail(`More Help flyout in ${code} gap to More menu is ${more.gap}px, expected ~6px`);
+    if (!more.insideViewport) fail(`More Help flyout in ${code} leaves the viewport: ${JSON.stringify(more)}`);
+    if (!more.moreHeightUnchanged) fail(`More Help flyout in ${code} changed the More menu height (${more.moreHeightBefore} -> ${more.moreHeightAfter})`);
 
     await reloadTrayInLanguage(session, code);
     const tray = await measureTrayHelp(session, code);

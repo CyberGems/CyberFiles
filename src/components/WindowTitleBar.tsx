@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -38,6 +39,11 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
   const moreRegionRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const firstMenuItemRef = useRef<HTMLButtonElement>(null);
+  const morePanelRef = useRef<HTMLDivElement>(null);
+  const helpTriggerRef = useRef<HTMLButtonElement>(null);
+  const helpFlyoutRef = useRef<HTMLDivElement>(null);
+  const helpFlyoutTimersRef = useRef<{ open: ReturnType<typeof setTimeout> | null; close: ReturnType<typeof setTimeout> | null }>({ open: null, close: null });
+  const focusHelpItemOnOpenRef = useRef(false);
   const dragStartRef = useRef<{ pointerId: number; x: number; y: number; fromInteractive: boolean } | null>(null);
   /* Set when a drag begins over a button: its click must not fire on release.
      Cleared by that click or by the next pointerdown, whichever comes first. */
@@ -118,10 +124,12 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
 
     firstMenuItemRef.current?.focus();
     const closeFromOutside = (event: PointerEvent) => {
+      if (helpFlyoutRef.current?.contains(event.target as Node)) return;
       if (!moreRegionRef.current?.contains(event.target as Node)) setMoreMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (helpFlyoutRef.current?.contains(event.target as Node)) return;
       event.preventDefault();
       setMoreMenuOpen(false);
       moreButtonRef.current?.focus();
@@ -133,6 +141,145 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [moreMenuOpen]);
+
+  /* More -> Help is portaled beside the More menu so opening it never grows
+     the dropdown and never traps the flyout in the titlebar stacking context. */
+  const clearHelpFlyoutTimers = useCallback(() => {
+    if (helpFlyoutTimersRef.current.open !== null) clearTimeout(helpFlyoutTimersRef.current.open);
+    if (helpFlyoutTimersRef.current.close !== null) clearTimeout(helpFlyoutTimersRef.current.close);
+    helpFlyoutTimersRef.current = { open: null, close: null };
+  }, []);
+
+  useEffect(() => () => clearHelpFlyoutTimers(), [clearHelpFlyoutTimers]);
+
+  const positionHelpFlyout = useCallback(() => {
+    const flyout = helpFlyoutRef.current;
+    const menuEl = morePanelRef.current;
+    const trigger = helpTriggerRef.current;
+    if (!flyout || !menuEl || !trigger) return;
+    const margin = 8;
+    const gap = 6;
+    const menuRect = menuEl.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    flyout.style.removeProperty('max-height');
+    const width = flyout.offsetWidth;
+    const naturalHeight = flyout.offsetHeight;
+    const bottomLimit = window.innerHeight - margin;
+    const spaceLeft = menuRect.left - gap - margin;
+    const spaceRight = window.innerWidth - menuRect.right - gap - margin;
+    let left: number;
+    if (spaceLeft >= width) left = menuRect.left - gap - width;
+    else if (spaceRight >= width) left = menuRect.right + gap;
+    else left = spaceLeft >= spaceRight ? margin : Math.max(margin, window.innerWidth - margin - width);
+    left = Math.min(Math.max(margin, left), Math.max(margin, window.innerWidth - margin - width));
+    const top = Math.min(Math.max(margin, triggerRect.top - 4), Math.max(margin, bottomLimit - naturalHeight));
+    flyout.style.left = `${Math.round(left)}px`;
+    flyout.style.top = `${Math.round(top)}px`;
+    flyout.style.maxHeight = `${Math.max(120, bottomLimit - top)}px`;
+    flyout.style.overflowY = 'auto';
+    flyout.dataset.side = left + width <= menuRect.left + 1 ? 'left' : 'right';
+  }, []);
+
+  useLayoutEffect(() => {
+    if (helpMenuOpen && moreMenuOpen) positionHelpFlyout();
+  }, [helpMenuOpen, moreMenuOpen, positionHelpFlyout]);
+
+  useEffect(() => {
+    if (!helpMenuOpen || !moreMenuOpen) return;
+    positionHelpFlyout();
+    const frame = window.requestAnimationFrame(positionHelpFlyout);
+    const settle = setTimeout(positionHelpFlyout, 160);
+    window.addEventListener('resize', positionHelpFlyout);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      clearTimeout(settle);
+      window.removeEventListener('resize', positionHelpFlyout);
+    };
+  }, [helpMenuOpen, moreMenuOpen, positionHelpFlyout]);
+
+  const openHelpFlyout = useCallback((focusFirst: boolean) => {
+    clearHelpFlyoutTimers();
+    focusHelpItemOnOpenRef.current = focusFirst;
+    setHelpMenuOpen(true);
+  }, [clearHelpFlyoutTimers]);
+
+  const closeHelpFlyout = useCallback((refocus: boolean) => {
+    clearHelpFlyoutTimers();
+    setHelpMenuOpen(false);
+    if (refocus) helpTriggerRef.current?.focus();
+  }, [clearHelpFlyoutTimers]);
+
+  const scheduleHelpFlyoutOpen = useCallback(() => {
+    clearHelpFlyoutTimers();
+    if (helpMenuOpen) return;
+    helpFlyoutTimersRef.current.open = setTimeout(() => {
+      helpFlyoutTimersRef.current.open = null;
+      focusHelpItemOnOpenRef.current = false;
+      setHelpMenuOpen(true);
+    }, 120);
+  }, [clearHelpFlyoutTimers, helpMenuOpen]);
+
+  const scheduleHelpFlyoutClose = useCallback(() => {
+    clearHelpFlyoutTimers();
+    helpFlyoutTimersRef.current.close = setTimeout(() => {
+      helpFlyoutTimersRef.current.close = null;
+      setHelpMenuOpen(false);
+    }, 220);
+  }, [clearHelpFlyoutTimers]);
+
+  const setHelpFlyoutNode = useCallback((node: HTMLDivElement | null) => {
+    helpFlyoutRef.current = node;
+    if (!node) return;
+    positionHelpFlyout();
+    if (focusHelpItemOnOpenRef.current) {
+      focusHelpItemOnOpenRef.current = false;
+      node.querySelector('button')?.focus();
+    }
+  }, [positionHelpFlyout]);
+
+  const focusHelpFlyoutItem = useCallback((direction: number | 'first' | 'last') => {
+    const flyout = helpFlyoutRef.current;
+    if (!flyout) return;
+    const items = Array.from(flyout.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    if (items.length === 0) return;
+    if (direction === 'first') {
+      items[0].focus();
+      return;
+    }
+    if (direction === 'last') {
+      items[items.length - 1].focus();
+      return;
+    }
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    const nextIndex = currentIndex < 0
+      ? (direction > 0 ? 0 : items.length - 1)
+      : (currentIndex + direction + items.length) % items.length;
+    items[nextIndex].focus();
+  }, []);
+
+  const handleHelpFlyoutKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      event.stopPropagation();
+      focusHelpFlyoutItem(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      focusHelpFlyoutItem(-1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      event.stopPropagation();
+      focusHelpFlyoutItem('first');
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      event.stopPropagation();
+      focusHelpFlyoutItem('last');
+    } else if (event.key === 'ArrowLeft' || event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeHelpFlyout(true);
+    }
+  }, [closeHelpFlyout, focusHelpFlyoutItem]);
 
   const runWindowCommand = (action: string, command: () => Promise<void>) => {
     void command().catch(error => {
@@ -339,6 +486,7 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
 
             {moreMenuOpen && (
               <div
+                ref={morePanelRef}
                 role="menu"
                 aria-label={t.windowTitleBar.more_options}
                 className="absolute right-0 top-[calc(100%+8px)] z-50 w-max min-w-56 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-2xl"
@@ -367,133 +515,33 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
                   </button>
                 </Tooltip>
                 <button
+                  ref={helpTriggerRef}
                   type="button"
                   role="menuitem"
                   aria-haspopup="menu"
                   aria-expanded={helpMenuOpen}
-                  onClick={() => setHelpMenuOpen(!helpMenuOpen)}
+                  onClick={() => {
+                    if (helpMenuOpen) closeHelpFlyout(false);
+                    else openHelpFlyout(false);
+                  }}
+                  onMouseEnter={scheduleHelpFlyoutOpen}
+                  onMouseLeave={scheduleHelpFlyoutClose}
+                  onKeyDown={event => {
+                    if (event.key === 'ArrowRight') {
+                      event.preventDefault();
+                      openHelpFlyout(true);
+                    } else if (event.key === 'Escape' && helpMenuOpen) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      closeHelpFlyout(true);
+                    }
+                  }}
                   className={MENU_ITEM_CLASS}
                 >
                   <HelpCircle className="h-4 w-4" />
                   <span className="flex-1">{t.windowTitleBar.help}</span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
-                {helpMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label={t.windowTitleBar.help}
-                    onKeyDown={event => {
-                      if (event.key === 'ArrowLeft') {
-                        setHelpMenuOpen(false);
-                        (event.currentTarget.previousElementSibling as HTMLButtonElement)?.focus();
-                      }
-                    }}
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(onOpenShortcuts)}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <Keyboard className="h-4 w-4 text-cyan-400" />
-                      <span className="flex-1">{t.trayMenu.shortcuts}</span>
-                      <kbd className="keyboard-hint">?</kbd>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.docs))}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <BookOpen className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.docs}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.faq))}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <HelpCircle className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.faq}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.changelog))}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <ScrollText className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.changelog}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.issues))}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <Bug className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.issues}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => { void copyDiagnosticInfo(language); })}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <ClipboardCopy className="h-4 w-4" />
-                      <span className="flex-1">{t.about.copyDiagnostics}</span>
-                    </button>
-                    <div role="separator" className={MENU_DIVIDER_CLASS} />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => { void invoke('star_repository').catch(console.error); })}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <Star className="h-4 w-4" />
-                      <span className="flex-1">{t.githubStar.idle}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.website))}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <Gem className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.website}</span>
-                    </button>
-                    <div role="separator" className={MENU_DIVIDER_CLASS} />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(() => { void invoke('show_tray_pin_tip').catch(console.error); })}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <Pin className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.pinTray}</span>
-                    </button>
-                    <div role="separator" className={MENU_DIVIDER_CLASS} />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(onCheckUpdates)}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.checkUpdates}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => closeMenuAnd(onOpenAbout)}
-                      className={MENU_ITEM_CLASS}
-                    >
-                      <Info className="h-4 w-4" />
-                      <span className="flex-1">{t.trayMenu.about}</span>
-                    </button>
-                  </div>
-                )}
                 <div role="separator" className={MENU_DIVIDER_CLASS} />
                 <Tooltip label={t.closeWindow.exit} placement="left">
                   <button
@@ -507,6 +555,123 @@ export function WindowTitleBar({ showWindowControls, onOpenSettings, onOpenSearc
                   </button>
                 </Tooltip>
               </div>
+            )}
+            {helpMenuOpen && moreMenuOpen && createPortal(
+              <div
+                ref={setHelpFlyoutNode}
+                role="menu"
+                aria-label={t.windowTitleBar.help}
+                className="window-titlebar-help-flyout fixed z-[100] w-max min-w-56 rounded-lg border border-neutral-700 bg-neutral-900 py-1 shadow-2xl"
+                data-side="left"
+                onMouseEnter={clearHelpFlyoutTimers}
+                onMouseLeave={scheduleHelpFlyoutClose}
+                onKeyDown={handleHelpFlyoutKeyDown}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(onOpenShortcuts)}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Keyboard className="h-4 w-4 text-cyan-400" />
+                  <span className="flex-1">{t.trayMenu.shortcuts}</span>
+                  <kbd className="keyboard-hint">?</kbd>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.docs))}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.docs}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.faq))}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <HelpCircle className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.faq}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.changelog))}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <ScrollText className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.changelog}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.issues))}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Bug className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.issues}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => { void copyDiagnosticInfo(language); })}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <ClipboardCopy className="h-4 w-4" />
+                  <span className="flex-1">{t.about.copyDiagnostics}</span>
+                </button>
+                <div role="separator" className={MENU_DIVIDER_CLASS} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => { void invoke('star_repository').catch(console.error); })}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Star className="h-4 w-4" />
+                  <span className="flex-1">{t.githubStar.idle}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => openExternal(HELP_URLS.website))}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Gem className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.website}</span>
+                </button>
+                <div role="separator" className={MENU_DIVIDER_CLASS} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(() => { void invoke('show_tray_pin_tip').catch(console.error); })}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Pin className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.pinTray}</span>
+                </button>
+                <div role="separator" className={MENU_DIVIDER_CLASS} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(onCheckUpdates)}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.checkUpdates}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => closeMenuAnd(onOpenAbout)}
+                  className={MENU_ITEM_CLASS}
+                >
+                  <Info className="h-4 w-4" />
+                  <span className="flex-1">{t.trayMenu.about}</span>
+                </button>
+              </div>,
+              document.body,
             )}
           </div>
 
