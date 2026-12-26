@@ -1275,7 +1275,7 @@ export function SettingsModal({
             <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
               {renderSearchCategory(settingsTabLabels.appearance)}
 
-              <SettingsGroup label={t.settings.themeSection} description={t.settings.themeSectionDescription} first collapsible defaultOpen forceOpen={searchActive}>
+              <SettingsGroup label={t.settings.themeSection} description={t.settings.themeSectionDescription} first collapsible defaultOpen forceOpen={searchActive} persistenceKey="appearance.theme">
                 <SettingsCard searchUnit={false}>
                   <SettingsChoiceGrid
                     name="theme"
@@ -1323,7 +1323,7 @@ export function SettingsModal({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.listerTextSize} description={t.settings.listerTextSizeDescription} collapsible defaultOpen forceOpen={searchActive}>
+              <SettingsGroup label={t.settings.listerTextSize} description={t.settings.listerTextSizeDescription} collapsible defaultOpen forceOpen={searchActive} persistenceKey="appearance.listerTextSize">
                 <SettingsCard>
                   <SettingsChoiceGrid
                     name="lister-text-scale"
@@ -1336,7 +1336,7 @@ export function SettingsModal({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.interfaceSection} description={t.settings.interfaceSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive}>
+              <SettingsGroup label={t.settings.interfaceSection} description={t.settings.interfaceSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive} persistenceKey="appearance.interface">
                 <SettingsToggleCard
                   label={t.settings.showNotificationBanners}
                   description={t.settings.showNotificationBannersDescription}
@@ -1391,7 +1391,7 @@ export function SettingsModal({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.fileListAppearanceSection} description={t.settings.fileListAppearanceSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive}>
+              <SettingsGroup label={t.settings.fileListAppearanceSection} description={t.settings.fileListAppearanceSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive} persistenceKey="appearance.fileListAppearance">
                 <SettingsToggleCard
                   label={t.settings.recentItemsTitle}
                   description={t.settings.recentItemsDescription}
@@ -1531,7 +1531,7 @@ export function SettingsModal({
               {renderSearchCategory(settingsTabLabels.navigation)}
 
               <div ref={tabSettingsRef}>
-                <SettingsGroup label={t.settings.navigationSection} first>
+                <SettingsGroup label={t.settings.navigationSection} first collapsible defaultOpen forceOpen={searchActive} persistenceKey="navigation.tabs">
                   <SettingsCard>
                     <div className="font-medium text-neutral-200">{t.settings.tabStripPosition}</div>
                     <p className="mb-2 mt-1 leading-relaxed">{t.settings.tabStripPositionDescription}</p>
@@ -1736,7 +1736,7 @@ export function SettingsModal({
                 </SettingsGroup>
               </div>
 
-              <SettingsGroup label={t.settings.fileListInteractionSection} description={t.settings.fileListInteractionSectionDescription}>
+              <SettingsGroup label={t.settings.fileListInteractionSection} description={t.settings.fileListInteractionSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive} persistenceKey="navigation.fileListInteraction">
                 <SettingsToggleCard
                   label={t.settings.singleClickOpen}
                   description={t.settings.singleClickOpenDescription}
@@ -1928,7 +1928,7 @@ export function SettingsModal({
             <div data-settings-tab-content="system" hidden={!searchActive && tab !== 'system'} className="space-y-3">
               {renderSearchCategory(settingsTabLabels.system)}
 
-              <SettingsGroup label={t.settings.instancesSection} description={t.settings.instancesSectionDescription} first>
+              <SettingsGroup label={t.settings.instancesSection} description={t.settings.instancesSectionDescription} first collapsible defaultOpen forceOpen={searchActive} persistenceKey="system.instances">
                 <SettingsToggleCard
                   label={t.settings.multipleInstancesAllowed}
                   description={t.settings.multipleInstancesDescription}
@@ -1948,7 +1948,7 @@ export function SettingsModal({
                 </SettingsToggleCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.suiteSection} description={t.settings.suiteSectionDescription}>
+              <SettingsGroup label={t.settings.suiteSection} description={t.settings.suiteSectionDescription} collapsible defaultOpen forceOpen={searchActive} persistenceKey="system.suite">
                 <SettingsToggleCard
                   label={t.settings.showSuiteRecommendations}
                   description={t.settings.showSuiteRecommendationsDescription}
@@ -1962,7 +1962,7 @@ export function SettingsModal({
                 </SettingsToggleCard>
               </SettingsGroup>
 
-              <SettingsGroup label={t.settings.windowsIntegrationSection} description={t.settings.windowsIntegrationSectionDescription}>
+              <SettingsGroup label={t.settings.windowsIntegrationSection} description={t.settings.windowsIntegrationSectionDescription} collapsible defaultOpen={false} forceOpen={searchActive} persistenceKey="system.windowsIntegration">
                 <SettingsToggleCard
                   label={t.settings.startWithWindows}
                   description={t.settings.startWithWindowsDescription}
