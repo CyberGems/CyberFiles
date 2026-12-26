@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { readSettingsGroupOpenPreference, writeSettingsGroupOpenPreference } from '../../utils/settingsGroupPreferences';
 
 export const SETTINGS_CARD_CLASS = 'rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400';
 
@@ -30,6 +31,7 @@ interface SettingsGroupProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   forceOpen?: boolean;
+  persistenceKey?: string;
 }
 
 export function SettingsGroup({
@@ -43,9 +45,12 @@ export function SettingsGroup({
   open: controlledOpen,
   onOpenChange,
   forceOpen = false,
+  persistenceKey,
 }: SettingsGroupProps) {
   const contentId = useId();
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(() => (
+    (persistenceKey ? readSettingsGroupOpenPreference(persistenceKey) : undefined) ?? defaultOpen
+  ));
   const open = controlledOpen ?? uncontrolledOpen;
   const expanded = forceOpen || open;
   const showToggle = collapsible && !forceOpen;
@@ -53,7 +58,10 @@ export function SettingsGroup({
   const toggle = () => {
     if (!showToggle) return;
     const next = !open;
-    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(next);
+      if (persistenceKey) writeSettingsGroupOpenPreference(persistenceKey, next);
+    }
     onOpenChange?.(next);
   };
 
