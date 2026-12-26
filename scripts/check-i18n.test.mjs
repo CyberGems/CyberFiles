@@ -188,27 +188,60 @@ test('is not fooled by a single language key in ordinary object literals', () =>
   assert.deepEqual(inlineLanguageLiteralProblems(`const style = { color: 'red', size: 12 };`), []);
 });
 
-test('flags Spanish text sitting in JSX markup', () => {
+test('flags JSX text in every shipped language, not only Spanish', () => {
   const source = `
-    <span><kbd className="keyboard-hint">↑/↓</kbd> Navegar</span>
-    <span><kbd>Esc</kbd> Cerrar</span>
-    <div><p>Localizar en panel</p></div>
+    const view = (
+      <>
+        <span><kbd className="keyboard-hint">↑/↓</kbd> Navegar</span>
+        <span><kbd>Esc</kbd> Cerrar</span>
+        <div><p>Localizar en panel</p></div>
+        <span>Open folder</span>
+        <span>Ordner öffnen</span>
+        <span>Ouvrir le dossier</span>
+        <span>Abrir a pasta</span>
+      </>
+    );
   `;
   const found = jsxTextProblems(source);
-  assert.equal(found.length, 3);
   assert.deepEqual(
     found.map((problem) => problem.text).sort(),
-    ['Cerrar', 'Localizar en panel', 'Navegar'],
+    [
+      'Abrir a pasta', 'Cerrar', 'Localizar en panel', 'Navegar',
+      'Open folder', 'Ordner öffnen', 'Ouvrir le dossier',
+    ].sort(),
   );
 });
 
-test('accepts English JSX text and brand names', () => {
+test('accepts brand names, shortcuts, units and locale-neutral samples', () => {
   const source = `
-    <option>None</option>
-    <span>CyberFiles</span>
-    <p>Open in the active pane</p>
+    const view = (
+      <>
+        <span>CyberFiles</span>
+        <span>CyberGems</span>
+        <kbd>Ctrl + J</kbd>
+        <kbd>Ctrl+A</kbd>
+        <kbd>Esc</kbd>
+        <span>ch</span>
+        <span>/s</span>
+        <span>Aa</span>
+        <span>14:30</span>
+        <span>03</span>
+        <span>v</span>
+        <option>&lt; 10 KB</option>
+        <option>10 KB - 100 KB</option>
+        <option>&gt; 50 MB</option>
+      </>
+    );
   `;
   assert.deepEqual(jsxTextProblems(source), []);
+});
+
+test('flags literal expression children and user-facing attribute expressions', () => {
+  const source = `
+    const view = <div title={'Close'} role={'textbox'}>{"Open folder"}</div>;
+  `;
+  const found = jsxTextProblems(source);
+  assert.deepEqual(found.map((problem) => problem.text).sort(), ['Close', 'Open folder']);
 });
 
 test('does not read a comparison or a generic as a JSX tag', () => {
@@ -223,7 +256,7 @@ test('does not read a comparison or a generic as a JSX tag', () => {
 test('ignores Spanish inside a block comment', () => {
   const source = `
     /* Cerrar la carpeta activa antes de navegar */
-    <span>Close</span>
+    const view = <span>{t.core.close}</span>;
   `;
   assert.deepEqual(jsxTextProblems(source), []);
 });

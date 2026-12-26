@@ -16,6 +16,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { parseAst } = require('vite');
 
 const root = path.join(__dirname, '..');
 const srcDir = path.join(root, 'src');
@@ -301,53 +302,102 @@ function checkInlineLanguageMaps() {
 }
 
 /**
- * JSX text nodes written in Spanish.
+ * JSX text nodes that do not come from the catalog.
  *
- * The English base means a Spanish literal in markup is always a leftover, and
- * nothing caught it: `<kbd>Enter</kbd> Localizar en panel` passed lint, the
- * previous attribute rule (which only reads attributes) and the catalog checks
- * (which only read keys). The text below a tag cannot be a key, so it is
- * reported instead.
+ * The interface has one English base and six shipped catalogs. Any literal
+ * text node or literal string child in JSX is therefore a hardcoded string,
+ * whatever its language: an English word was the shape that used to pass
+ * because the old rule only looked for Spanish-specific words and accents.
  *
- * A literal is reported when it carries an accented letter plus a Spanish
- * function word, or when it carries a word that only exists in Spanish. The
- * second rule is what catches `Navegar`, `Cerrar` and `Localizar en panel`,
- * which have no accents at all, while keeping English markup such as
- * `<option>None</option>` and brand names out of the report.
+ * The AST walk sees JSXText nodes directly, including text after a closing tag
+ * (`<kbd>Esc</kbd> Cerrar`) and `{"Cerrar"}` expression literals, without
+ * mistaking comparisons, generics or block comments for markup.
  *
- * The `>` must close a real JSX element: a known intrinsic tag or a component,
- * written as `<Name>`, with no generic or comparison between. `Item<string>` in
- * a type annotation and `a > b` in an expression are therefore not markup.
- * Intrinsic tags are matched by name so a single-letter generic such as
- * `<Resource>` is not mistaken for one.
+ * A small allowlist covers text that is intentionally identical in every
+ * language: the brand wordmark, keyboard shortcut labels, unit suffixes,
+ * numeric samples and numeric size ranges. Everything else must be read from
+ * the catalog.
  */
-const JSX_TEXT_NODE_RE = /<(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*|(?:[A-Z][A-Za-z0-9]*))\b[^<>]*>\s*([^<>{}]*[\p{L}][^<>{}]*)\s*<\//gu;
-/* The other shape of the same defect: text sitting after a closing tag, as in
-   `<kbd>Esc</kbd> Cerrar`. It never opens a tag, so the pattern above misses it. */
-const TEXT_AFTER_CLOSING_TAG_RE = /<\/[A-Za-z][\w.:-]*>\s*([^<>{}\n][^<>{}\n]*)/g;
-const SPANISH_LETTER_RE = /[áéíóúüñÁÉÍÓÚÜÑ¿¡]/;
-const SPANISH_FUNCTION_WORD_RE = /\b(?:de|del|la|las|el|los|un|una|unos|unas|para|por|con|sin|que|como|más|pero)\b/i;
-/* Spanish-only content words: verbs and nouns an English interface never uses. */
-const SPANISH_ONLY_WORD_RE = /\b(?:navegar|cerrar|abrir|guardar|cancelar|buscar|localizar|seleccionar|copiar|mover|eliminar|renombrar|carpeta|carpetas|archivo|archivos|configuración|ajustes|idioma|nombre|nombres|tamaño|fecha|fechas|hora|horas|todos|ninguno|otro|otra|panel)\b/i;
+const NON_TRANSLATABLE_JSX_TEXT = [
+  /^(?:Cyber(?:Files|Gems)?|Files)$/,
+  /^(?:Ctrl|Alt|Shift)(?:\s*\+\s*(?:Ctrl|Alt|Shift|[A-Z0-9]))+$/,
+  /^(?:Esc|Enter|Tab|Backspace|Delete|Del|Home|End|PageUp|PageDown|F(?:[1-9]|1[0-2]))$/,
+  /^(?:Aa|ch|\/s|v)$/,
+  /^[0-9][0-9.,:/\- ]*$/,
+  /^(?:[<>]\s*)?[0-9]+(?:[.,][0-9]+)?\s*(?:B|KB|MB|GB|TB)(?:\s*-\s*[0-9]+(?:[.,][0-9]+)?\s*(?:B|KB|MB|GB|TB))?$/,
+];
+
+function decodeJsxText(text) {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, decimal) => String.fromCodePoint(Number(decimal)))
+    .replace(/&amp;/g, '&');
+}
+
+function isNonTranslatableJsxText(text) {
+  return NON_TRANSLATABLE_JSX_TEXT.some((pattern) => pattern.test(text));
+}
+
+const USER_FACING_ATTRIBUTES = new Set([
+  'title',
+  'aria-label',
+  'aria-description',
+  'aria-valuetext',
+  'aria-roledescription',
+  'placeholder',
+  'alt',
+]);
 
 function jsxTextProblems(source) {
   const problems = [];
-  // Comments are not markup; blank them out so an explanatory line in Spanish
-  // is not reported as interface text, and keep the newlines for line numbers.
-  const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const ast = parseAst(source, { lang: 'tsx' });
   const consider = (index, raw) => {
-    const text = raw.trim();
-    if (!text) return;
-    const spanishOnly = SPANISH_ONLY_WORD_RE.test(text);
-    const accented = SPANISH_LETTER_RE.test(text) && SPANISH_FUNCTION_WORD_RE.test(text);
-    if (!spanishOnly && !accented) return;
-    const line = withoutComments.slice(0, index).split('\n').length;
-    const reported = text.replace(/\s+/g, ' ').slice(0, 80);
-    if (problems.some(problem => problem.line === line && problem.text === reported)) return;
+    const text = decodeJsxText(raw).replace(/\s+/g, ' ').trim();
+    if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
+    if (BRAND_TEXT.test(text) || isNonTranslatableJsxText(text)) return;
+    const line = source.slice(0, index).split('\n').length;
+    const reported = text.slice(0, 80);
+    if (problems.some((problem) => problem.line === line && problem.text === reported)) return;
     problems.push({ line, text: reported });
   };
-  for (const match of withoutComments.matchAll(JSX_TEXT_NODE_RE)) consider(match.index, match[1]);
-  for (const match of withoutComments.matchAll(TEXT_AFTER_CLOSING_TAG_RE)) consider(match.index, match[1]);
+  const considerExpression = (expression, index) => {
+    if (expression?.type === 'Literal' && typeof expression.value === 'string') {
+      consider(index, expression.value);
+    } else if (expression?.type === 'TemplateLiteral') {
+      consider(
+        index,
+        expression.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join(''),
+      );
+    }
+  };
+  const visit = (node, parent) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child, parent);
+      return;
+    }
+    if (node.type === 'JSXText' && typeof node.value === 'string') {
+      consider(node.start, node.value);
+    } else if (node.type === 'JSXExpressionContainer' && parent?.type !== 'JSXAttribute') {
+      considerExpression(node.expression, node.start);
+    } else if (
+      node.type === 'JSXAttribute'
+      && node.name?.type === 'JSXIdentifier'
+      && USER_FACING_ATTRIBUTES.has(node.name.name)
+      && node.value?.type === 'JSXExpressionContainer'
+    ) {
+      considerExpression(node.value.expression, node.value.start);
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'type' || key === 'start' || key === 'end' || key === 'parent') continue;
+      const value = node[key];
+      if (value && typeof value === 'object') visit(value, node);
+    }
+  };
+  visit(ast, null);
   return problems;
 }
 
