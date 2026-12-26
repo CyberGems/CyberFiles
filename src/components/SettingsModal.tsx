@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, Compass, Download, ExternalLink, FolderOpen, Keyboard, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
+import { Compass, Download, ExternalLink, FolderOpen, Keyboard, Monitor, Palette, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useLanguage } from '../locales/LanguageContext';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
@@ -11,7 +11,7 @@ import { Tooltip } from './Tooltip';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { ThemePreview } from './ThemePreview';
 import { DialogButton } from './DialogButton';
-import { type GroupByField, type HiddenItemStyle, type NewTabActionMode, type NewTabActionPreference, type RecentItemStyle, type SortField, type SortOrder, type TabCloseButtonMode, type TabSizePreferences, type TabWidthMode, type ViewMode } from '../types';
+import { type GroupByField, type HiddenItemStyle, type NewTabActionMode, type NewTabActionPreference, type RecentItemStyle, type SortField, type SortOrder, type TabCloseButtonMode, type TabSizePreferences, type ViewMode } from '../types';
 import type { FolderStylePreference, SavedFolderStyles } from '../utils/folderStylePreferences';
 import { formatDateTimeForDisplay, type DateFormatMode } from '../utils/dateTime';
 import { DEFAULT_SESSION_PROFILE_ID, type StartupBehavior, type TabSessionProfile, type TabStripPosition } from '../utils/workspaceProfiles';
@@ -26,6 +26,7 @@ import { readPreserveSearchPreference, writePreserveSearchPreference, type Prese
 import { listerTextScaleFactor, type ListerTextScale } from '../utils/listerTextScale';
 import { leafSearchUnits, matchesSettingsSearch, normalizeSettingsSearch, settingsSearchTokens } from '../utils/settingsSearch';
 import { HIDDEN_ITEM_AUTO_COLORS, RECENT_ITEM_AUTO_COLORS } from '../utils/itemStyleColors';
+import { SettingsCard, SettingsChoiceGrid, SettingsGroup, SettingsMessage, SettingsPillGroup, SettingsToggleCard, type SettingsChoiceOption } from './settings/SettingsControls';
 
 import { getUpdateSupport } from '../utils/updates';
 
@@ -52,6 +53,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onShowOnboarding?: () => void;
   onShowAbout?: () => void;
+  onShowShortcuts?: () => void;
   globalShortcut?: GlobalShortcutSettingsState;
   globalShortcutLoaded?: boolean;
   globalShortcutSupported?: boolean;
@@ -139,8 +141,8 @@ const SETTINGS_SAVE_PULSE_MS = 1400;
 const SETTINGS_SAVED_VISIBLE_MS = 2200;
 
 const themes: AppTheme[] = ['cyberfiles', 'gray', 'light'];
-type SettingsTab = 'general' | 'appearance' | 'navigation' | 'folders' | 'shortcuts';
-const settingsTabs: SettingsTab[] = ['general', 'appearance', 'navigation', 'folders', 'shortcuts'];
+type SettingsTab = 'general' | 'appearance' | 'navigation' | 'folders' | 'shortcuts' | 'system';
+const settingsTabs: SettingsTab[] = ['general', 'appearance', 'navigation', 'folders', 'shortcuts', 'system'];
 function keyFromEvent(event: KeyboardEvent): string | null {
   const { code } = event;
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
@@ -164,6 +166,7 @@ export function SettingsModal({
   onClose,
   onShowOnboarding = () => {},
   onShowAbout = () => {},
+  onShowShortcuts = () => {},
   globalShortcut: propGlobalShortcut,
   globalShortcutLoaded: propGlobalShortcutLoaded,
   globalShortcutSupported: propGlobalShortcutSupported,
@@ -300,6 +303,7 @@ export function SettingsModal({
     navigation: t.settings.navigationTab,
     folders: t.settings.foldersTab,
     shortcuts: t.settings.shortcutsTab,
+    system: t.settings.systemTab,
   };
   const settingsTabDescriptions: Record<SettingsTab, string> = {
     general: t.settings.generalTabDescription,
@@ -307,6 +311,7 @@ export function SettingsModal({
     navigation: t.settings.navigationTabDescription,
     folders: t.settings.foldersTabDescription,
     shortcuts: t.settings.shortcutsTabDescription,
+    system: t.settings.systemTabDescription,
   };
   useEffect(() => {
     if (isOpen) {
@@ -386,10 +391,10 @@ export function SettingsModal({
     preference: NewTabActionPreference,
     onPreferenceChange: (preference: NewTabActionPreference) => void,
   ) => (
-    <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs leading-relaxed text-neutral-400">
+    <SettingsCard>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <label className="flex min-w-0 cursor-pointer items-start gap-2.5">
-          <input type="checkbox" checked={enabled} onChange={event => onEnabledChange(event.target.checked)} className="mt-0.5 h-4 w-4 flex-shrink-0 accent-cyan-400" />
+          <input type="checkbox" checked={enabled} onChange={event => onEnabledChange(event.target.checked)} className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400" />
           <span>
             <span className="block text-[13px] font-medium text-neutral-200">{checkboxLabel}</span>
             <span className="mt-1 block">{checkboxDescription}</span>
@@ -412,7 +417,7 @@ export function SettingsModal({
         path => onPreferenceChange({ ...preference, path }),
         t.settings.newTabLocationNotSet,
       )}
-    </div>
+    </SettingsCard>
   );
   const { theme, setTheme, tint, setTint } = useTheme();
   const recentItemTextColor = recentItemStyle.textColor === 'auto'
@@ -919,7 +924,6 @@ export function SettingsModal({
     if (!isOpen || !panel) return;
     const sections = Array.from(panel.querySelectorAll<HTMLElement>('[data-settings-tab-content]'));
     const tokens = settingsSearchTokens(settingsSearch);
-    const visibleSections: Array<{ element: HTMLElement; tab: SettingsTab; hasMatches: boolean }> = [];
     let count = 0;
 
     sections.forEach(section => {
@@ -934,9 +938,8 @@ export function SettingsModal({
         let group = unit;
         while (group.parentElement && group.parentElement !== section) group = group.parentElement;
         const heading = group === unit ? '' : group.querySelector<HTMLElement>('[data-settings-group-label]')?.textContent ?? '';
-        const groupDescription = group === unit ? '' : group.querySelector<HTMLElement>('[data-settings-group-description]')?.textContent ?? '';
         const accessibleLabels = Array.from(unit.querySelectorAll<HTMLElement>('[aria-label]'), control => control.getAttribute('aria-label') ?? '');
-        const corpus = normalizeSettingsSearch([settingsTabLabels[tabName], heading, groupDescription, unit.textContent, ...accessibleLabels].join(' '));
+        const corpus = normalizeSettingsSearch([settingsTabLabels[tabName], heading, unit.textContent, ...accessibleLabels].join(' '));
         const matches = searchActive && matchesSettingsSearch(corpus, tokens);
         unit.toggleAttribute('data-settings-search-hidden', searchActive && !matches);
         if (matches) {
@@ -946,24 +949,13 @@ export function SettingsModal({
       });
 
       Array.from(section.children).forEach(child => {
-        if (child instanceof HTMLElement) {
-          child.toggleAttribute('data-settings-search-hidden', searchActive && !units.some(unit => matchingUnits.has(unit) && child.contains(unit)));
-        }
+        if (!(child instanceof HTMLElement) || child.hasAttribute('data-settings-search-category-heading')) return;
+        child.toggleAttribute('data-settings-search-hidden', searchActive && !units.some(unit => matchingUnits.has(unit) && child.contains(unit)));
       });
       const hasMatches = matchingUnits.size > 0;
       section.toggleAttribute('data-settings-search-hidden', searchActive && !hasMatches);
-      section.setAttribute('data-settings-search-category', settingsTabLabels[tabName]);
-      section.removeAttribute('data-settings-search-show-category');
-      visibleSections.push({ element: section, tab: tabName, hasMatches });
     });
 
-    const shownTabs = new Set<SettingsTab>();
-    visibleSections.forEach(({ element, tab: tabName, hasMatches }) => {
-      if (searchActive && hasMatches && !shownTabs.has(tabName)) {
-        element.setAttribute('data-settings-search-show-category', '');
-        shownTabs.add(tabName);
-      }
-    });
     setSearchResultCount(previous => previous === count ? previous : count);
   });
 
@@ -974,6 +966,44 @@ export function SettingsModal({
     gray: t.settings.gray,
     light: t.settings.light,
   };
+  const datePreview = (mode: DateFormatMode) => (
+    <>
+      <span className="mt-1 block truncate text-[10px] text-neutral-500">{t.settings.dateFormatRecentPreview}</span>
+      <span className="block truncate font-sans text-[10px] tabular-nums text-neutral-300">{formatDateTimeForDisplay(Date.now(), undefined, mode, language)}</span>
+      <span className="mt-1 block truncate text-[10px] text-neutral-500">{t.settings.dateFormatOlderPreview}</span>
+      <span className="block truncate font-sans text-[10px] tabular-nums text-neutral-300">{formatDateTimeForDisplay(new Date(2021, 11, 31, 14, 30).getTime(), undefined, mode, language)}</span>
+    </>
+  );
+  const dateFormatOptions: SettingsChoiceOption<DateFormatMode>[] = [
+    { value: 'application', label: t.settings.dateFormatApplication, description: t.settings.dateFormatApplicationDescription, extra: datePreview('application') },
+    { value: 'system', label: t.settings.dateFormatSystem, description: t.settings.dateFormatSystemDescription, extra: datePreview('system') },
+    { value: 'universal', label: t.settings.dateFormatUniversal, description: t.settings.dateFormatUniversalDescription, extra: datePreview('universal') },
+  ];
+  const preserveSearchOptions: SettingsChoiceOption<PreserveSearchPreference>[] = [
+    { value: 'ask', label: t.settings.preserveSearchAsk, description: t.settings.preserveSearchAskDescription },
+    { value: 'keep', label: t.settings.preserveSearchKeep, description: t.settings.preserveSearchKeepDescription },
+    { value: 'discard', label: t.settings.preserveSearchDiscard, description: t.settings.preserveSearchDiscardDescription },
+  ];
+  const startupOptions: SettingsChoiceOption<StartupBehavior>[] = [
+    { value: 'continue', label: t.settings.startupContinue, description: t.settings.startupContinueDescription },
+    { value: 'home', label: t.settings.startupHome, description: t.settings.startupHomeDescription },
+    { value: 'session', label: t.settings.startupSession, description: t.settings.startupSessionDescription },
+  ];
+  const listerSample = (scale: ListerTextScale) => (
+    <>
+      <span className="mt-1.5 block truncate font-medium text-neutral-100" style={{ fontSize: `calc(11.5px * ${listerTextScaleFactor(scale)})` }}>{t.settings.listerTextSizeSampleName}</span>
+      <span className="block truncate font-sans text-neutral-400" style={{ fontSize: `calc(10.5px * ${listerTextScaleFactor(scale)})` }}>{t.settings.listerTextSizeSampleMeta}</span>
+    </>
+  );
+  const listerTextSizeOptions: SettingsChoiceOption<ListerTextScale>[] = [
+    { value: 'small', label: t.settings.listerTextSizeSmall, description: t.settings.listerTextSizeSmallDescription, extra: listerSample('small') },
+    { value: 'normal', label: t.settings.listerTextSizeNormal, description: t.settings.listerTextSizeNormalDescription, extra: listerSample('normal') },
+    { value: 'large', label: t.settings.listerTextSizeLarge, description: t.settings.listerTextSizeLargeDescription, extra: listerSample('large') },
+    { value: 'xlarge', label: t.settings.listerTextSizeXLarge, description: t.settings.listerTextSizeXLargeDescription, extra: listerSample('xlarge') },
+  ];
+  const renderSearchCategory = (label: string) => searchActive ? (
+    <h3 data-settings-search-category-heading className="border-b border-neutral-800 pb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-cyan-300">{label}</h3>
+  ) : null;
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-end bg-black/70 backdrop-blur-sm" onMouseDown={onClose}>
@@ -1043,6 +1073,7 @@ export function SettingsModal({
             </div>
           </div>
         </div>
+
         <div className="flex min-h-0 flex-1 flex-row">
           <aside className="flex w-40 shrink-0 flex-col border-r border-neutral-800 bg-neutral-950/55 p-2.5">
             <div role="tablist" aria-label={t.settings.title} className={'mb-3 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto' + (searchActive ? ' hidden' : '')}>
@@ -1052,6 +1083,7 @@ export function SettingsModal({
                 { id: 'navigation', label: t.settings.navigationTab, icon: <Compass className="h-3.5 w-3.5" /> },
                 { id: 'folders', label: t.settings.foldersTab, icon: <FolderOpen className="h-3.5 w-3.5" /> },
                 { id: 'shortcuts', label: t.settings.shortcutsTab, icon: <Keyboard className="h-3.5 w-3.5" /> },
+                { id: 'system', label: t.settings.systemTab, icon: <Monitor className="h-3.5 w-3.5" /> },
               ] as const).map(item => (
                 <button
                   key={item.id}
@@ -1098,6 +1130,7 @@ export function SettingsModal({
               </DialogButton>
             </div>
           </aside>
+
           <div id="settings-tab-panel" ref={contentRef} role={searchActive ? 'region' : 'tabpanel'} aria-label={searchActive ? t.settings.searchPlaceholder : undefined} aria-labelledby={searchActive ? undefined : 'settings-tab-' + tab} tabIndex={0} className={'min-h-0 min-w-0 flex-1 overflow-y-auto p-5 ' + (searchActive ? 'cyberfiles-settings-search-mode flex flex-col gap-4' : 'space-y-3')}>
             {searchActive && searchResultCount === 0 && (
               <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/50 px-4 py-8 text-center text-sm text-neutral-400">{t.settings.searchNoResults}</div>
@@ -1108,1437 +1141,1088 @@ export function SettingsModal({
                 <p className="text-xs leading-snug text-neutral-400">{settingsTabDescriptions[tab]}</p>
               </div>
             )}
-          <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
-          <div className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-            <div data-settings-search-unit>
-              <div className="text-xs font-medium text-neutral-200">{t.settings.themeSection}</div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.themeSectionDescription}</p>
-              <div role="radiogroup" aria-label={t.settings.themeSection} className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
-                {themes.map(option => {
-                  const copy = themeCopy[option];
-                  const selected = theme === option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setTheme(option)}
-                      className={`relative rounded-lg border p-3 text-left transition-colors ${
-                        selected
-                          ? 'border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/25'
-                          : 'border-neutral-700 bg-neutral-950/50 hover:border-neutral-500 hover:bg-neutral-800/70'
-                      }`}
-                    >
-                      <ThemePreview theme={option} tint={tint} className="mb-3" />
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-neutral-100">{copy.name}</span>
-                        {selected && <Check className="h-4 w-4 flex-shrink-0 text-cyan-300" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
-            <div data-settings-search-unit className="mt-3 border-t border-neutral-800 pt-3">
-              <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
-              <div role="radiogroup" aria-label={t.settings.accentTint} className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                {TINTS.map(item => {
-                  const selected = tint === item.id;
-                  const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;
-                  return (
-                    <Tooltip key={item.id} label={t.settings.tints[item.id]} placement="top">
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={t.settings.tints[item.id]}
-                        onClick={() => setTint(item.id)}
-                        className={`h-7 w-7 cursor-pointer rounded-full border border-white/15 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                          selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''
-                        }`}
-                        style={{ backgroundColor: swatch }}
-                      />
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+            <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
+              {renderSearchCategory(settingsTabLabels.general)}
 
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-            <div className="mb-2">
-              <div className="text-xs font-medium text-neutral-200">{t.settings.listerTextSize}</div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.listerTextSizeDescription}</p>
-            </div>
-            <div role="radiogroup" aria-label={t.settings.listerTextSize} className="grid gap-2 sm:grid-cols-4">
-              {([
-                { id: 'small', label: t.settings.listerTextSizeSmall, description: t.settings.listerTextSizeSmallDescription },
-                { id: 'normal', label: t.settings.listerTextSizeNormal, description: t.settings.listerTextSizeNormalDescription },
-                { id: 'large', label: t.settings.listerTextSizeLarge, description: t.settings.listerTextSizeLargeDescription },
-                { id: 'xlarge', label: t.settings.listerTextSizeXLarge, description: t.settings.listerTextSizeXLargeDescription },
-              ] as const).map(option => (
-                <Tooltip key={option.id} label={option.description} placement="top">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={listerTextScale === option.id}
-                    onClick={() => onListerTextScaleChange(option.id)}
-                    className={`min-w-0 w-full rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${listerTextScale === option.id ? 'border-cyan-500/70 bg-cyan-950/30 text-cyan-100' : 'border-neutral-700 bg-neutral-900/60 text-neutral-300 hover:border-neutral-600 hover:bg-neutral-800/70'}`}
-                  >
-                    <span className="block text-[11px] font-semibold">{option.label}</span>
-                    {/* Sample row text at the selected scale, drawn like a real lister line. */}
-                    <span
-                      className="mt-1.5 block truncate font-medium text-neutral-100"
-                      style={{ fontSize: `calc(11.5px * ${listerTextScaleFactor(option.id)})` }}
-                    >
-                      {t.settings.listerTextSizeSampleName}
-                    </span>
-                    <span
-                      className="block truncate font-sans text-neutral-400"
-                      style={{ fontSize: `calc(10.5px * ${listerTextScaleFactor(option.id)})` }}
-                    >
-                      {t.settings.listerTextSizeSampleMeta}
-                    </span>
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          </div>
+              <SettingsGroup label={t.settings.language} description={t.settings.languageSectionDescription} first>
+                <SettingsCard>
+                  <SettingsPillGroup
+                    name="settings-language"
+                    legend={t.settings.language}
+                    value={language}
+                    onChange={setLanguage}
+                    variant="segmented"
+                    options={LANGUAGE_OPTIONS}
+                  />
+                </SettingsCard>
+              </SettingsGroup>
 
-          </div>
-          <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
-          <div data-settings-search-unit className="pt-4">
-            <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{t.settings.language}</div>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.languageSectionDescription}</p>
-            <div className="mt-2 inline-flex max-w-full flex-wrap rounded-lg border border-neutral-700 bg-neutral-950/60 p-1">
-              {LANGUAGE_OPTIONS.map(option => (
-                <button key={option.value} onClick={() => setLanguage(option.value)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${language === option.value ? 'bg-cyan-950 text-cyan-200' : 'text-neutral-400 hover:text-neutral-100'}`}>{option.label}</button>
-              ))}
-            </div>
-          </div>
+              <SettingsGroup label={t.settings.dateFormat} description={t.settings.dateFormatDescription}>
+                <SettingsCard>
+                  <SettingsChoiceGrid
+                    name="date-format"
+                    legend={t.settings.dateFormat}
+                    value={dateFormat}
+                    onChange={onDateFormatChange}
+                    options={dateFormatOptions}
+                  />
+                </SettingsCard>
+              </SettingsGroup>
 
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-            <div className="mb-2">
-              <div className="text-xs font-medium text-neutral-200">{t.settings.dateFormat}</div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.dateFormatDescription}</p>
-            </div>
-            <div role="radiogroup" aria-label={t.settings.dateFormat} className="grid gap-2 sm:grid-cols-3">
-              {([
-                { id: 'application', label: t.settings.dateFormatApplication, description: t.settings.dateFormatApplicationDescription },
-                { id: 'system', label: t.settings.dateFormatSystem, description: t.settings.dateFormatSystemDescription },
-                { id: 'universal', label: t.settings.dateFormatUniversal, description: t.settings.dateFormatUniversalDescription },
-              ] as const).map(option => (
-                <Tooltip key={option.id} label={option.description} placement="top">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={dateFormat === option.id}
-                    onClick={() => onDateFormatChange(option.id)}
-                    className={`min-w-0 rounded-md border px-2.5 py-2 text-left transition-colors ${dateFormat === option.id ? 'border-cyan-500/70 bg-cyan-950/30 text-cyan-100' : 'border-neutral-700 bg-neutral-900/60 text-neutral-300 hover:border-neutral-600 hover:bg-neutral-800/70'}`}
-                  >
-                    <span className="block text-[11px] font-semibold">{option.label}</span>
-                    <span className="mt-1 block truncate text-[10px] text-neutral-500">{t.settings.dateFormatRecentPreview}</span>
-                    <span className="block truncate font-sans text-[10px] tabular-nums text-neutral-300">{formatDateTimeForDisplay(Date.now(), undefined, option.id, language)}</span>
-                    <span className="mt-1 block truncate text-[10px] text-neutral-500">{t.settings.dateFormatOlderPreview}</span>
-                    <span className="block truncate font-sans text-[10px] tabular-nums text-neutral-300">{formatDateTimeForDisplay(new Date(2021, 11, 31, 14, 30).getTime(), undefined, option.id, language)}</span>
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          </div>
-
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-            <div className="mb-2">
-              <div className="text-xs font-medium text-neutral-200">{t.settings.preserveSearchOnClose}</div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.preserveSearchOnCloseDescription}</p>
-            </div>
-            <div role="radiogroup" aria-label={t.settings.preserveSearchOnClose} className="grid gap-2 sm:grid-cols-3">
-              {([
-                { id: 'ask', label: t.settings.preserveSearchAsk, description: t.settings.preserveSearchAskDescription },
-                { id: 'keep', label: t.settings.preserveSearchKeep, description: t.settings.preserveSearchKeepDescription },
-                { id: 'discard', label: t.settings.preserveSearchDiscard, description: t.settings.preserveSearchDiscardDescription },
-              ] as const).map(option => (
-                <Tooltip key={option.id} label={option.description} placement="top">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={preserveSearchPref === option.id}
-                    onClick={() => {
-                      setPreserveSearchPref(option.id);
-                      writePreserveSearchPreference(option.id);
+              <SettingsGroup label={t.settings.preserveSearchOnClose} description={t.settings.preserveSearchOnCloseDescription}>
+                <SettingsCard>
+                  <SettingsChoiceGrid
+                    name="preserve-search"
+                    legend={t.settings.preserveSearchOnClose}
+                    value={preserveSearchPref}
+                    onChange={value => {
+                      setPreserveSearchPref(value);
+                      writePreserveSearchPreference(value);
                     }}
-                    className={`min-w-0 rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${
-                      preserveSearchPref === option.id
-                        ? 'border-cyan-500/70 bg-cyan-950/30 text-cyan-100'
-                        : 'border-neutral-700 bg-neutral-900/60 text-neutral-300 hover:border-neutral-600 hover:bg-neutral-800/70'
-                    }`}
-                  >
-                    <span className="block text-[11px] font-semibold">{option.label}</span>
-                    <span className="mt-1 block text-[10px] leading-relaxed text-neutral-400">{option.description}</span>
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          </div>
-
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.startupSection}</div>
-            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.startupDescription}</p>
-            <div role="radiogroup" aria-label={t.settings.startupSection} className="space-y-2">
-              {([
-                { id: 'continue', label: t.settings.startupContinue, description: t.settings.startupContinueDescription },
-                { id: 'home', label: t.settings.startupHome, description: t.settings.startupHomeDescription },
-                { id: 'session', label: t.settings.startupSession, description: t.settings.startupSessionDescription },
-              ] as const).map(option => (
-                <label key={option.id} className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition-colors ${startupBehavior === option.id ? 'border-cyan-700/70 bg-cyan-950/20 text-neutral-200' : 'border-neutral-800 bg-neutral-950/60 text-neutral-400 hover:border-neutral-700'}`}>
-                    <input
-                      type="radio"
-                      name="startup-behavior"
-                      value={option.id}
-                      checked={startupBehavior === option.id}
-                      onChange={() => onStartupBehaviorChange(option.id)}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-medium text-neutral-200">{option.label}</span>
-                      <span className="mt-1 block leading-relaxed">{option.description}</span>
-                    </span>
-                  </label>
-              ))}
-            </div>
-            {startupBehavior === 'session' && (
-              <div className="mt-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-                <label className="block text-xs font-medium text-neutral-200" htmlFor="startup-session-select">{t.settings.startupChooseSession}</label>
-                <select
-                    id="startup-session-select"
-                    value={startupSessionId}
-                    onChange={event => onStartupSessionIdChange(event.target.value)}
-                    className="mt-2 w-full rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs text-neutral-200 outline-none focus:border-cyan-600"
-                  >
-                    <option value={DEFAULT_SESSION_PROFILE_ID}>{t.workspaceProfiles.defaultSession}</option>
-                    {sessions.map(session => <option key={session.id} value={session.id}>{session.name}</option>)}
-                  </select>
-                <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">{t.settings.startupSessionHelp}</p>
-              </div>
-            )}
-          </div>
-
-          </div>
-          <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
-          <div className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.interfaceSection}</div>
-            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.interfaceSectionDescription}</p>
-            <div className="space-y-2">
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={notificationBannersEnabled}
-                      onChange={event => onNotificationBannersEnabledChange(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                    />
-                    <span>
-                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.showNotificationBanners}</span>
-                      <span className="mt-1 block">{t.settings.showNotificationBannersDescription}</span>
-                    </span>
-                  </label>
-              </div>
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={operationsBadgeEnabled}
-                      onChange={event => onOperationsBadgeEnabledChange(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                    />
-                    <span>
-                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.operationsCompletionBadge}</span>
-                      <span className="mt-1 block">{t.settings.operationsCompletionBadgeDescription}</span>
-                    </span>
-                  </label>
-              </div>
-              {notificationBannersEnabled && (
-                <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                  <label className="block text-[13px] font-medium text-neutral-200" htmlFor="toast-duration-range">{t.settings.toastDuration}</label>
-                  <p className="mt-1">{t.settings.toastDurationDescription}</p>
-                  <div className="mt-2 flex items-center gap-3">
-                    <input
-                      id="toast-duration-range"
-                      type="range"
-                      min={1500}
-                      max={15000}
-                      step={500}
-                      value={toastDurationMs}
-                      onChange={event => onToastDurationMsChange(Number(event.target.value))}
-                      className="h-1.5 flex-1 cursor-pointer accent-cyan-400"
-                    />
-                    <span className="w-14 text-right font-mono text-[11px] text-cyan-200">{t.settings.toastDurationSeconds.replace('{seconds}', String(toastDurationMs / 1000))}</span>
-                  </div>
-                </div>
-              )}
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={autoFolderSizeEnabled}
-                      onChange={event => onAutoFolderSizeEnabledChange(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                    />
-                    <span>
-                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.autoFolderSize}</span>
-                      <span className="mt-1 block">{t.settings.autoFolderSizeDescription}</span>
-                    </span>
-                  </label>
-              </div>
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={tooltipsEnabled}
-                      onChange={event => onTooltipsEnabledChange(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                    />
-                    <span>
-                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.showTooltips}</span>
-                      <span className="mt-1 block">{t.settings.showTooltipsDescription}</span>
-                    </span>
-                  </label>
-              </div>
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <div className="font-medium text-neutral-200">{t.settings.toolbarLabels}</div>
-                <p className="mt-1">{t.settings.toolbarLabelsDescription}</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {TOOLBAR_LABEL_POSITIONS.map(position => (
-                    <label
-                      key={position}
-                      className={toolbarLabelPosition === position
-                        ? 'flex cursor-pointer items-center gap-1.5 rounded-md border border-cyan-700 bg-cyan-950/45 px-2.5 py-1.5 text-cyan-100'
-                        : 'flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900/60 px-2.5 py-1.5 text-neutral-300 transition-colors hover:border-neutral-600'}
-                    >
-                      <input
-                        type="radio"
-                        name="toolbar-label-position"
-                        value={position}
-                        checked={toolbarLabelPosition === position}
-                        onChange={() => onToolbarLabelPositionChange(position)}
-                        className="h-3.5 w-3.5 accent-cyan-400"
-                      />
-                      <span>{position === 'none' ? t.settings.toolbarLabelNone : position === 'right' ? t.settings.toolbarLabelRight : position === 'left' ? t.settings.toolbarLabelLeft : position === 'top' ? t.settings.toolbarLabelTop : t.settings.toolbarLabelBottom}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
-          <div data-settings-tab-content="shortcuts" hidden={!searchActive && tab !== 'shortcuts'} className="space-y-3">
-          <div data-settings-search-unit className="pt-4">
-            <div className="flex items-start gap-2">
-              <Keyboard className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-300" />
-              <div>
-                <div data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.hotkeySection}</div>
-                <p className="mt-1 text-xs leading-relaxed text-neutral-400">{t.settings.hotkeyDescription}</p>
-              </div>
-            </div>
-
-            <label className={`mt-3 flex items-center gap-2 text-xs ${globalShortcutSupported ? 'text-neutral-200' : 'text-neutral-500'}`}>
-              <input
-                type="checkbox"
-                checked={globalShortcut.enabled}
-                disabled={!globalShortcutLoaded || !globalShortcutSupported}
-                onChange={event => void handleGlobalShortcutChange({ enabled: event.target.checked, shortcut: globalShortcut.shortcut }).catch(() => {})}
-                className="h-4 w-4 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              {t.settings.hotkeyEnabled}
-            </label>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="min-w-20 text-xs text-neutral-400">{t.settings.hotkeyShortcut}</span>
-              <kbd className="keyboard-hint text-neutral-200">{globalShortcut.shortcut}</kbd>
-              <button
-                type="button"
-                disabled={!globalShortcutLoaded || !globalShortcutSupported}
-                onClick={() => {
-                  setShortcutCaptureError(null);
-                  setIsRecordingShortcut(true);
-                }}
-                className="rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {isRecordingShortcut ? t.settings.hotkeyRecording : t.settings.hotkeyChange}
-              </button>
-              <button
-                type="button"
-                disabled={!globalShortcutLoaded || !globalShortcutSupported}
-                onClick={() => {
-                  setIsRecordingShortcut(false);
-                  setShortcutCaptureError(null);
-                  void handleGlobalShortcutChange({ enabled: true, shortcut: 'Alt+Shift+F' }).catch(() => {});
-                }}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <RotateCcw className="h-3 w-3" />
-                {t.settings.hotkeyRestore}
-              </button>
-            </div>
-
-            <p className={`mt-2 text-[11px] ${globalShortcutError || shortcutCaptureError ? 'text-rose-300' : 'text-neutral-500'}`}>
-              {shortcutCaptureError || globalShortcutError || (!globalShortcutSupported
-                ? t.settings.shortcutDesktopOnly
-                : !globalShortcutLoaded
-                  ? t.settings.shortcutUnavailable
-                  : globalShortcut.enabled
-                    ? globalShortcut.registered ? t.settings.hotkeyActive : t.settings.hotkeyNotRegistered
-                    : t.settings.hotkeyDisabled)}
-            </p>
-          </div>
-
-          </div>
-          <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.instancesSection}</div>
-            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.instancesSectionDescription}</p>
-            <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-              <label className={`flex items-center gap-2 ${instancePreferencesSupported ? 'cursor-pointer text-neutral-200' : 'text-neutral-500'}`}>
-                  <input
-                    type="checkbox"
-                    checked={instancePreferences.allowMultipleInstances}
-                    disabled={!instancePreferencesLoaded || !instancePreferencesSupported}
-                    onChange={event => void handleInstancePreferencesChange(event.target.checked).catch(() => {})}
-                    className="h-4 w-4 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400 disabled:cursor-not-allowed"
+                    options={preserveSearchOptions}
                   />
-                  {t.settings.multipleInstancesAllowed}
-                </label>
-              <p className="mt-1 pl-6">{t.settings.multipleInstancesDescription}</p>
-              {instancePreferencesError && (
-                <p className="mt-1 pl-6 text-rose-300">{instancePreferencesError}</p>
-              )}
-              {instancePreferencesLoaded && !instancePreferencesSupported && !instancePreferencesError && (
-                <p className="mt-1 pl-6">{t.settings.instancePreferencesDesktopOnly}</p>
-              )}
-              {instancePreferencesSupported && !instancePreferencesLoaded && (
-                <p className="mt-1 pl-6">{t.settings.instancePreferencesUnavailable}</p>
-              )}
-            </div>
-          </div>
+                </SettingsCard>
+              </SettingsGroup>
 
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.suiteSection}</div>
-            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.suiteSectionDescription}</p>
-            <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={internalSuitePreferences.showSuiteRecommendations}
-                  disabled={!internalSuitePreferencesLoaded}
-                  onChange={event => void handleSuitePreferencesChange(event.target.checked).catch(() => {})}
-                  className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400 disabled:cursor-not-allowed"
+              <SettingsGroup label={t.settings.startupSection} description={t.settings.startupDescription}>
+                <SettingsCard>
+                  <SettingsChoiceGrid
+                    name="startup-behavior"
+                    legend={t.settings.startupSection}
+                    value={startupBehavior}
+                    onChange={onStartupBehaviorChange}
+                    options={startupOptions}
+                    columns="grid-cols-1"
+                  />
+                  {startupBehavior === 'session' && (
+                    <div className="mt-3 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-3">
+                      <label className="block text-xs font-medium text-neutral-200" htmlFor="startup-session-select">{t.settings.startupChooseSession}</label>
+                      <select
+                        id="startup-session-select"
+                        value={startupSessionId}
+                        onChange={event => onStartupSessionIdChange(event.target.value)}
+                        className="mt-2 w-full rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs text-neutral-200 outline-none focus:border-cyan-600"
+                      >
+                        <option value={DEFAULT_SESSION_PROFILE_ID}>{t.workspaceProfiles.defaultSession}</option>
+                        {sessions.map(session => <option key={session.id} value={session.id}>{session.name}</option>)}
+                      </select>
+                      <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">{t.settings.startupSessionHelp}</p>
+                    </div>
+                  )}
+                </SettingsCard>
+              </SettingsGroup>
+
+              <SettingsGroup label={t.settings.deletionSection} description={t.settings.deletionSectionDescription}>
+                <SettingsToggleCard
+                  label={t.settings.confirmDelete}
+                  description={t.settings.confirmDeleteDescription}
+                  checked={deleteConfirmation.ask}
+                  onChange={ask => onDeleteConfirmationChange({ ...deleteConfirmation, ask })}
                 />
-                <span>
-                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.showSuiteRecommendations}</span>
-                  <span className="mt-1 block">{t.settings.showSuiteRecommendationsDescription}</span>
-                </span>
-              </label>
-              {internalSuitePreferencesError && (
-                <p className="mt-1 pl-6 text-rose-300">{internalSuitePreferencesError}</p>
+                {/* Only meaningful while the dialog is skipped: it is the answer that will be used. */}
+                {!deleteConfirmation.ask && (
+                  <SettingsToggleCard
+                    accent="rose"
+                    label={t.settings.deletePermanentlyDefault}
+                    description={t.settings.deletePermanentlyDefaultDescription}
+                    checked={deleteConfirmation.permanently}
+                    onChange={permanently => onDeleteConfirmationChange({ ...deleteConfirmation, permanently })}
+                  />
+                )}
+              </SettingsGroup>
+
+              {supportsUpdateNotifications && (
+                <SettingsGroup label={t.settings.updatesSection} description={t.settings.updatesSectionDescription}>
+                  <SettingsToggleCard
+                    label={t.about.autoUpdates}
+                    description={t.about.autoUpdatesHint}
+                    checked={updateNotifications}
+                    onChange={onUpdateNotificationsChange}
+                  />
+                </SettingsGroup>
               )}
+
+              <SettingsGroup label={t.settings.welcomeGuideTitle}>
+                <SettingsCard className="flex items-center justify-between gap-3">
+                  <p className="min-w-0">{t.settings.welcomeGuideDescription}</p>
+                  <button
+                    type="button"
+                    data-settings-welcome-guide
+                    onClick={onShowOnboarding}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 py-1.5 text-[11px] text-neutral-200 transition-colors hover:border-cyan-700 hover:text-cyan-200"
+                  >
+                    {t.settings.showOnboarding}
+                  </button>
+                </SettingsCard>
+              </SettingsGroup>
+
+              <SettingsGroup label={t.settings.resetSection}>
+                <SettingsCard className="flex items-center justify-between gap-3">
+                  <p className="min-w-0">{t.settings.resetDescription}</p>
+                  <button
+                    type="button"
+                    onClick={() => setResetDialogOpen(true)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rose-900/70 px-2.5 py-1.5 text-[11px] text-rose-300 transition-colors hover:bg-rose-950/40"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    {t.settings.resetAction}
+                  </button>
+                </SettingsCard>
+              </SettingsGroup>
             </div>
-          </div>
 
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.windowsIntegrationSection}</div>
-            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.windowsIntegrationSectionDescription}</p>
-            <div className="space-y-2">
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={internalAutostartEnabled}
-                    disabled={!internalAutostartLoaded}
-                    onChange={event => void handleAutostartChange(event.target.checked).catch(() => {})}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
+            <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
+              {renderSearchCategory(settingsTabLabels.appearance)}
+
+              <SettingsGroup label={t.settings.themeSection} description={t.settings.themeSectionDescription} first>
+                <SettingsCard searchUnit={false}>
+                  <SettingsChoiceGrid
+                    name="theme"
+                    legend={t.settings.themeSection}
+                    value={theme}
+                    onChange={setTheme}
+                    searchUnit
+                    options={themes.map(option => ({
+                      value: option,
+                      label: themeCopy[option].name,
+                      preview: <ThemePreview theme={option} tint={tint} className="mb-3" />,
+                    }))}
                   />
-                  <span>
-                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.startWithWindows}</span>
-                    <span className="mt-1 block">{t.settings.startWithWindowsDescription}</span>
-                  </span>
-                </label>
-                {!internalAutostartLoaded && <p className="mt-1 pl-6">{t.settings.systemIntegrationUnavailable}</p>}
-                {internalAutostartError && <p className="mt-1 pl-6 text-rose-300">{internalAutostartError}</p>}
-              </div>
-              {/* Only meaningful for a boot launch: manual launches always show the window. */}
-              {internalAutostartEnabled && (
-                <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                  <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={startMinimizedOnStartup}
-                      onChange={event => handleStartMinimizedOnStartupChange(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                    />
-                    <span>
-                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.startMinimized}</span>
-                      <span className="mt-1 block">{t.settings.startMinimizedDescription}</span>
-                    </span>
-                  </label>
-                </div>
-              )}
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={internalExplorerEnabled}
-                    disabled={!internalExplorerLoaded}
-                    onChange={event => void handleExplorerIntegrationChange(event.target.checked).catch(() => {})}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.explorerIntegration}</span>
-                    <span className="mt-1 block">{t.settings.explorerIntegrationDescription}</span>
-                  </span>
-                </label>
-                {!internalExplorerLoaded && <p className="mt-1 pl-6">{t.settings.systemIntegrationUnavailable}</p>}
-                {internalExplorerError && <p className="mt-1 pl-6 text-rose-300">{internalExplorerError}</p>}
-              </div>
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex items-start gap-2.5 has-enabled:cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={folderHandler === 'on'}
-                    disabled={folderHandlerBusy || (folderHandler !== 'on' && folderHandler !== 'off')}
-                    onChange={event => void handleFolderHandlerChange(event.target.checked)}
-                    aria-labelledby="windows-folder-handler-label"
-                    aria-describedby="windows-folder-handler-description"
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span id="windows-folder-handler-label" className="block text-[13px] font-medium text-neutral-200">{t.settings.windowsFolderHandler}</span>
-                    <span id="windows-folder-handler-description" className="mt-1 block">{t.settings.windowsFolderHandlerDescription}</span>
-                  </span>
-                </label>
-                {folderHandler === 'unavailable' && <p className="mt-1 pl-6">{t.settings.windowsFolderHandlerUnavailable}</p>}
-                {folderHandler === 'needsRestore' && (
-                  <div className="mt-1 space-y-1 pl-6">
-                    <p role="status">{t.settings.windowsFolderHandlerNeedsRestore}</p>
-                    <button type="button" className="font-medium text-cyan-400 underline disabled:opacity-50" disabled={folderHandlerBusy} onClick={() => void handleFolderHandlerChange(false)}>
-                      {t.settings.windowsFolderHandlerRestore}
-                    </button>
+                  <div data-settings-search-unit className="mt-3 border-t border-neutral-800 pt-3">
+                    <div className="text-xs font-medium text-neutral-200">{t.settings.accentTint}</div>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.accentTintDescription}</p>
+                    <fieldset className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                      <legend className="sr-only">{t.settings.accentTint}</legend>
+                      {TINTS.map(item => {
+                        const selected = tint === item.id;
+                        const swatch = theme === 'light' ? item.swatchLight : item.swatchDark;
+                        return (
+                          <Tooltip key={item.id} label={t.settings.tints[item.id]} placement="top">
+                            <label className="relative inline-flex cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-cyan-400">
+                              <input
+                                type="radio"
+                                name="settings-accent-tint"
+                                value={item.id}
+                                checked={selected}
+                                onChange={() => setTint(item.id)}
+                                aria-label={t.settings.tints[item.id]}
+                                className="sr-only"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className={`block h-7 w-7 rounded-full border border-white/15 transition-transform hover:scale-105 ${selected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-neutral-950' : ''}`}
+                                style={{ backgroundColor: swatch }}
+                              />
+                            </label>
+                          </Tooltip>
+                        );
+                      })}
+                    </fieldset>
                   </div>
-                )}
-                {folderHandlerError && (
-                  <p className="mt-1 pl-6 text-rose-300" role="alert">
-                    {folderHandlerError === 'read' ? t.settings.systemIntegrationUnavailable : t.settings.systemIntegrationSaveError}
-                  </p>
-                )}
+                </SettingsCard>
+              </SettingsGroup>
 
-                {isTauriDesktop() && folderHandler !== 'unavailable' && (
-                  <div className="mt-3 border-t border-neutral-800/80 pt-3 pl-6">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium text-neutral-200">{t.settings.windowsFolderExceptionsTitle}</div>
-                        <p className="mt-0.5 text-[11px] text-neutral-400">{t.settings.windowsFolderExceptionsDescription}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          ref={folderExceptionsImportInputRef}
-                          type="file"
-                          accept=".json,application/json"
-                          className="hidden"
-                          onChange={event => {
-                            const file = event.target.files?.[0];
-                            event.target.value = '';
-                            if (!file) return;
-                            void file.text().then(text => handleImportFolderExceptionsText(text)).catch(() => {
-                              setFolderExceptionInputError(t.settings.windowsFolderExceptionsImportInvalid);
-                            });
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => folderExceptionsImportInputRef.current?.click()}
-                          className="inline-flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-300 transition-colors hover:border-cyan-600/60 hover:text-cyan-200"
-                        >
-                          <Upload className="h-3 w-3" />
-                          <span>{t.settings.windowsFolderExceptionsImport}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={folderExceptions.length === 0}
-                          onClick={handleExportFolderExceptions}
-                          className="inline-flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-300 transition-colors hover:border-cyan-600/60 hover:text-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Download className="h-3 w-3" />
-                          <span>{t.settings.windowsFolderExceptionsExport}</span>
-                        </button>
-                      </div>
-                    </div>
+              <SettingsGroup label={t.settings.listerTextSize} description={t.settings.listerTextSizeDescription}>
+                <SettingsCard>
+                  <SettingsChoiceGrid
+                    name="lister-text-scale"
+                    legend={t.settings.listerTextSize}
+                    value={listerTextScale}
+                    onChange={onListerTextScaleChange}
+                    options={listerTextSizeOptions}
+                    columns="grid-cols-1 sm:grid-cols-4"
+                  />
+                </SettingsCard>
+              </SettingsGroup>
 
-                    <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+              <SettingsGroup label={t.settings.interfaceSection} description={t.settings.interfaceSectionDescription}>
+                <SettingsToggleCard
+                  label={t.settings.showNotificationBanners}
+                  description={t.settings.showNotificationBannersDescription}
+                  checked={notificationBannersEnabled}
+                  onChange={onNotificationBannersEnabledChange}
+                />
+                <SettingsToggleCard
+                  label={t.settings.operationsCompletionBadge}
+                  description={t.settings.operationsCompletionBadgeDescription}
+                  checked={operationsBadgeEnabled}
+                  onChange={onOperationsBadgeEnabledChange}
+                />
+                {notificationBannersEnabled && (
+                  <SettingsCard>
+                    <label className="block text-[13px] font-medium text-neutral-200" htmlFor="toast-duration-range">{t.settings.toastDuration}</label>
+                    <p className="mt-1">{t.settings.toastDurationDescription}</p>
+                    <div className="mt-2 flex items-center gap-3">
                       <input
-                        type="text"
-                        value={newFolderExceptionPath}
-                        onChange={event => {
-                          setNewFolderExceptionPath(event.target.value);
-                          if (folderExceptionInputError) setFolderExceptionInputError(null);
-                        }}
-                        onKeyDown={event => {
-                          if (event.key === 'Enter' && newFolderExceptionPath.trim()) {
-                            event.preventDefault();
-                            void handleAddFolderException(newFolderExceptionPath);
-                          }
-                        }}
-                        placeholder={t.settings.windowsFolderExceptionsPlaceholder}
-                        aria-label={t.settings.windowsFolderExceptionsPlaceholder}
-                        className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 font-mono text-xs text-neutral-100 placeholder:text-neutral-500 outline-none focus:border-cyan-500/70"
+                        id="toast-duration-range"
+                        type="range"
+                        min={1500}
+                        max={15000}
+                        step={500}
+                        value={toastDurationMs}
+                        onChange={event => onToastDurationMsChange(Number(event.target.value))}
+                        className="h-1.5 flex-1 cursor-pointer accent-cyan-400"
                       />
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void chooseNativeFolder(t.settings.windowsFolderExceptionsChoose).then(chosen => {
-                              if (chosen) void handleAddFolderException(chosen);
-                            }).catch(() => {});
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-xs text-neutral-200 transition-colors hover:border-cyan-600/60 hover:text-cyan-200"
-                        >
-                          <FolderOpen className="h-3.5 w-3.5" />
-                          <span>{t.settings.windowsFolderExceptionsChoose}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!newFolderExceptionPath.trim()}
-                          onClick={() => void handleAddFolderException(newFolderExceptionPath)}
-                          className="inline-flex items-center gap-1 rounded-md border border-cyan-600/60 bg-cyan-950/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 transition-colors hover:border-cyan-500 hover:bg-cyan-900/60 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>{t.settings.windowsFolderExceptionsAdd}</span>
-                        </button>
-                      </div>
+                      <span className="w-14 text-right font-mono text-[11px] text-cyan-200">{t.settings.toastDurationSeconds.replace('{seconds}', String(toastDurationMs / 1000))}</span>
                     </div>
+                  </SettingsCard>
+                )}
+                <SettingsToggleCard
+                  label={t.settings.showTooltips}
+                  description={t.settings.showTooltipsDescription}
+                  checked={tooltipsEnabled}
+                  onChange={onTooltipsEnabledChange}
+                />
+                <SettingsCard>
+                  <div className="font-medium text-neutral-200">{t.settings.toolbarLabels}</div>
+                  <p className="mt-1">{t.settings.toolbarLabelsDescription}</p>
+                  <SettingsPillGroup
+                    className="mt-2"
+                    name="toolbar-label-position"
+                    legend={t.settings.toolbarLabels}
+                    value={toolbarLabelPosition}
+                    onChange={onToolbarLabelPositionChange}
+                    options={TOOLBAR_LABEL_POSITIONS.map(position => ({
+                      value: position,
+                      label: position === 'none' ? t.settings.toolbarLabelNone : position === 'right' ? t.settings.toolbarLabelRight : position === 'left' ? t.settings.toolbarLabelLeft : position === 'top' ? t.settings.toolbarLabelTop : t.settings.toolbarLabelBottom,
+                    }))}
+                  />
+                </SettingsCard>
+              </SettingsGroup>
 
-                    <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-[11px] text-neutral-300">
-                      <input
-                        type="checkbox"
-                        checked={newFolderExceptionSubfolders}
-                        onChange={event => setNewFolderExceptionSubfolders(event.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-neutral-600 bg-neutral-950 accent-cyan-400"
-                      />
-                      <span>{t.settings.windowsFolderExceptionsIncludeSubfolders}</span>
+              <SettingsGroup label={t.settings.fileListAppearanceSection} description={t.settings.fileListAppearanceSectionDescription}>
+                <SettingsToggleCard
+                  label={t.settings.recentItemsTitle}
+                  description={t.settings.recentItemsDescription}
+                  checked={recentItemStyle.enabled}
+                  onChange={enabled => onRecentItemStyleChange({ ...recentItemStyle, enabled })}
+                  action={(
+                    <button
+                      type="button"
+                      onClick={onRecentItemStyleReset}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 transition-colors hover:border-cyan-500/60 hover:text-cyan-200 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      {t.settings.recentItemsReset}
+                    </button>
+                  )}
+                >
+                  <div className="mt-3 grid grid-cols-1 gap-2 border-t border-neutral-800 pt-3 sm:grid-cols-2">
+                    <ColorValueEditor
+                      label={t.settings.recentItemsTextColor}
+                      value={recentItemTextColor}
+                      onChange={textColor => onRecentItemStyleChange({ ...recentItemStyle, textColor })}
+                    />
+                    <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
+                      <input type="checkbox" checked={recentItemStyle.bold} onChange={event => onRecentItemStyleChange({ ...recentItemStyle, bold: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                      {t.settings.recentItemsBold}
                     </label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
+                      <input type="checkbox" checked={recentItemStyle.italic} onChange={event => onRecentItemStyleChange({ ...recentItemStyle, italic: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                      {t.settings.recentItemsItalic}
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
+                      <input type="checkbox" checked={recentItemStyle.backgroundEnabled} onChange={event => onRecentItemStyleChange({ ...recentItemStyle, backgroundEnabled: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                      {t.settings.recentItemsBackgroundEnabled}
+                    </label>
+                    <ColorValueEditor
+                      label={t.settings.recentItemsBackgroundColor}
+                      disabled={!recentItemStyle.backgroundEnabled}
+                      value={recentItemStyle.backgroundColor}
+                      onChange={backgroundColor => onRecentItemStyleChange({ ...recentItemStyle, backgroundColor })}
+                    />
+                    <div className="flex items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-400 sm:col-span-2">
+                      <span>{t.settings.recentItemsPreview}:</span>
+                      <span
+                        className="rounded px-1.5 py-0.5"
+                        style={{
+                          color: recentItemStyle.textColor === 'auto' ? 'var(--cyberfiles-recent-item-color)' : recentItemStyle.textColor,
+                          fontWeight: recentItemStyle.bold ? 700 : 400,
+                          fontStyle: recentItemStyle.italic ? 'italic' : 'normal',
+                          backgroundColor: recentItemStyle.backgroundEnabled ? `color-mix(in srgb, ${recentItemStyle.backgroundColor} 18%, transparent)` : undefined,
+                        }}
+                      >
+                        {t.settings.recentItemsPreviewText}
+                      </span>
+                    </div>
+                  </div>
+                </SettingsToggleCard>
 
-                    {folderExceptionInputError && (
-                      <p className="mt-1.5 text-[11px] text-rose-300" role="alert">
-                        {folderExceptionInputError}
-                      </p>
-                    )}
-                    {!folderExceptionInputError && folderExceptionStatusMessage && (
-                      <p className="mt-1.5 text-[11px] text-emerald-300" role="status">
-                        {folderExceptionStatusMessage}
-                      </p>
+                <SettingsToggleCard
+                  label={t.settings.hiddenItemsTitle}
+                  description={t.settings.hiddenItemsDescription}
+                  checked={hiddenItemStyle.enabled}
+                  onChange={enabled => onHiddenItemStyleChange({ ...hiddenItemStyle, enabled })}
+                  action={(
+                    <button
+                      type="button"
+                      onClick={onHiddenItemStyleReset}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 transition-colors hover:border-cyan-500/60 hover:text-cyan-200 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      {t.settings.hiddenItemsReset}
+                    </button>
+                  )}
+                >
+                  <div className="mt-3 grid grid-cols-1 gap-2 border-t border-neutral-800 pt-3 sm:grid-cols-2">
+                    <ColorValueEditor
+                      label={t.settings.hiddenItemsTextColor}
+                      value={hiddenItemTextColor}
+                      onChange={textColor => onHiddenItemStyleChange({ ...hiddenItemStyle, textColor })}
+                    />
+                    <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
+                      <input type="checkbox" checked={hiddenItemStyle.bold} onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, bold: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                      {t.settings.hiddenItemsBold}
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
+                      <input type="checkbox" checked={hiddenItemStyle.italic} onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, italic: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                      {t.settings.hiddenItemsItalic}
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
+                      <input type="checkbox" checked={hiddenItemStyle.backgroundEnabled} onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, backgroundEnabled: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                      {t.settings.hiddenItemsBackgroundEnabled}
+                    </label>
+                    <ColorValueEditor
+                      label={t.settings.hiddenItemsBackgroundColor}
+                      disabled={!hiddenItemStyle.backgroundEnabled}
+                      value={hiddenItemStyle.backgroundColor}
+                      onChange={backgroundColor => onHiddenItemStyleChange({ ...hiddenItemStyle, backgroundColor })}
+                    />
+                    <div className="flex items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-400 sm:col-span-2">
+                      <span>{t.settings.hiddenItemsPreview}:</span>
+                      <span
+                        className="rounded px-1.5 py-0.5"
+                        style={{
+                          color: hiddenItemTextColor,
+                          fontWeight: hiddenItemStyle.bold ? 700 : 400,
+                          fontStyle: hiddenItemStyle.italic ? 'italic' : 'normal',
+                          backgroundColor: hiddenItemStyle.backgroundEnabled ? `color-mix(in srgb, ${hiddenItemStyle.backgroundColor} 18%, transparent)` : undefined,
+                        }}
+                      >
+                        {t.settings.hiddenItemsPreviewText}
+                      </span>
+                    </div>
+                  </div>
+                </SettingsToggleCard>
+
+                <SettingsToggleCard
+                  label={t.settings.imageTooltipThumbnails}
+                  description={t.settings.imageTooltipThumbnailsDescription}
+                  checked={imageTooltipThumbnailsEnabled}
+                  onChange={onImageTooltipThumbnailsEnabledChange}
+                />
+                <SettingsToggleCard
+                  label={t.settings.thumbnails}
+                  description={t.settings.thumbnailsDescription}
+                  checked={thumbnailsEnabled}
+                  onChange={onThumbnailsEnabledChange}
+                />
+                <SettingsToggleCard
+                  label={t.settings.autoFolderSize}
+                  description={t.settings.autoFolderSizeDescription}
+                  checked={autoFolderSizeEnabled}
+                  onChange={onAutoFolderSizeEnabledChange}
+                />
+              </SettingsGroup>
+            </div>
+
+            <div data-settings-tab-content="navigation" hidden={!searchActive && tab !== 'navigation'} className="space-y-3">
+              {renderSearchCategory(settingsTabLabels.navigation)}
+
+              <div ref={tabSettingsRef}>
+                <SettingsGroup label={t.settings.navigationSection} first>
+                  <SettingsCard>
+                    <div className="font-medium text-neutral-200">{t.settings.tabStripPosition}</div>
+                    <p className="mb-2 mt-1 leading-relaxed">{t.settings.tabStripPositionDescription}</p>
+                    <SettingsChoiceGrid
+                      name="tab-strip-position"
+                      legend={t.settings.tabStripPosition}
+                      value={tabStripPosition}
+                      onChange={onTabStripPositionChange}
+                      columns="grid-cols-2"
+                      options={(['top', 'bottom', 'left', 'right'] as const).map(position => ({
+                        value: position,
+                        label: position === 'top' ? t.settings.tabStripTop : position === 'bottom' ? t.settings.tabStripBottom : position === 'left' ? t.settings.tabStripLeft : t.settings.tabStripRight,
+                      }))}
+                    />
+                  </SettingsCard>
+
+                  <SettingsToggleCard
+                    label={t.settings.tabDragHoverEnabled}
+                    description={t.settings.tabDragHoverDescription}
+                    checked={tabSizePreferences.dragHoverActivationEnabled}
+                    onChange={enabled => onTabSizePreferencesChange({ ...tabSizePreferences, dragHoverActivationEnabled: enabled })}
+                  >
+                    <label className={`mt-3 flex flex-wrap items-center gap-2 pl-6 ${tabSizePreferences.dragHoverActivationEnabled ? 'text-neutral-300' : 'text-neutral-500'}`}>
+                      <span>{t.settings.tabDragHoverDelay}</span>
+                      <input
+                        type="number"
+                        min={100}
+                        max={3000}
+                        step={20}
+                        disabled={!tabSizePreferences.dragHoverActivationEnabled}
+                        value={tabSizePreferences.dragHoverActivationDelay}
+                        onChange={event => onTabSizePreferencesChange({
+                          ...tabSizePreferences,
+                          dragHoverActivationDelay: Math.min(3000, Math.max(100, event.currentTarget.valueAsNumber || 100)),
+                        })}
+                        className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                      />
+                      <span>{t.settings.milliseconds}</span>
+                    </label>
+                  </SettingsToggleCard>
+
+                  <SettingsCard>
+                    <div className="font-medium text-neutral-200">{t.settings.tabSizing}</div>
+                    <p className="mb-3 mt-1 leading-relaxed">{t.settings.tabSizingDescription}</p>
+
+                    <div className="font-medium text-cyan-200">{t.settings.horizontalTabs}</div>
+                    <SettingsPillGroup
+                      className="mt-2"
+                      name="horizontal-tab-width-mode"
+                      legend={t.settings.horizontalTabs}
+                      value={tabSizePreferences.horizontalMode}
+                      onChange={mode => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMode: mode })}
+                      options={(['automatic', 'fixed'] as const).map(mode => ({
+                        value: mode,
+                        label: mode === 'automatic' ? t.settings.tabWidthAutomatic : t.settings.tabWidthFixed,
+                      }))}
+                    />
+
+                    {tabSizePreferences.horizontalMode === 'automatic' && (
+                      <div className="mt-3 space-y-2">
+                        <label className="flex cursor-pointer items-center gap-2 text-neutral-300">
+                          <input type="checkbox" checked={tabSizePreferences.horizontalEqualWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalEqualWidth: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                          <span>{t.settings.tabEqualWidth}</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-neutral-300">
+                          <input type="checkbox" checked={tabSizePreferences.horizontalShrinkToFit} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalShrinkToFit: event.target.checked })} className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400" />
+                          <span>{t.settings.tabShrinkToFit}</span>
+                        </label>
+                      </div>
                     )}
 
-                    <div className="mt-2.5 space-y-1.5">
-                      {folderExceptions.length === 0 ? (
-                        <p className="text-[11px] text-neutral-500">{t.settings.windowsFolderExceptionsEmpty}</p>
+                    <div className={`mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 ${tabSizePreferences.horizontalMode === 'automatic' && !tabSizePreferences.horizontalShrinkToFit ? 'opacity-45' : ''}`}>
+                      {tabSizePreferences.horizontalMode === 'fixed' ? (
+                        <label className="text-neutral-300">
+                          <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabFixedWidth}</span>
+                          <span className="flex items-center gap-2">
+                            <input type="number" min={80} max={360} value={tabSizePreferences.horizontalFixedWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalFixedWidth: Math.min(360, Math.max(80, event.currentTarget.valueAsNumber || 80)) })} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none" />
+                            <span>{t.settings.pixels}</span>
+                          </span>
+                        </label>
                       ) : (
-                        folderExceptions.map(item => (
-                          <div
-                            key={item.path}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/70 px-2.5 py-1.5"
-                          >
-                            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-neutral-200" title={item.path}>
-                              {item.path}
+                        <>
+                          <label className="text-neutral-300">
+                            <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabMinimumWidth}</span>
+                            <span className="flex items-center gap-2">
+                              <input type="number" min={80} max={240} disabled={!tabSizePreferences.horizontalShrinkToFit} value={tabSizePreferences.horizontalMinWidth} onChange={event => { const value = Math.min(240, Math.max(80, event.currentTarget.valueAsNumber || 80)); onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMinWidth: value, horizontalMaxWidth: Math.max(value, tabSizePreferences.horizontalMaxWidth) }); }} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed" />
+                              <span>{t.settings.pixels}</span>
                             </span>
-                            <div className="flex items-center gap-2.5">
-                              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[10px] text-neutral-400 hover:text-neutral-200">
-                                <input
-                                  type="checkbox"
-                                  checked={item.includeSubfolders}
-                                  onChange={event => void handleToggleFolderExceptionSubfolders(item.path, event.target.checked)}
-                                  className="h-3 w-3 rounded border-neutral-600 bg-neutral-950 accent-cyan-400"
-                                />
-                                <span>{t.settings.windowsFolderExceptionsIncludeSubfolders}</span>
-                              </label>
-                              <Tooltip label={t.settings.windowsFolderExceptionsOpenInExplorer} placement="top">
-                                <button
-                                  type="button"
-                                  aria-label={`${t.settings.windowsFolderExceptionsOpenInExplorer}: ${item.path}`}
-                                  onClick={() => {
-                                    setFolderExceptionInputError(null);
-                                    void openFolderInWindowsExplorer(item.path).catch(() => {
-                                      setFolderExceptionInputError(t.settings.windowsFolderExceptionsOpenInExplorerError);
-                                    });
-                                  }}
-                                  className="rounded p-1 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-300"
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" />
-                                </button>
-                              </Tooltip>
-                              <Tooltip label={t.settings.windowsFolderExceptionsRemove} placement="top">
-                                <button
-                                  type="button"
-                                  aria-label={`${t.settings.windowsFolderExceptionsRemove}: ${item.path}`}
-                                  onClick={() => void handleRemoveFolderException(item.path)}
-                                  className="rounded p-1 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-rose-300"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </Tooltip>
-                            </div>
-                          </div>
-                        ))
+                          </label>
+                          <label className="text-neutral-300">
+                            <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabMaximumWidth}</span>
+                            <span className="flex items-center gap-2">
+                              <input type="number" min={80} max={360} disabled={!tabSizePreferences.horizontalShrinkToFit} value={tabSizePreferences.horizontalMaxWidth} onChange={event => { const value = Math.min(360, Math.max(80, event.currentTarget.valueAsNumber || 80)); onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMaxWidth: value, horizontalMinWidth: Math.min(value, tabSizePreferences.horizontalMinWidth) }); }} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed" />
+                              <span>{t.settings.pixels}</span>
+                            </span>
+                          </label>
+                        </>
                       )}
                     </div>
-                  </div>
-                )}
-              </div>
 
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex items-start gap-2.5 has-enabled:cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={winEHandler === 'on'}
-                    disabled={winEHandlerBusy || (winEHandler !== 'on' && winEHandler !== 'off')}
-                    onChange={event => void handleWinEHandlerChange(event.target.checked)}
-                    aria-labelledby="windows-win-e-handler-label"
-                    aria-describedby="windows-win-e-handler-description"
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span id="windows-win-e-handler-label" className="block text-[13px] font-medium text-neutral-200">{t.settings.windowsWinEHandler}</span>
-                    <span id="windows-win-e-handler-description" className="mt-1 block">{t.settings.windowsWinEHandlerDescription}</span>
-                  </span>
-                </label>
-                {winEHandler === 'unavailable' && <p className="mt-1 pl-6">{t.settings.windowsFolderHandlerUnavailable}</p>}
-                {winEHandler === 'needsRestore' && (
-                  <div className="mt-1 space-y-1 pl-6">
-                    <p role="status">{t.settings.windowsWinEHandlerNeedsRestore}</p>
-                    <button type="button" className="font-medium text-cyan-400 underline disabled:opacity-50" disabled={winEHandlerBusy} onClick={() => void handleWinEHandlerChange(false)}>
-                      {t.settings.windowsWinEHandlerRestore}
-                    </button>
-                  </div>
-                )}
-                {winEHandlerError && (
-                  <p className="mt-1 pl-6 text-rose-300" role="alert">
-                    {winEHandlerError === 'read' ? t.settings.systemIntegrationUnavailable : t.settings.systemIntegrationSaveError}
-                  </p>
-                )}
-                {winEHandler === 'on' && (
-                  <div className="mt-3 border-t border-neutral-800/80 pt-3 pl-6">
-                    <div className="font-medium text-neutral-200">{t.settings.windowsWinEOpenBehaviorLabel}</div>
-                    <div className="mt-2 space-y-1.5">
-                      {([
-                        { value: 'focus' as const, label: t.settings.windowsWinEOpenBehaviorFocus },
-                        { value: 'new-tab-this-pc' as const, label: t.settings.windowsWinEOpenBehaviorNewTabThisPc },
-                        { value: 'new-tab-default' as const, label: t.settings.windowsWinEOpenBehaviorNewTabDefault },
-                      ]).map(option => (
-                        <label
-                          key={option.value}
-                          className="flex cursor-pointer items-center gap-2 text-xs text-neutral-300 hover:text-neutral-100"
-                        >
-                          <input
-                            type="radio"
-                            name="win-e-open-behavior"
-                            value={option.value}
-                            checked={winEOpenBehavior === option.value}
-                            onChange={() => {
-                              setWinEOpenBehavior(option.value);
-                              writeWinEOpenBehavior(option.value);
-                            }}
-                            className="h-3.5 w-3.5 accent-cyan-400"
-                          />
-                          <span>{option.label}</span>
-                        </label>
-                      ))}
+                    {displayScale !== 1 && (
+                      <p className={`mt-2 text-[10px] leading-relaxed text-neutral-500 ${tabSizePreferences.horizontalMode === 'automatic' && !tabSizePreferences.horizontalShrinkToFit ? 'opacity-45' : ''}`}>
+                        {t.settings.tabPixelScaleNote
+                          .replace('{scale}', String(Math.round(displayScale * 100)))
+                          .replace('{value}', String(tabSizePreferences.horizontalMode === 'fixed' ? tabSizePreferences.horizontalFixedWidth : tabSizePreferences.horizontalMaxWidth))
+                          .replace('{physical}', String(Math.round((tabSizePreferences.horizontalMode === 'fixed' ? tabSizePreferences.horizontalFixedWidth : tabSizePreferences.horizontalMaxWidth) * displayScale)))}
+                      </p>
+                    )}
+
+                    <div className="mt-4 border-t border-neutral-800 pt-3">
+                      <div className="font-medium text-cyan-200">{t.settings.verticalTabs}</div>
+                      <div className="mt-2 flex flex-wrap items-end gap-2">
+                        <SettingsPillGroup
+                          name="vertical-tab-width-mode"
+                          legend={t.settings.verticalTabs}
+                          value={tabSizePreferences.verticalMode}
+                          onChange={mode => onTabSizePreferencesChange({ ...tabSizePreferences, verticalMode: mode })}
+                          options={(['automatic', 'fixed'] as const).map(mode => ({
+                            value: mode,
+                            label: mode === 'automatic' ? t.settings.tabWidthAutomatic : t.settings.tabWidthFixed,
+                          }))}
+                        />
+                        {tabSizePreferences.verticalMode === 'fixed' && (
+                          <label className="ml-1 text-neutral-300">
+                            <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabVerticalWidth}</span>
+                            <span className="flex items-center gap-2">
+                              <input type="number" min={100} max={360} value={tabSizePreferences.verticalWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, verticalWidth: Math.min(360, Math.max(100, event.currentTarget.valueAsNumber || 100)) })} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none" />
+                              <span>{t.settings.pixels}</span>
+                            </span>
+                          </label>
+                        )}
+                      </div>
                     </div>
+                  </SettingsCard>
+
+                  <SettingsCard>
+                    <div className="font-medium text-neutral-200">{t.settings.tabCloseButtonMode}</div>
+                    <p className="mb-2 mt-1 leading-relaxed">{t.settings.tabCloseButtonModeDescription}</p>
+                    <SettingsChoiceGrid
+                      name="tab-close-button-mode"
+                      legend={t.settings.tabCloseButtonMode}
+                      value={tabCloseButtonMode}
+                      onChange={onTabCloseButtonModeChange}
+                      options={(['hover', 'active', 'always'] as const).map(mode => ({
+                        value: mode,
+                        label: mode === 'hover' ? t.settings.tabCloseButtonHover : mode === 'active' ? t.settings.tabCloseButtonActive : t.settings.tabCloseButtonAlways,
+                      }))}
+                    />
+                  </SettingsCard>
+
+                  <SettingsToggleCard
+                    label={t.settings.tabTitleMarqueeEnabled}
+                    description={t.settings.tabTitleMarqueeDescription}
+                    checked={tabTitleMarquee}
+                    onChange={onTabTitleMarqueeChange}
+                  />
+
+                  {renderNewTabActionSetting(
+                    t.settings.showNewTabButton,
+                    t.settings.showNewTabButtonDescription,
+                    showNewTabButton,
+                    onShowNewTabButtonChange,
+                    newTabButtonAction,
+                    onNewTabButtonActionChange,
+                  )}
+                  {renderNewTabActionSetting(
+                    t.settings.doubleClickTabBar,
+                    t.settings.doubleClickTabBarDescription,
+                    doubleClickTabBar,
+                    onDoubleClickTabBarChange,
+                    doubleClickTabAction,
+                    onDoubleClickTabActionChange,
+                  )}
+
+                  <SettingsCard>
+                    <div className="font-medium text-neutral-200">{t.settings.defaultNewTabFolder}</div>
+                    <p className="mt-1 text-neutral-500">{t.settings.defaultNewTabFolderDescription}</p>
+                    {renderNewTabPathPicker(defaultNewTabPath, onDefaultNewTabPathChange, t.settings.defaultNewTabFolderThisPc)}
+                    {defaultNewTabPath && (
+                      <button
+                        type="button"
+                        onClick={() => onDefaultNewTabPathChange('')}
+                        className="mt-2 text-[11px] font-medium text-cyan-300 transition-colors hover:text-cyan-100"
+                      >
+                        {t.settings.defaultNewTabFolderReset}
+                      </button>
+                    )}
+                  </SettingsCard>
+
+                  <SettingsToggleCard
+                    label={t.settings.sidebarLocationsNewTab}
+                    description={t.settings.sidebarLocationsNewTabDescription}
+                    checked={sidebarLocationsOpenInNewTab}
+                    onChange={onSidebarLocationsOpenInNewTabChange}
+                  />
+                  <SettingsToggleCard
+                    label={t.settings.newTabsNextToCurrent}
+                    description={t.settings.newTabsNextToCurrentDescription}
+                    checked={newTabsNextToCurrent}
+                    onChange={onNewTabsNextToCurrentChange}
+                  />
+                </SettingsGroup>
+              </div>
+
+              <SettingsGroup label={t.settings.fileListInteractionSection} description={t.settings.fileListInteractionSectionDescription}>
+                <SettingsToggleCard
+                  label={t.settings.singleClickOpen}
+                  description={t.settings.singleClickOpenDescription}
+                  checked={singleClickOpen}
+                  onChange={onSingleClickOpenChange}
+                />
+                <SettingsToggleCard
+                  label={t.settings.emptyAreaDoubleClickUp}
+                  description={t.settings.emptyAreaDoubleClickDescription}
+                  checked={emptyAreaDoubleClickNavigatesUp}
+                  onChange={onEmptyAreaDoubleClickNavigatesUpChange}
+                />
+                <SettingsToggleCard
+                  label={t.settings.typingActivatesFilter}
+                  description={t.settings.typingActivatesFilterDescription}
+                  checked={typingActivatesFilter}
+                  onChange={onTypingActivatesFilterChange}
+                />
+              </SettingsGroup>
+            </div>
+
+            <div data-settings-tab-content="folders" hidden={!searchActive && tab !== 'folders'} className="space-y-3">
+              {renderSearchCategory(settingsTabLabels.folders)}
+
+              <SettingsToggleCard
+                label={t.settings.keepFolderStyle}
+                description={t.settings.keepFolderStyleDescription}
+                checked={folderStyleLocked}
+                onChange={onFolderStyleLockedChange}
+              />
+
+              <section data-settings-search-unit aria-labelledby="saved-folder-styles-heading" className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs leading-relaxed text-neutral-400">
+                <div className="flex items-center justify-between gap-3">
+                  <h4 id="saved-folder-styles-heading" className="text-xs font-semibold text-neutral-100">{t.settings.savedFolderStylesTitle}</h4>
+                  <span className="rounded-full border border-neutral-700 px-2 py-0.5 text-[10px] text-neutral-400">{savedStyleEntries.length}</span>
+                </div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.savedFolderStylesDescription}</p>
+                {savedStyleEntries.length === 0 ? (
+                  <p className="mt-3 rounded-md border border-dashed border-neutral-700 px-3 py-4 text-xs leading-relaxed text-neutral-400">{t.settings.savedFolderStylesEmpty}</p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {savedStyleEntries.map(([key, savedStyle]) => {
+                      const draft = folderStyleDrafts[key] ?? savedStyle;
+                      const displayPath = savedStyle.displayPath ?? key;
+                      const folderName = displayPath.split(/[\\/]/).filter(Boolean).at(-1) ?? displayPath;
+                      const isDirty = draft.viewMode !== savedStyle.viewMode || draft.sortField !== savedStyle.sortField
+                        || draft.sortOrder !== savedStyle.sortOrder || draft.groupBy !== savedStyle.groupBy;
+                      return (
+                        <div key={key} className="rounded-lg border border-neutral-700/70 bg-neutral-900/70 p-3">
+                          <div className="flex min-w-0 items-start gap-2">
+                            <FolderOpen className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-neutral-100">{folderName}</div>
+                              <div className="mt-0.5 break-all font-mono text-[10px] text-neutral-400">{displayPath}</div>
+                            </div>
+                          </div>
+                          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <label className="text-[10px] font-medium text-neutral-400">
+                              {t.settings.savedFolderStyleView}
+                              <select value={draft.viewMode} onChange={event => updateFolderStyleDraft(key, { viewMode: event.target.value as ViewMode })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
+                                <option value="details">{t.toolbar.viewDetails}</option>
+                                <option value="compact">{t.toolbar.viewCompact}</option>
+                                <option value="icons">{t.toolbar.viewIcons}</option>
+                                <option value="tiles">{t.toolbar.viewTiles}</option>
+                              </select>
+                            </label>
+                            <label className="text-[10px] font-medium text-neutral-400">
+                              {t.settings.savedFolderStyleSort}
+                              <select value={draft.sortField} onChange={event => updateFolderStyleDraft(key, { sortField: event.target.value as SortField })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
+                                {([
+                                  ['name', t.pane.columns.name],
+                                  ['modifiedDate', t.pane.columns.modified],
+                                  ['createdDate', t.pane.columns.created],
+                                  ['type', t.pane.columns.type],
+                                  ['size', t.pane.columns.size],
+                                  ['extension', t.pane.columns.extension],
+                                ] as const).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
+                              </select>
+                            </label>
+                            <label className="text-[10px] font-medium text-neutral-400">
+                              {t.settings.savedFolderStyleOrder}
+                              <select value={draft.sortOrder} onChange={event => updateFolderStyleDraft(key, { sortOrder: event.target.value as SortOrder })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
+                                <option value="asc">{t.contextMenu.ascending}</option>
+                                <option value="desc">{t.contextMenu.descending}</option>
+                              </select>
+                            </label>
+                            <label className="text-[10px] font-medium text-neutral-400">
+                              {t.settings.savedFolderStyleGroup}
+                              <select value={draft.groupBy} onChange={event => updateFolderStyleDraft(key, { groupBy: event.target.value as GroupByField })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
+                                <option value="none">{t.contextMenu.groupNone}</option>
+                                <option value="name">{t.pane.columns.name}</option>
+                                <option value="modifiedDate">{t.pane.columns.modified}</option>
+                                <option value="type">{t.pane.columns.type}</option>
+                                <option value="size">{t.pane.columns.size}</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-neutral-800 pt-3">
+                            {isDirty && <button type="button" onClick={() => clearFolderStyleDraft(key)} className="rounded-md border border-neutral-700 px-2.5 py-1.5 text-[11px] text-neutral-300 hover:bg-neutral-800">{t.settings.savedFolderStyleDiscard}</button>}
+                            <button type="button" disabled={!isDirty} onClick={() => { if (onSavedFolderStyleChange(displayPath, draft)) clearFolderStyleDraft(key); }} className="rounded-md border border-cyan-700/70 bg-cyan-950/40 px-2.5 py-1.5 text-[11px] text-cyan-200 hover:bg-cyan-950/70 disabled:cursor-not-allowed disabled:opacity-40">{t.settings.savedFolderStyleSave}</button>
+                            <button type="button" onClick={() => { if (onSavedFolderStyleRemove(displayPath)) clearFolderStyleDraft(key); }} className="inline-flex items-center gap-1 rounded-md border border-rose-900/70 px-2.5 py-1.5 text-[11px] text-rose-300 hover:bg-rose-950/40"><Trash2 className="h-3 w-3" />{t.settings.savedFolderStyleRemove}</button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
-              </div>
+              </section>
             </div>
-          </div>
 
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.deletionSection}</div>
-            <p className="mb-3 text-xs leading-relaxed text-neutral-400">{t.settings.deletionSectionDescription}</p>
-            <div className="space-y-2">
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={deleteConfirmation.ask}
-                    onChange={event => onDeleteConfirmationChange({ ...deleteConfirmation, ask: event.target.checked })}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.confirmDelete}</span>
-                    <span className="mt-1 block">{t.settings.confirmDeleteDescription}</span>
-                  </span>
-                </label>
-              </div>
-              {/* Only meaningful while the dialog is skipped: it is the answer that will be used. */}
-              {!deleteConfirmation.ask && (
-                <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                  <label className="flex cursor-pointer items-start gap-2.5">
+            <div data-settings-tab-content="shortcuts" hidden={!searchActive && tab !== 'shortcuts'} className="space-y-3">
+              {renderSearchCategory(settingsTabLabels.shortcuts)}
+
+              <SettingsGroup label={t.settings.hotkeySection} description={t.settings.hotkeyDescription} first>
+                <SettingsCard>
+                  <label className={`flex items-center gap-2 text-xs ${globalShortcutSupported ? 'text-neutral-200' : 'text-neutral-500'} ${globalShortcutLoaded && globalShortcutSupported ? 'cursor-pointer' : ''}`}>
                     <input
                       type="checkbox"
-                      checked={deleteConfirmation.permanently}
-                      onChange={event => onDeleteConfirmationChange({ ...deleteConfirmation, permanently: event.target.checked })}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-rose-500 focus:ring-rose-400"
+                      checked={globalShortcut.enabled}
+                      disabled={!globalShortcutLoaded || !globalShortcutSupported}
+                      onChange={event => void handleGlobalShortcutChange({ enabled: event.target.checked, shortcut: globalShortcut.shortcut }).catch(() => {})}
+                      className="h-4 w-4 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400 disabled:cursor-not-allowed"
                     />
-                    <span>
-                      <span className="block text-[13px] font-medium text-neutral-200">{t.settings.deletePermanentlyDefault}</span>
-                      <span className="mt-1 block">{t.settings.deletePermanentlyDefaultDescription}</span>
-                    </span>
+                    {t.settings.hotkeyEnabled}
                   </label>
-                </div>
-              )}
-            </div>
-          </div>
-
-          </div>
-          <div data-settings-tab-content="navigation" hidden={!searchActive && tab !== 'navigation'} className="space-y-3">
-          <div ref={tabSettingsRef} className="pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.navigationSection}</div>
-            <div className="space-y-2">
-              <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
-                <legend className="px-1 font-medium text-neutral-200">{t.settings.tabStripPosition}</legend>
-                <p className="mb-2 leading-relaxed">{t.settings.tabStripPositionDescription}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['top', 'bottom', 'left', 'right'] as const).map(position => (
-                    <label key={position} className={tabStripPosition === position ? 'flex cursor-pointer items-center gap-2 rounded-md border border-cyan-700 bg-cyan-950/45 px-3 py-2 text-cyan-100' : 'flex cursor-pointer items-center gap-2 rounded-md border border-neutral-700 bg-neutral-900/60 px-3 py-2 text-neutral-300 transition-colors hover:border-neutral-600'}>
-                      <input type="radio" name="tab-strip-position" value={position} checked={tabStripPosition === position} onChange={() => onTabStripPositionChange(position)} className="h-4 w-4 accent-cyan-400" />
-                      <span>{position === 'top' ? t.settings.tabStripTop : position === 'bottom' ? t.settings.tabStripBottom : position === 'left' ? t.settings.tabStripLeft : t.settings.tabStripRight}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
-                <legend className="px-1 font-medium text-neutral-200">{t.settings.tabDragHoverTitle}</legend>
-                <label className="flex cursor-pointer items-center gap-2 text-neutral-200">
-                  <input
-                    type="checkbox"
-                    checked={tabSizePreferences.dragHoverActivationEnabled}
-                    onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, dragHoverActivationEnabled: event.target.checked })}
-                    className="h-4 w-4 accent-cyan-400"
-                  />
-                  <span>{t.settings.tabDragHoverEnabled}</span>
-                </label>
-                <p className="mt-1 pl-6 leading-relaxed">{t.settings.tabDragHoverDescription}</p>
-                <label className={`mt-3 flex flex-wrap items-center gap-2 pl-6 ${tabSizePreferences.dragHoverActivationEnabled ? 'text-neutral-300' : 'text-neutral-500'}`}>
-                  <span>{t.settings.tabDragHoverDelay}</span>
-                  <input
-                    type="number"
-                    min={100}
-                    max={3000}
-                    step={20}
-                    disabled={!tabSizePreferences.dragHoverActivationEnabled}
-                    value={tabSizePreferences.dragHoverActivationDelay}
-                    onChange={event => onTabSizePreferencesChange({
-                      ...tabSizePreferences,
-                      dragHoverActivationDelay: Math.min(3000, Math.max(100, event.currentTarget.valueAsNumber || 100)),
-                    })}
-                    className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                  <span>{t.settings.milliseconds}</span>
-                </label>
-              </fieldset>
-              <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
-                <legend className="px-1 font-medium text-neutral-200">{t.settings.tabSizing}</legend>
-                <p className="mb-3 leading-relaxed">{t.settings.tabSizingDescription}</p>
-
-                <div className="font-medium text-cyan-200">{t.settings.horizontalTabs}</div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(['automatic', 'fixed'] as TabWidthMode[]).map(mode => (
-                    <label key={mode} className={tabSizePreferences.horizontalMode === mode ? 'flex cursor-pointer items-center gap-2 rounded-md border border-cyan-700 bg-cyan-950/45 px-3 py-2 text-cyan-100' : 'flex cursor-pointer items-center gap-2 rounded-md border border-neutral-700 bg-neutral-900/60 px-3 py-2 text-neutral-300'}>
-                      <input type="radio" name="horizontal-tab-width-mode" checked={tabSizePreferences.horizontalMode === mode} onChange={() => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMode: mode })} className="h-4 w-4 accent-cyan-400" />
-                      <span>{mode === 'automatic' ? t.settings.tabWidthAutomatic : t.settings.tabWidthFixed}</span>
-                    </label>
-                  ))}
-                </div>
-
-                {tabSizePreferences.horizontalMode === 'automatic' && (
-                  <div className="mt-3 space-y-2">
-                    <label className="flex cursor-pointer items-center gap-2 text-neutral-300">
-                      <input type="checkbox" checked={tabSizePreferences.horizontalEqualWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalEqualWidth: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
-                      <span>{t.settings.tabEqualWidth}</span>
-                    </label>
-                    <label className="flex cursor-pointer items-center gap-2 text-neutral-300">
-                      <input type="checkbox" checked={tabSizePreferences.horizontalShrinkToFit} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalShrinkToFit: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
-                      <span>{t.settings.tabShrinkToFit}</span>
-                    </label>
-                  </div>
-                )}
-
-                <div className={`mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 ${tabSizePreferences.horizontalMode === 'automatic' && !tabSizePreferences.horizontalShrinkToFit ? 'opacity-45' : ''}`}>
-                  {tabSizePreferences.horizontalMode === 'fixed' ? (
-                    <label className="text-neutral-300">
-                      <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabFixedWidth}</span>
-                      <span className="flex items-center gap-2">
-                        <input type="number" min={80} max={360} value={tabSizePreferences.horizontalFixedWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, horizontalFixedWidth: Math.min(360, Math.max(80, event.currentTarget.valueAsNumber || 80)) })} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none" />
-                        <span>{t.settings.pixels}</span>
-                      </span>
-                    </label>
-                  ) : (
-                    <>
-                      <label className="text-neutral-300">
-                        <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabMinimumWidth}</span>
-                        <span className="flex items-center gap-2">
-                          <input type="number" min={80} max={240} disabled={!tabSizePreferences.horizontalShrinkToFit} value={tabSizePreferences.horizontalMinWidth} onChange={event => { const value = Math.min(240, Math.max(80, event.currentTarget.valueAsNumber || 80)); onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMinWidth: value, horizontalMaxWidth: Math.max(value, tabSizePreferences.horizontalMaxWidth) }); }} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed" />
-                          <span>{t.settings.pixels}</span>
-                        </span>
-                      </label>
-                      <label className="text-neutral-300">
-                        <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabMaximumWidth}</span>
-                        <span className="flex items-center gap-2">
-                          <input type="number" min={80} max={360} disabled={!tabSizePreferences.horizontalShrinkToFit} value={tabSizePreferences.horizontalMaxWidth} onChange={event => { const value = Math.min(360, Math.max(80, event.currentTarget.valueAsNumber || 80)); onTabSizePreferencesChange({ ...tabSizePreferences, horizontalMaxWidth: value, horizontalMinWidth: Math.min(value, tabSizePreferences.horizontalMinWidth) }); }} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none disabled:cursor-not-allowed" />
-                          <span>{t.settings.pixels}</span>
-                        </span>
-                      </label>
-                    </>
-                  )}
-                </div>
-
-                {displayScale !== 1 && (
-                  <p className={`mt-2 text-[10px] leading-relaxed text-neutral-500 ${tabSizePreferences.horizontalMode === 'automatic' && !tabSizePreferences.horizontalShrinkToFit ? 'opacity-45' : ''}`}>
-                    {t.settings.tabPixelScaleNote
-                      .replace('{scale}', String(Math.round(displayScale * 100)))
-                      .replace('{value}', String(tabSizePreferences.horizontalMode === 'fixed' ? tabSizePreferences.horizontalFixedWidth : tabSizePreferences.horizontalMaxWidth))
-                      .replace('{physical}', String(Math.round((tabSizePreferences.horizontalMode === 'fixed' ? tabSizePreferences.horizontalFixedWidth : tabSizePreferences.horizontalMaxWidth) * displayScale)))}
-                  </p>
-                )}
-
-                <div className="mt-4 border-t border-neutral-800 pt-3">
-                  <div className="font-medium text-cyan-200">{t.settings.verticalTabs}</div>
-                  <div className="mt-2 flex flex-wrap items-end gap-2">
-                    {(['automatic', 'fixed'] as TabWidthMode[]).map(mode => (
-                      <label key={mode} className={tabSizePreferences.verticalMode === mode ? 'flex cursor-pointer items-center gap-2 rounded-md border border-cyan-700 bg-cyan-950/45 px-3 py-2 text-cyan-100' : 'flex cursor-pointer items-center gap-2 rounded-md border border-neutral-700 bg-neutral-900/60 px-3 py-2 text-neutral-300'}>
-                        <input type="radio" name="vertical-tab-width-mode" checked={tabSizePreferences.verticalMode === mode} onChange={() => onTabSizePreferencesChange({ ...tabSizePreferences, verticalMode: mode })} className="h-4 w-4 accent-cyan-400" />
-                        <span>{mode === 'automatic' ? t.settings.tabWidthAutomatic : t.settings.tabWidthFixed}</span>
-                      </label>
-                    ))}
-                    {tabSizePreferences.verticalMode === 'fixed' && (
-                      <label className="ml-1 text-neutral-300">
-                        <span className="mb-1 block text-[11px] font-semibold text-neutral-500">{t.settings.tabVerticalWidth}</span>
-                        <span className="flex items-center gap-2">
-                          <input type="number" min={100} max={360} value={tabSizePreferences.verticalWidth} onChange={event => onTabSizePreferencesChange({ ...tabSizePreferences, verticalWidth: Math.min(360, Math.max(100, event.currentTarget.valueAsNumber || 100)) })} className="w-24 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-neutral-100 focus:border-cyan-600 focus:outline-none" />
-                          <span>{t.settings.pixels}</span>
-                        </span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-              </fieldset>
-              <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-900/30 p-3">
-                <legend className="px-1 font-medium text-neutral-200">{t.settings.tabCloseButtonMode}</legend>
-                <p className="mb-2 leading-relaxed">{t.settings.tabCloseButtonModeDescription}</p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {(['hover', 'active', 'always'] as TabCloseButtonMode[]).map(mode => (
-                    <label
-                      key={mode}
-                      className={tabCloseButtonMode === mode
-                        ? 'flex cursor-pointer items-center gap-2 rounded-md border border-cyan-700 bg-cyan-950/45 px-3 py-2 text-cyan-100 text-xs'
-                        : 'flex cursor-pointer items-center gap-2 rounded-md border border-neutral-700 bg-neutral-900/60 px-3 py-2 text-neutral-300 text-xs transition-colors hover:border-neutral-600'}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className="min-w-20 text-xs text-neutral-400">{t.settings.hotkeyShortcut}</span>
+                    <kbd className="keyboard-hint text-neutral-200">{globalShortcut.shortcut}</kbd>
+                    <button
+                      type="button"
+                      disabled={!globalShortcutLoaded || !globalShortcutSupported}
+                      onClick={() => {
+                        setShortcutCaptureError(null);
+                        setIsRecordingShortcut(true);
+                      }}
+                      className="rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <input
-                        type="radio"
-                        name="tab-close-button-mode"
-                        value={mode}
-                        checked={tabCloseButtonMode === mode}
-                        onChange={() => onTabCloseButtonModeChange(mode)}
-                        className="h-4 w-4 accent-cyan-400"
-                      />
-                      <span>
-                        {mode === 'hover' ? t.settings.tabCloseButtonHover : mode === 'active' ? t.settings.tabCloseButtonActive : t.settings.tabCloseButtonAlways}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs text-neutral-400">
-                <legend className="px-1 font-medium text-neutral-200">{t.settings.tabTitleMarqueeTitle}</legend>
-                <label className="flex cursor-pointer items-center gap-2 text-neutral-200">
-                  <input
-                    type="checkbox"
-                    checked={tabTitleMarquee}
-                    onChange={event => onTabTitleMarqueeChange(event.target.checked)}
-                    className="h-4 w-4 accent-cyan-400"
-                  />
-                  <span>{t.settings.tabTitleMarqueeEnabled}</span>
-                </label>
-                <p className="mt-1 pl-6 leading-relaxed">{t.settings.tabTitleMarqueeDescription}</p>
-              </fieldset>
-              {renderNewTabActionSetting(
-                t.settings.showNewTabButton,
-                t.settings.showNewTabButtonDescription,
-                showNewTabButton,
-                onShowNewTabButtonChange,
-                newTabButtonAction,
-                onNewTabButtonActionChange,
-              )}
-              {renderNewTabActionSetting(
-                t.settings.doubleClickTabBar,
-                t.settings.doubleClickTabBarDescription,
-                doubleClickTabBar,
-                onDoubleClickTabBarChange,
-                doubleClickTabAction,
-                onDoubleClickTabActionChange,
-              )}
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3 text-xs leading-relaxed text-neutral-400">
-                <div className="font-medium text-neutral-200">{t.settings.defaultNewTabFolder}</div>
-                <p className="mt-1 text-neutral-500">{t.settings.defaultNewTabFolderDescription}</p>
-                {renderNewTabPathPicker(defaultNewTabPath, onDefaultNewTabPathChange, t.settings.defaultNewTabFolderThisPc)}
-                {defaultNewTabPath && (
-                  <button
-                    type="button"
-                    onClick={() => onDefaultNewTabPathChange('')}
-                    className="mt-2 text-[11px] font-medium text-cyan-300 transition-colors hover:text-cyan-100"
-                  >
-                    {t.settings.defaultNewTabFolderReset}
-                  </button>
-                )}
-              </div>
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={sidebarLocationsOpenInNewTab}
-                    onChange={event => onSidebarLocationsOpenInNewTabChange(event.target.checked)}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.sidebarLocationsNewTab}</span>
-                    <span className="mt-1 block">{t.settings.sidebarLocationsNewTabDescription}</span>
-                  </span>
-                </label>
-              </div>
-              <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={newTabsNextToCurrent}
-                    onChange={event => onNewTabsNextToCurrentChange(event.target.checked)}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.newTabsNextToCurrent}</span>
-                    <span className="mt-1 block">{t.settings.newTabsNextToCurrentDescription}</span>
-                  </span>
-                </label>
-              </div>
-            </div>
-          </div>
+                      {isRecordingShortcut ? t.settings.hotkeyRecording : t.settings.hotkeyChange}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!globalShortcutLoaded || !globalShortcutSupported}
+                      onClick={() => {
+                        setIsRecordingShortcut(false);
+                        setShortcutCaptureError(null);
+                        void handleGlobalShortcutChange({ enabled: true, shortcut: 'Alt+Shift+F' }).catch(() => {});
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      {t.settings.hotkeyRestore}
+                    </button>
+                  </div>
+                  <p className={`mt-2 text-[11px] ${globalShortcutError || shortcutCaptureError ? 'text-rose-300' : 'text-neutral-500'}`}>
+                    {shortcutCaptureError || globalShortcutError || (!globalShortcutSupported
+                      ? t.settings.shortcutDesktopOnly
+                      : !globalShortcutLoaded
+                        ? t.settings.shortcutUnavailable
+                        : globalShortcut.enabled
+                          ? globalShortcut.registered ? t.settings.hotkeyActive : t.settings.hotkeyNotRegistered
+                          : t.settings.hotkeyDisabled)}
+                  </p>
+                </SettingsCard>
+              </SettingsGroup>
 
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                checked={singleClickOpen}
-                onChange={event => onSingleClickOpenChange(event.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              <span>
-                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.singleClickOpen}</span>
-                <span className="mt-1 block">{t.settings.singleClickOpenDescription}</span>
-              </span>
-            </label>
-          </div>
-
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                checked={emptyAreaDoubleClickNavigatesUp}
-                onChange={event => onEmptyAreaDoubleClickNavigatesUpChange(event.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              <span>
-                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.emptyAreaDoubleClickUp}</span>
-                <span className="mt-1 block">{t.settings.emptyAreaDoubleClickDescription}</span>
-              </span>
-            </label>
-          </div>
-
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                checked={typingActivatesFilter}
-                onChange={event => onTypingActivatesFilterChange(event.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              <span>
-                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.typingActivatesFilter}</span>
-                <span className="mt-1 block">{t.settings.typingActivatesFilterDescription}</span>
-              </span>
-            </label>
-          </div>
-
-          </div>
-          <div data-settings-tab-content="shortcuts" hidden={!searchActive && tab !== 'shortcuts'} className="space-y-3">
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                checked={mouseGesturesEnabled}
-                onChange={event => onMouseGesturesEnabledChange(event.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              <span>
-                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.mouseGestures}</span>
-                <span className="mt-1 block">{t.settings.mouseGesturesDescription}</span>
-              </span>
-            </label>
-          </div>
-
-          </div>
-          <div data-settings-tab-content="appearance" hidden={!searchActive && tab !== 'appearance'} className="space-y-3">
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={recentItemStyle.enabled}
-                    onChange={event => onRecentItemStyleChange({ ...recentItemStyle, enabled: event.target.checked })}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  <span>
-                    <span className="block text-[13px] font-medium text-neutral-200">{t.settings.recentItemsTitle}</span>
-                    <span className="mt-1 block">{t.settings.recentItemsDescription}</span>
-                  </span>
-                </label>
-              <button
-                  type="button"
-                  onClick={onRecentItemStyleReset}
-                  className="inline-flex items-center gap-1.5 rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 transition-colors hover:border-cyan-500/60 hover:text-cyan-200 cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  {t.settings.recentItemsReset}
-                </button>
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-neutral-800 pt-3 sm:grid-cols-2">
-              <ColorValueEditor
-                label={t.settings.recentItemsTextColor}
-                value={recentItemTextColor}
-                onChange={textColor => onRecentItemStyleChange({ ...recentItemStyle, textColor })}
-              />
-
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
-                  <input
-                    type="checkbox"
-                    checked={recentItemStyle.bold}
-                    onChange={event => onRecentItemStyleChange({ ...recentItemStyle, bold: event.target.checked })}
-                    className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  {t.settings.recentItemsBold}
-                </label>
-
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
-                  <input
-                    type="checkbox"
-                    checked={recentItemStyle.italic}
-                    onChange={event => onRecentItemStyleChange({ ...recentItemStyle, italic: event.target.checked })}
-                    className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  {t.settings.recentItemsItalic}
-                </label>
-
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
-                  <input
-                    type="checkbox"
-                    checked={recentItemStyle.backgroundEnabled}
-                    onChange={event => onRecentItemStyleChange({ ...recentItemStyle, backgroundEnabled: event.target.checked })}
-                    className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                  />
-                  {t.settings.recentItemsBackgroundEnabled}
-                </label>
-
-              <ColorValueEditor
-                label={t.settings.recentItemsBackgroundColor}
-                disabled={!recentItemStyle.backgroundEnabled}
-                value={recentItemStyle.backgroundColor}
-                onChange={backgroundColor => onRecentItemStyleChange({ ...recentItemStyle, backgroundColor })}
-              />
-
-              <div className="flex items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-400 sm:col-span-2">
-                <span>{t.settings.recentItemsPreview}:</span>
-                <span
-                  className="rounded px-1.5 py-0.5"
-                  style={{
-                    color: recentItemStyle.textColor === 'auto' ? 'var(--cyberfiles-recent-item-color)' : recentItemStyle.textColor,
-                    fontWeight: recentItemStyle.bold ? 700 : 400,
-                    fontStyle: recentItemStyle.italic ? 'italic' : 'normal',
-                    backgroundColor: recentItemStyle.backgroundEnabled ? `color-mix(in srgb, ${recentItemStyle.backgroundColor} 18%, transparent)` : undefined,
-                  }}
-                >
-                  {t.settings.recentItemsPreviewText}
+              <SettingsCard className="flex flex-wrap items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.shortcutGuideTitle}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-neutral-400">{t.settings.shortcutGuideDescription}</span>
                 </span>
-              </div>
-            </div>
-          </div>
-
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={hiddenItemStyle.enabled}
-                  onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, enabled: event.target.checked })}
-                  className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                />
-                <span>
-                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.hiddenItemsTitle}</span>
-                  <span className="mt-1 block">{t.settings.hiddenItemsDescription}</span>
-                </span>
-              </label>
-              <Tooltip label={t.settings.hiddenItemsReset} placement="top">
                 <button
                   type="button"
-                  onClick={onHiddenItemStyleReset}
-                  className="inline-flex items-center gap-1.5 rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 transition-colors hover:border-cyan-500/60 hover:text-cyan-200 cursor-pointer"
+                  onClick={onShowShortcuts}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 py-1.5 text-[11px] text-neutral-200 transition-colors hover:border-cyan-700 hover:text-cyan-200"
                 >
-                  <RotateCcw className="h-3 w-3" />
-                  {t.settings.hiddenItemsReset}
+                  <Keyboard className="h-3.5 w-3.5" />
+                  {t.settings.openShortcutGuide}
                 </button>
-              </Tooltip>
+              </SettingsCard>
+
+              <SettingsToggleCard
+                label={t.settings.mouseGestures}
+                description={t.settings.mouseGesturesDescription}
+                checked={mouseGesturesEnabled}
+                onChange={onMouseGesturesEnabledChange}
+              />
             </div>
 
-            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-neutral-800 pt-3 sm:grid-cols-2">
-              <ColorValueEditor
-                label={t.settings.hiddenItemsTextColor}
-                value={hiddenItemTextColor}
-                onChange={textColor => onHiddenItemStyleChange({ ...hiddenItemStyle, textColor })}
-              />
+            <div data-settings-tab-content="system" hidden={!searchActive && tab !== 'system'} className="space-y-3">
+              {renderSearchCategory(settingsTabLabels.system)}
 
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={hiddenItemStyle.bold}
-                  onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, bold: event.target.checked })}
-                  className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                />
-                {t.settings.hiddenItemsBold}
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={hiddenItemStyle.italic}
-                  onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, italic: event.target.checked })}
-                  className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                />
-                {t.settings.hiddenItemsItalic}
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={hiddenItemStyle.backgroundEnabled}
-                  onChange={event => onHiddenItemStyleChange({ ...hiddenItemStyle, backgroundEnabled: event.target.checked })}
-                  className="h-4 w-4 flex-shrink-0 accent-cyan-400 focus:ring-cyan-400"
-                />
-                {t.settings.hiddenItemsBackgroundEnabled}
-              </label>
-
-              <ColorValueEditor
-                label={t.settings.hiddenItemsBackgroundColor}
-                disabled={!hiddenItemStyle.backgroundEnabled}
-                value={hiddenItemStyle.backgroundColor}
-                onChange={backgroundColor => onHiddenItemStyleChange({ ...hiddenItemStyle, backgroundColor })}
-              />
-
-              <div className="flex items-center gap-2 rounded border border-neutral-800 bg-neutral-900/70 px-2 py-1.5 text-neutral-400 sm:col-span-2">
-                <span>{t.settings.hiddenItemsPreview}:</span>
-                <span
-                  className="rounded px-1.5 py-0.5"
-                  style={{
-                    color: hiddenItemTextColor,
-                    fontWeight: hiddenItemStyle.bold ? 700 : 400,
-                    fontStyle: hiddenItemStyle.italic ? 'italic' : 'normal',
-                    backgroundColor: hiddenItemStyle.backgroundEnabled ? `color-mix(in srgb, ${hiddenItemStyle.backgroundColor} 18%, transparent)` : undefined,
-                  }}
+              <SettingsGroup label={t.settings.instancesSection} description={t.settings.instancesSectionDescription} first>
+                <SettingsToggleCard
+                  label={t.settings.multipleInstancesAllowed}
+                  description={t.settings.multipleInstancesDescription}
+                  checked={instancePreferences.allowMultipleInstances}
+                  disabled={!instancePreferencesLoaded || !instancePreferencesSupported}
+                  onChange={allowMultipleInstances => void handleInstancePreferencesChange(allowMultipleInstances).catch(() => {})}
                 >
-                  {t.settings.hiddenItemsPreviewText}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={imageTooltipThumbnailsEnabled}
-                  onChange={event => onImageTooltipThumbnailsEnabledChange(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-                />
-                <span>
-                  <span className="block text-[13px] font-medium text-neutral-200">{t.settings.imageTooltipThumbnails}</span>
-                  <span className="mt-1 block">{t.settings.imageTooltipThumbnailsDescription}</span>
-                </span>
-              </label>
-          </div>
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                checked={thumbnailsEnabled}
-                onChange={event => onThumbnailsEnabledChange(event.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              <span>
-                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.thumbnails}</span>
-                <span className="mt-1 block">{t.settings.thumbnailsDescription}</span>
-              </span>
-            </label>
-          </div>
+                  {instancePreferencesError && (
+                    <SettingsMessage tone="error">{instancePreferencesError}</SettingsMessage>
+                  )}
+                  {instancePreferencesLoaded && !instancePreferencesSupported && !instancePreferencesError && (
+                    <SettingsMessage>{t.settings.instancePreferencesDesktopOnly}</SettingsMessage>
+                  )}
+                  {instancePreferencesSupported && !instancePreferencesLoaded && (
+                    <SettingsMessage>{t.settings.instancePreferencesUnavailable}</SettingsMessage>
+                  )}
+                </SettingsToggleCard>
+              </SettingsGroup>
 
-          </div>
-          <div data-settings-tab-content="folders" hidden={!searchActive && tab !== 'folders'} className="space-y-3">
-          <div data-settings-search-unit className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                checked={folderStyleLocked}
-                onChange={event => onFolderStyleLockedChange(event.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-neutral-600 bg-neutral-950 accent-cyan-400 focus:ring-cyan-400"
-              />
-              <span>
-                <span className="block text-[13px] font-medium text-neutral-200">{t.settings.keepFolderStyle}</span>
-                <span className="mt-1 block">{t.settings.keepFolderStyleDescription}</span>
-              </span>
-            </label>
-          </div>
+              <SettingsGroup label={t.settings.suiteSection} description={t.settings.suiteSectionDescription}>
+                <SettingsToggleCard
+                  label={t.settings.showSuiteRecommendations}
+                  description={t.settings.showSuiteRecommendationsDescription}
+                  checked={internalSuitePreferences.showSuiteRecommendations}
+                  disabled={!internalSuitePreferencesLoaded}
+                  onChange={showSuiteRecommendations => void handleSuitePreferencesChange(showSuiteRecommendations).catch(() => {})}
+                >
+                  {internalSuitePreferencesError && (
+                    <SettingsMessage tone="error">{internalSuitePreferencesError}</SettingsMessage>
+                  )}
+                </SettingsToggleCard>
+              </SettingsGroup>
 
-          <section data-settings-search-unit aria-labelledby="saved-folder-styles-heading" className="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-3">
-            <div className="flex items-center justify-between gap-3">
-              <h3 id="saved-folder-styles-heading" className="text-xs font-semibold text-neutral-100">{t.settings.savedFolderStylesTitle}</h3>
-              <span className="rounded-full border border-neutral-700 px-2 py-0.5 text-[10px] text-neutral-400">{savedStyleEntries.length}</span>
-            </div>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-400">{t.settings.savedFolderStylesDescription}</p>
-            {savedStyleEntries.length === 0 ? (
-              <p className="mt-3 rounded-md border border-dashed border-neutral-700 px-3 py-4 text-xs leading-relaxed text-neutral-400">{t.settings.savedFolderStylesEmpty}</p>
-            ) : (
-              <div className="mt-3 space-y-3">
-                {savedStyleEntries.map(([key, savedStyle]) => {
-                  const draft = folderStyleDrafts[key] ?? savedStyle;
-                  const displayPath = savedStyle.displayPath ?? key;
-                  const folderName = displayPath.split(/[\\/]/).filter(Boolean).at(-1) ?? displayPath;
-                  const isDirty = draft.viewMode !== savedStyle.viewMode || draft.sortField !== savedStyle.sortField
-                    || draft.sortOrder !== savedStyle.sortOrder || draft.groupBy !== savedStyle.groupBy;
-                  return (
-                    <div key={key} className="rounded-lg border border-neutral-700/70 bg-neutral-900/70 p-3">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <FolderOpen className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-neutral-100">{folderName}</div>
-                          <div className="mt-0.5 break-all font-mono text-[10px] text-neutral-400">{displayPath}</div>
+              <SettingsGroup label={t.settings.windowsIntegrationSection} description={t.settings.windowsIntegrationSectionDescription}>
+                <SettingsToggleCard
+                  label={t.settings.startWithWindows}
+                  description={t.settings.startWithWindowsDescription}
+                  checked={internalAutostartEnabled}
+                  disabled={!internalAutostartLoaded}
+                  onChange={enabled => void handleAutostartChange(enabled).catch(() => {})}
+                >
+                  {!internalAutostartLoaded && <SettingsMessage>{t.settings.systemIntegrationUnavailable}</SettingsMessage>}
+                  {internalAutostartError && <SettingsMessage tone="error">{internalAutostartError}</SettingsMessage>}
+                </SettingsToggleCard>
+
+                {/* Only meaningful for a boot launch: manual launches always show the window. */}
+                {internalAutostartEnabled && (
+                  <SettingsToggleCard
+                    label={t.settings.startMinimized}
+                    description={t.settings.startMinimizedDescription}
+                    checked={startMinimizedOnStartup}
+                    onChange={handleStartMinimizedOnStartupChange}
+                  />
+                )}
+
+                <SettingsToggleCard
+                  label={t.settings.explorerIntegration}
+                  description={t.settings.explorerIntegrationDescription}
+                  checked={internalExplorerEnabled}
+                  disabled={!internalExplorerLoaded}
+                  onChange={enabled => void handleExplorerIntegrationChange(enabled).catch(() => {})}
+                >
+                  {!internalExplorerLoaded && <SettingsMessage>{t.settings.systemIntegrationUnavailable}</SettingsMessage>}
+                  {internalExplorerError && <SettingsMessage tone="error">{internalExplorerError}</SettingsMessage>}
+                </SettingsToggleCard>
+
+                <SettingsToggleCard
+                  label={t.settings.windowsFolderHandler}
+                  description={t.settings.windowsFolderHandlerDescription}
+                  checked={folderHandler === 'on'}
+                  disabled={folderHandlerBusy || (folderHandler !== 'on' && folderHandler !== 'off')}
+                  onChange={enabled => void handleFolderHandlerChange(enabled)}
+                >
+                  {folderHandler === 'unavailable' && <SettingsMessage>{t.settings.windowsFolderHandlerUnavailable}</SettingsMessage>}
+                  {folderHandler === 'needsRestore' && (
+                    <div className="mt-1 space-y-1 pl-6">
+                      <p role="status">{t.settings.windowsFolderHandlerNeedsRestore}</p>
+                      <button type="button" className="font-medium text-cyan-400 underline disabled:opacity-50" disabled={folderHandlerBusy} onClick={() => void handleFolderHandlerChange(false)}>
+                        {t.settings.windowsFolderHandlerRestore}
+                      </button>
+                    </div>
+                  )}
+                  {folderHandlerError && (
+                    <SettingsMessage tone="error">
+                      {folderHandlerError === 'read' ? t.settings.systemIntegrationUnavailable : t.settings.systemIntegrationSaveError}
+                    </SettingsMessage>
+                  )}
+
+                  {isTauriDesktop() && folderHandler !== 'unavailable' && (
+                    <div className="mt-3 border-t border-neutral-800/80 pt-3 pl-6">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-neutral-200">{t.settings.windowsFolderExceptionsTitle}</div>
+                          <p className="mt-0.5 text-[11px] text-neutral-400">{t.settings.windowsFolderExceptionsDescription}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            ref={folderExceptionsImportInputRef}
+                            type="file"
+                            accept=".json,application/json"
+                            className="hidden"
+                            onChange={event => {
+                              const file = event.target.files?.[0];
+                              event.target.value = '';
+                              if (!file) return;
+                              void file.text().then(text => handleImportFolderExceptionsText(text)).catch(() => {
+                                setFolderExceptionInputError(t.settings.windowsFolderExceptionsImportInvalid);
+                              });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => folderExceptionsImportInputRef.current?.click()}
+                            className="inline-flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-300 transition-colors hover:border-cyan-600/60 hover:text-cyan-200"
+                          >
+                            <Upload className="h-3 w-3" />
+                            <span>{t.settings.windowsFolderExceptionsImport}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={folderExceptions.length === 0}
+                            onClick={handleExportFolderExceptions}
+                            className="inline-flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-300 transition-colors hover:border-cyan-600/60 hover:text-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>{t.settings.windowsFolderExceptionsExport}</span>
+                          </button>
                         </div>
                       </div>
-                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <label className="text-[10px] font-medium text-neutral-400">
-                          {t.settings.savedFolderStyleView}
-                          <select value={draft.viewMode} onChange={event => updateFolderStyleDraft(key, { viewMode: event.target.value as ViewMode })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
-                            <option value="details">{t.toolbar.viewDetails}</option>
-                            <option value="compact">{t.toolbar.viewCompact}</option>
-                            <option value="icons">{t.toolbar.viewIcons}</option>
-                            <option value="tiles">{t.toolbar.viewTiles}</option>
-                          </select>
-                        </label>
-                        <label className="text-[10px] font-medium text-neutral-400">
-                          {t.settings.savedFolderStyleSort}
-                          <select value={draft.sortField} onChange={event => updateFolderStyleDraft(key, { sortField: event.target.value as SortField })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
-                            {([
-                              ['name', t.pane.columns.name],
-                              ['modifiedDate', t.pane.columns.modified],
-                              ['createdDate', t.pane.columns.created],
-                              ['type', t.pane.columns.type],
-                              ['size', t.pane.columns.size],
-                              ['extension', t.pane.columns.extension],
-                            ] as const).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
-                          </select>
-                        </label>
-                        <label className="text-[10px] font-medium text-neutral-400">
-                          {t.settings.savedFolderStyleOrder}
-                          <select value={draft.sortOrder} onChange={event => updateFolderStyleDraft(key, { sortOrder: event.target.value as SortOrder })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
-                            <option value="asc">{t.contextMenu.ascending}</option>
-                            <option value="desc">{t.contextMenu.descending}</option>
-                          </select>
-                        </label>
-                        <label className="text-[10px] font-medium text-neutral-400">
-                          {t.settings.savedFolderStyleGroup}
-                          <select value={draft.groupBy} onChange={event => updateFolderStyleDraft(key, { groupBy: event.target.value as GroupByField })} className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-200">
-                            <option value="none">{t.contextMenu.groupNone}</option>
-                            <option value="name">{t.pane.columns.name}</option>
-                            <option value="modifiedDate">{t.pane.columns.modified}</option>
-                            <option value="type">{t.pane.columns.type}</option>
-                            <option value="size">{t.pane.columns.size}</option>
-                          </select>
-                        </label>
+
+                      <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                        <input
+                          type="text"
+                          value={newFolderExceptionPath}
+                          onChange={event => {
+                            setNewFolderExceptionPath(event.target.value);
+                            if (folderExceptionInputError) setFolderExceptionInputError(null);
+                          }}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter' && newFolderExceptionPath.trim()) {
+                              event.preventDefault();
+                              void handleAddFolderException(newFolderExceptionPath);
+                            }
+                          }}
+                          placeholder={t.settings.windowsFolderExceptionsPlaceholder}
+                          aria-label={t.settings.windowsFolderExceptionsPlaceholder}
+                          className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 font-mono text-xs text-neutral-100 placeholder:text-neutral-500 outline-none focus:border-cyan-500/70"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void chooseNativeFolder(t.settings.windowsFolderExceptionsChoose).then(chosen => {
+                                if (chosen) void handleAddFolderException(chosen);
+                              }).catch(() => {});
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-xs text-neutral-200 transition-colors hover:border-cyan-600/60 hover:text-cyan-200"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5" />
+                            <span>{t.settings.windowsFolderExceptionsChoose}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!newFolderExceptionPath.trim()}
+                            onClick={() => void handleAddFolderException(newFolderExceptionPath)}
+                            className="inline-flex items-center gap-1 rounded-md border border-cyan-600/60 bg-cyan-950/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 transition-colors hover:border-cyan-500 hover:bg-cyan-900/60 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>{t.settings.windowsFolderExceptionsAdd}</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-neutral-800 pt-3">
-                        {isDirty && <button type="button" onClick={() => clearFolderStyleDraft(key)} className="rounded-md border border-neutral-700 px-2.5 py-1.5 text-[11px] text-neutral-300 hover:bg-neutral-800">{t.settings.savedFolderStyleDiscard}</button>}
-                        <button type="button" disabled={!isDirty} onClick={() => { if (onSavedFolderStyleChange(displayPath, draft)) clearFolderStyleDraft(key); }} className="rounded-md border border-cyan-700/70 bg-cyan-950/40 px-2.5 py-1.5 text-[11px] text-cyan-200 hover:bg-cyan-950/70 disabled:cursor-not-allowed disabled:opacity-40">{t.settings.savedFolderStyleSave}</button>
-                        <button type="button" onClick={() => { if (onSavedFolderStyleRemove(displayPath)) clearFolderStyleDraft(key); }} className="inline-flex items-center gap-1 rounded-md border border-rose-900/70 px-2.5 py-1.5 text-[11px] text-rose-300 hover:bg-rose-950/40"><Trash2 className="h-3 w-3" />{t.settings.savedFolderStyleRemove}</button>
+
+                      <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-[11px] text-neutral-300">
+                        <input
+                          type="checkbox"
+                          checked={newFolderExceptionSubfolders}
+                          onChange={event => setNewFolderExceptionSubfolders(event.target.checked)}
+                          className="h-3.5 w-3.5 rounded border-neutral-600 bg-neutral-950 accent-cyan-400"
+                        />
+                        <span>{t.settings.windowsFolderExceptionsIncludeSubfolders}</span>
+                      </label>
+
+                      {folderExceptionInputError && (
+                        <p className="mt-1.5 text-[11px] text-rose-300" role="alert">
+                          {folderExceptionInputError}
+                        </p>
+                      )}
+                      {!folderExceptionInputError && folderExceptionStatusMessage && (
+                        <p className="mt-1.5 text-[11px] text-emerald-300" role="status">
+                          {folderExceptionStatusMessage}
+                        </p>
+                      )}
+
+                      <div className="mt-2.5 space-y-1.5">
+                        {folderExceptions.length === 0 ? (
+                          <p className="text-[11px] text-neutral-500">{t.settings.windowsFolderExceptionsEmpty}</p>
+                        ) : (
+                          folderExceptions.map(item => (
+                            <div
+                              key={item.path}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/70 px-2.5 py-1.5"
+                            >
+                              <Tooltip label={item.path} placement="top">
+                                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-neutral-200">{item.path}</span>
+                              </Tooltip>
+                              <div className="flex items-center gap-2.5">
+                                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[10px] text-neutral-400 hover:text-neutral-200">
+                                  <input
+                                    type="checkbox"
+                                    checked={item.includeSubfolders}
+                                    onChange={event => void handleToggleFolderExceptionSubfolders(item.path, event.target.checked)}
+                                    className="h-3 w-3 rounded border-neutral-600 bg-neutral-950 accent-cyan-400"
+                                  />
+                                  <span>{t.settings.windowsFolderExceptionsIncludeSubfolders}</span>
+                                </label>
+                                <Tooltip label={t.settings.windowsFolderExceptionsOpenInExplorer} placement="top">
+                                  <button
+                                    type="button"
+                                    aria-label={`${t.settings.windowsFolderExceptionsOpenInExplorer}: ${item.path}`}
+                                    onClick={() => {
+                                      setFolderExceptionInputError(null);
+                                      void openFolderInWindowsExplorer(item.path).catch(() => {
+                                        setFolderExceptionInputError(t.settings.windowsFolderExceptionsOpenInExplorerError);
+                                      });
+                                    }}
+                                    className="rounded p-1 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-cyan-300"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                  </button>
+                                </Tooltip>
+                                <Tooltip label={t.settings.windowsFolderExceptionsRemove} placement="top">
+                                  <button
+                                    type="button"
+                                    aria-label={`${t.settings.windowsFolderExceptionsRemove}: ${item.path}`}
+                                    onClick={() => void handleRemoveFolderException(item.path)}
+                                    className="rounded p-1 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-rose-300"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </Tooltip>
+                              </div>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-          </div>
-          <div data-settings-tab-content="general" hidden={!searchActive && tab !== 'general'} className="space-y-3">
-          {supportsUpdateNotifications && (
-            <button
-              type="button"
-              data-settings-search-unit
-              role="switch"
-              className="flex w-full items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-left text-cyan-400 focus-visible:outline-2 focus-visible:outline-cyan-400"
-              aria-checked={updateNotifications}
-              aria-labelledby="files-update-notifications-title"
-              aria-describedby="files-update-notifications-desc"
-              onClick={() => onUpdateNotificationsChange(!updateNotifications)}
-            >
-              <span className="flex min-w-0 flex-col gap-1">
-                <span id="files-update-notifications-title" className="text-xs font-medium text-neutral-200">{t.about.autoUpdates}</span>
-                <span id="files-update-notifications-desc" className="text-[11px] text-neutral-400">{t.about.autoUpdatesHint}</span>
-              </span>
-              <span aria-hidden="true" className={`cyberfiles-about-switch ${updateNotifications ? 'is-on' : ''}`} />
-            </button>
-          )}
-          {/* The old card here was a paragraph listing every preference; it said nothing a user
-              could act on. The space now holds the action the list was standing in for. */}
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.welcomeGuideTitle}</div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-              <p className="min-w-0">{t.settings.welcomeGuideDescription}</p>
-              <button
-                type="button"
-                data-settings-welcome-guide
-                onClick={onShowOnboarding}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 py-1.5 text-[11px] text-neutral-200 transition-colors hover:border-cyan-700 hover:text-cyan-200"
-              >
-                {t.settings.showOnboarding}
-              </button>
+                  )}
+                </SettingsToggleCard>
+
+                <SettingsToggleCard
+                  label={t.settings.windowsWinEHandler}
+                  description={t.settings.windowsWinEHandlerDescription}
+                  checked={winEHandler === 'on'}
+                  disabled={winEHandlerBusy || (winEHandler !== 'on' && winEHandler !== 'off')}
+                  onChange={enabled => void handleWinEHandlerChange(enabled)}
+                >
+                  {winEHandler === 'unavailable' && <SettingsMessage>{t.settings.windowsFolderHandlerUnavailable}</SettingsMessage>}
+                  {winEHandler === 'needsRestore' && (
+                    <div className="mt-1 space-y-1 pl-6">
+                      <p role="status">{t.settings.windowsWinEHandlerNeedsRestore}</p>
+                      <button type="button" className="font-medium text-cyan-400 underline disabled:opacity-50" disabled={winEHandlerBusy} onClick={() => void handleWinEHandlerChange(false)}>
+                        {t.settings.windowsWinEHandlerRestore}
+                      </button>
+                    </div>
+                  )}
+                  {winEHandlerError && (
+                    <SettingsMessage tone="error">
+                      {winEHandlerError === 'read' ? t.settings.systemIntegrationUnavailable : t.settings.systemIntegrationSaveError}
+                    </SettingsMessage>
+                  )}
+                  {winEHandler === 'on' && (
+                    <div className="mt-3 border-t border-neutral-800/80 pt-3 pl-6">
+                      <div className="font-medium text-neutral-200">{t.settings.windowsWinEOpenBehaviorLabel}</div>
+                      <SettingsPillGroup
+                        className="mt-2"
+                        name="win-e-open-behavior"
+                        legend={t.settings.windowsWinEOpenBehaviorLabel}
+                        value={winEOpenBehavior}
+                        onChange={value => {
+                          setWinEOpenBehavior(value);
+                          writeWinEOpenBehavior(value);
+                        }}
+                        options={[
+                          { value: 'focus' as const, label: t.settings.windowsWinEOpenBehaviorFocus },
+                          { value: 'new-tab-this-pc' as const, label: t.settings.windowsWinEOpenBehaviorNewTabThisPc },
+                          { value: 'new-tab-default' as const, label: t.settings.windowsWinEOpenBehaviorNewTabDefault },
+                        ]}
+                      />
+                    </div>
+                  )}
+                </SettingsToggleCard>
+              </SettingsGroup>
             </div>
-          </div>
-          <div data-settings-search-unit className="border-t border-neutral-800 pt-4">
-            <div data-settings-group-label className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-300">{t.settings.resetSection}</div>
-            <div data-settings-search-unit className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400">
-              <p className="min-w-0">{t.settings.resetDescription}</p>
-              <button
-                type="button"
-                onClick={() => setResetDialogOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rose-900/70 px-2.5 py-1.5 text-[11px] text-rose-300 transition-colors hover:bg-rose-950/40"
-              >
-                <RotateCcw className="h-3 w-3" />
-                {t.settings.resetAction}
-              </button>
-            </div>
-          </div>
-          </div>
           </div>
         </div>
 
