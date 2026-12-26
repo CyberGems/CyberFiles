@@ -1206,13 +1206,13 @@ export function SettingsModal({
                       className="mt-1.5 block truncate font-medium text-neutral-100"
                       style={{ fontSize: `calc(11.5px * ${listerTextScaleFactor(option.id)})` }}
                     >
-                      informe-proyecto-2026.pdf
+                      {t.settings.listerTextSizeSampleName}
                     </span>
                     <span
                       className="block truncate font-sans text-neutral-400"
                       style={{ fontSize: `calc(10.5px * ${listerTextScaleFactor(option.id)})` }}
                     >
-                      PDF · 2,4 MB
+                      {t.settings.listerTextSizeSampleMeta}
                     </span>
                   </button>
                 </Tooltip>

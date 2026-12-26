@@ -610,7 +610,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ item, dateFormat, onCl
                 {item.isFolder ? (
                   <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.type}:</span><span className="text-right text-neutral-200">{t.preview.folder}</span></div>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.fileSize}:</span><span className="text-right text-neutral-200">{formatFileSize(item.size)} ({item.size.toLocaleString()} bytes)</span></div>
+                  <div className="flex items-center justify-between gap-3 text-neutral-400"><span>{t.preview.fileSize}:</span><span className="text-right text-neutral-200">{formatFileSize(item.size)} ({item.size.toLocaleString()} {t.preview.bytes})</span></div>
                 )}
                 {item.isFolder && folderContent?.itemId === item.id && folderContent.status === 'done' && folderContent.summary && (
                   <div className="space-y-1.5 rounded-lg border border-cyan-400/20 bg-cyan-950/20 p-2.5">
