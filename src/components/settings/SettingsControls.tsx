@@ -1,5 +1,5 @@
-import { useId, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 
 export const SETTINGS_CARD_CLASS = 'rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-xs leading-relaxed text-neutral-400';
 
@@ -25,16 +25,60 @@ interface SettingsGroupProps {
   children: ReactNode;
   className?: string;
   first?: boolean;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  forceOpen?: boolean;
 }
 
-export function SettingsGroup({ label, description, children, className = '', first = false }: SettingsGroupProps) {
+export function SettingsGroup({
+  label,
+  description,
+  children,
+  className = '',
+  first = false,
+  collapsible = false,
+  defaultOpen = true,
+  open: controlledOpen,
+  onOpenChange,
+  forceOpen = false,
+}: SettingsGroupProps) {
+  const contentId = useId();
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const expanded = forceOpen || open;
+  const showToggle = collapsible && !forceOpen;
+
+  const toggle = () => {
+    if (!showToggle) return;
+    const next = !open;
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
+
   return (
     <section className={`${first ? '' : 'border-t border-neutral-800 pt-4'} ${className}`.trim()}>
-      <h4 data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{label}</h4>
+      {showToggle ? (
+        <h4 data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            onClick={toggle}
+            className="flex w-full items-center justify-between gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50"
+          >
+            <span>{label}</span>
+            <ChevronDown className={`h-3.5 w-3.5 flex-shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} aria-hidden="true" />
+          </button>
+        </h4>
+      ) : (
+        <h4 data-settings-group-label className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{label}</h4>
+      )}
       {description && (
         <p className="mb-3 mt-1 text-xs leading-relaxed text-neutral-400">{description}</p>
       )}
-      <div className={`${description ? '' : 'mt-2 '}space-y-2`}>{children}</div>
+      <div id={contentId} hidden={!expanded} className={`${description ? '' : 'mt-2 '}space-y-2`}>{children}</div>
     </section>
   );
 }
