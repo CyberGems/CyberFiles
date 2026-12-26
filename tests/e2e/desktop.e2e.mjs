@@ -729,6 +729,7 @@ async function checkSettingsPanel(session) {
   const { webdriver } = session;
   // Start from English so the copy assertions are stable after the Help checks.
   await reloadMainInLanguage(session, 'en');
+  await webdriver.execute(`localStorage.removeItem('cyberfiles_settings_group_open_v1');`);
 
   await retryStale(async () => {
     const button = await webdriver.findElement('header.cyberfiles-title-bar button[aria-label="Open settings"]');
@@ -772,6 +773,26 @@ async function checkSettingsPanel(session) {
     fail(`Appearance groups did not render with the expected collapsed defaults: ${JSON.stringify(groupState)}`);
   }
 
+  await webdriver.execute(`document.getElementById('settings-tab-navigation')?.click();`);
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return !panel?.querySelector('[data-settings-tab-content="navigation"]')?.hidden
+      && document.getElementById('settings-tab-navigation')?.getAttribute('aria-selected') === 'true';
+  `), { label: 'the Navigation tab to become active' });
+  const navigationGroups = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return [...panel.querySelectorAll('[data-settings-tab-content="navigation"] [data-settings-group-label]')].map(heading => {
+      const toggle = heading.querySelector('button[aria-controls]');
+      return { label: heading.textContent.trim(), expanded: toggle?.getAttribute('aria-expanded') ?? null };
+    });
+  `);
+  const navigationCollapsed = navigationGroups.filter(group => group.expanded === 'false').map(group => group.label);
+  if (navigationGroups.length !== 2
+    || !navigationCollapsed.includes('File list interaction')
+    || !navigationGroups.some(group => group.label === 'Tabs and navigation' && group.expanded === 'true')) {
+    fail(`Navigation groups did not render with the expected collapsed defaults: ${JSON.stringify(navigationGroups)}`);
+  }
+
   await webdriver.execute(`document.getElementById('settings-tab-system')?.click();`);
   await waitFor(() => webdriver.execute(`
     const panel = document.querySelector('.cyberfiles-settings-panel');
@@ -780,6 +801,17 @@ async function checkSettingsPanel(session) {
     return Boolean(system && !system.hidden && labels.includes('Windows integration'))
       && document.getElementById('settings-tab-system')?.getAttribute('aria-selected') === 'true';
   `), { label: 'the System tab and its Windows integration group' });
+  const systemGroups = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return [...panel.querySelectorAll('[data-settings-tab-content="system"] [data-settings-group-label]')].map(heading => {
+      const toggle = heading.querySelector('button[aria-controls]');
+      return { label: heading.textContent.trim(), expanded: toggle?.getAttribute('aria-expanded') ?? null };
+    });
+  `);
+  const systemCollapsed = systemGroups.filter(group => group.expanded === 'false').map(group => group.label);
+  if (systemGroups.length !== 3 || !systemCollapsed.includes('Windows integration')) {
+    fail(`System groups did not render with the expected collapsed defaults: ${JSON.stringify(systemGroups)}`);
+  }
 
   await webdriver.execute(`document.getElementById('settings-tab-appearance')?.click();`);
   await waitFor(() => webdriver.execute(`
@@ -883,7 +915,51 @@ async function checkSettingsPanel(session) {
     timeoutMs: 8_000,
     label: 'Settings to close after Escape',
   });
-  log(`Settings panel: 6 tabs, search, collapsible groups and color picker Escape verified (picker ${picker.rect.left},${picker.rect.top}..${picker.rect.right},${picker.rect.bottom})`);
+
+  await retryStale(async () => {
+    const button = await webdriver.findElement('header.cyberfiles-title-bar button[aria-label="Open settings"]');
+    await clickElement(session, button);
+  }, { label: 'reopening Settings' });
+  await waitFor(() => webdriver.execute(`return Boolean(document.querySelector('.cyberfiles-settings-panel'));`), {
+    label: 'the reopened Settings panel',
+  });
+  await webdriver.execute(`document.getElementById('settings-tab-appearance')?.click();`);
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    return !panel?.querySelector('[data-settings-tab-content="appearance"]')?.hidden
+      && document.getElementById('settings-tab-appearance')?.getAttribute('aria-selected') === 'true';
+  `), { label: 'the reopened Appearance tab' });
+  const persistedState = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const heading = [...panel.querySelectorAll('[data-settings-tab-content="appearance"] [data-settings-group-label]')]
+      .find(node => node.textContent.trim() === 'File list appearance');
+    return heading?.querySelector('button[aria-controls]')?.getAttribute('aria-expanded') ?? null;
+  `);
+  if (persistedState !== 'true') {
+    fail(`the expanded Appearance group was not remembered after reopening Settings: ${persistedState}`);
+  }
+  const collapsedAgain = await webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const heading = [...panel.querySelectorAll('[data-settings-tab-content="appearance"] [data-settings-group-label]')]
+      .find(node => node.textContent.trim() === 'File list appearance');
+    const toggle = heading?.querySelector('button[aria-controls]');
+    if (!toggle) return false;
+    toggle.click();
+    return true;
+  `);
+  if (!collapsedAgain) fail('the persisted Appearance group could not be collapsed again');
+  await waitFor(() => webdriver.execute(`
+    const panel = document.querySelector('.cyberfiles-settings-panel');
+    const heading = [...panel.querySelectorAll('[data-settings-tab-content="appearance"] [data-settings-group-label]')]
+      .find(node => node.textContent.trim() === 'File list appearance');
+    return heading?.querySelector('button[aria-controls]')?.getAttribute('aria-expanded') === 'false';
+  `), { timeoutMs: 5_000, label: 'the persisted Appearance group to collapse again' });
+  await pressKey(session, KEYS.Escape);
+  await waitFor(() => webdriver.execute(`return !document.querySelector('.cyberfiles-settings-panel');`), {
+    timeoutMs: 8_000,
+    label: 'Settings to close after the persistence check',
+  });
+  log(`Settings panel: 6 tabs, grouped defaults, search, persisted collapse state and color picker Escape verified (picker ${picker.rect.left},${picker.rect.top}..${picker.rect.right},${picker.rect.bottom})`);
 }
 
 async function clickFileRow(session, name) {
