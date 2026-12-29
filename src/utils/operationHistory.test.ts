@@ -7,6 +7,7 @@ import {
   hasPartialFailures,
   isRetryableHistoryOperation,
   isRetryableTransferOperation,
+  transferRetrySources,
   matchesOperationDateFilter,
   pruneTransferOperations,
   readTransferHistory,
@@ -17,6 +18,21 @@ import {
   writeUnreviewedOperationCounts,
 } from './operationHistory';
 import type { TransferOperationView } from '../components/FileOperationModal';
+
+test('retry skips completed transfers and retains the unprocessed tail on cancellation', () => {
+  const batch = {
+    ...operation(1, 'failed'),
+    sourcePaths: ['a', 'b', 'c', 'd'],
+    completedPaths: ['out/a', 'out/c'],
+    failures: [{ path: 'b', error: 'locked' }, { path: 'outside', error: 'other' }],
+  };
+  assert.deepEqual(transferRetrySources(batch), ['b']);
+  assert.deepEqual(transferRetrySources({ ...batch, kind: 'compress' }), batch.sourcePaths);
+  assert.deepEqual(transferRetrySources({
+    ...batch, kind: 'move', status: 'cancelled', completedPaths: ['out/a'],
+    failures: [{ path: 'b', error: 'TRANSFER_CANCELLED' }],
+  }), ['b', 'c', 'd']);
+});
 
 function installWindow(initial?: Record<string, string>) {
   const values = new Map<string, string>(Object.entries(initial ?? {}));

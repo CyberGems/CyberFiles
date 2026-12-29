@@ -17,6 +17,20 @@ export function isTerminalTransferStatus(status: TransferStatus): boolean {
   return TERMINAL_STATUSES.has(status);
 }
 
+// Failure details may point to an output archive or a nested entry. Only
+// replay original inputs, never arbitrary paths from an error message.
+export function transferRetrySources(operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'failures' | 'status' | 'completedPaths'>): string[] {
+  const { kind, sourcePaths, failures, status, completedPaths } = operation;
+  if ((kind !== 'copy' && kind !== 'move') || !failures?.length || !completedPaths?.length) return sourcePaths;
+  const failed = new Set(failures.map(item => item.path));
+  // A cancelled batch only reports the first interrupted item. The rest
+  // of the ordered input was never processed.
+  const interrupted = status === 'cancelled'
+    ? sourcePaths.findIndex(path => failures.some(item => item.path === path && item.error.includes('TRANSFER_CANCELLED')))
+    : -1;
+  return sourcePaths.filter((path, index) => failed.has(path) || (interrupted >= 0 && index >= interrupted));
+}
+
 /* The queue can only run archives and filesystem transfers, and delete/recycle
    replay through performDelete. The other kinds can only be retried when the
    operation kept the metadata needed to repeat the failed work. */
