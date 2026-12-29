@@ -13,6 +13,7 @@ import {
   readTransferHistory,
   readUnreviewedOperationCounts,
   selectRetryableHistoryOperations,
+  serializeTransferCheckpoint,
   serializeTransferHistory,
   writeTransferHistorySnapshot,
   writeUnreviewedOperationCounts,
@@ -32,6 +33,27 @@ test('retry skips completed transfers and retains the unprocessed tail on cancel
     ...batch, kind: 'move', status: 'cancelled', completedPaths: ['out/a'],
     failures: [{ path: 'b', error: 'TRANSFER_CANCELLED' }],
   }), ['b', 'c', 'd']);
+});
+
+test('restart retains interrupted work without replaying it or including transient state', () => {
+  const env = installWindow();
+  try {
+    for (const status of ['running', 'paused', 'cancelling'] as const) {
+      const active = { ...operation(3, status), kind: 'move' as const, clipboardSequence: 45 };
+      const snapshot = serializeTransferCheckpoint([operation(1), active, operation(4, 'queued')]);
+      assert.equal(snapshot, serializeTransferCheckpoint([operation(1), { ...active, bytesCopied: 90 }]));
+      writeTransferHistorySnapshot(snapshot);
+      const recovered = readTransferHistory();
+      assert.equal(recovered.length, 2);
+      assert.equal(recovered[1].status, 'failed');
+      assert.equal(recovered[1].error, 'TRANSFER_INTERRUPTED');
+      assert.equal(recovered[1].clipboardSequence, undefined);
+      assert.equal(isRetryableHistoryOperation(recovered[1]), false);
+      assert.deepEqual(selectRetryableHistoryOperations(recovered), []);
+      writeTransferHistorySnapshot(serializeTransferCheckpoint([operation(1), operation(3)]));
+      assert.equal(readTransferHistory()[1].status, 'completed');
+    }
+  } finally { env.restore(); }
 });
 
 function installWindow(initial?: Record<string, string>) {

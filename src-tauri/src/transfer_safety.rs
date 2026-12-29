@@ -5,6 +5,71 @@ use std::{
     time::SystemTime,
 };
 
+// Index complete paths before filtering, so a parent selected after its
+// children still wins without repeatedly scanning the whole selection.
+pub(super) fn selection_roots(items: Vec<(String, PathBuf)>) -> Vec<(String, PathBuf)> {
+    let mut selected = std::collections::HashMap::with_capacity(items.len());
+    let keys: Vec<_> = items
+        .iter()
+        .enumerate()
+        .map(|(i, (_, path))| {
+            let key = PathBuf::from(super::display_path(path).to_lowercase());
+            selected.entry(key.clone()).or_insert(i);
+            key
+        })
+        .collect();
+    items
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, item)| {
+            let key = &keys[i];
+            (selected[key] == i
+                && !key
+                    .ancestors()
+                    .skip(1)
+                    .any(|parent| selected.contains_key(parent)))
+            .then_some(item)
+        })
+        .collect()
+}
+
+// Never return Interrupted for user cancellation: io::copy and write_all
+// automatically retry that error, which would spin forever on a cancelled job.
+pub(super) fn check_archive_write(control: &super::TransferJobControl) -> io::Result<()> {
+    super::wait_for_transfer_job(control).map_err(io::Error::other)
+}
+
+pub(super) fn copy_bytes(
+    input: &mut impl io::Read,
+    output: &mut impl io::Write,
+    buffer: &mut [u8],
+    expected: u64,
+    mut progress: impl FnMut(u64) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut total = 0u64;
+    loop {
+        progress(0)?;
+        let count = match input.read(buffer) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e.to_string()),
+        };
+        total = total.saturating_add(count as u64);
+        if total > expected {
+            return Err("TRANSFER_SOURCE_CHANGED".into());
+        }
+        output
+            .write_all(&buffer[..count])
+            .map_err(|e| e.to_string())?;
+        progress(count as u64)?;
+    }
+    if total != expected {
+        return Err("TRANSFER_SOURCE_CHANGED".into());
+    }
+    output.flush().map_err(|e| e.to_string())
+}
+
 pub(super) fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
@@ -67,6 +132,7 @@ impl Drop for Stage {
 
 pub(super) fn staged_copy(
     requested: &Path,
+    mut checkpoint: impl FnMut() -> Result<(), String>,
     exact: bool,
     copy: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
@@ -91,7 +157,21 @@ pub(super) fn staged_copy(
     };
     let payload = stage.0.join("data");
     copy(&payload)?;
-    publish(&payload, requested, exact).map_err(|e| describe(e, exact))
+    // Scanners may briefly hold a just-written child open without delete
+    // sharing. Keep the finished stage while retrying only the final rename.
+    let mut delays = [30, 60, 120, 240, 480, 960].into_iter();
+    loop {
+        checkpoint()?;
+        match publish(&payload, requested, exact) {
+            Err(error) if matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
+                let Some(delay) = delays.next() else {
+                    return Err(error.to_string());
+                };
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+            }
+            result => return result.map_err(|e| describe(e, exact)),
+        }
+    }
 }
 
 // A new file arriving during a move must prevent folder removal, not be deleted.
@@ -108,7 +188,37 @@ impl Originals {
         Ok(())
     }
     pub(super) fn remove(self) -> Result<(), String> {
+        self.remove_checked(None)
+    }
+
+    pub(super) fn remove_after_publish(
+        self,
+        source: &Path,
+        published: &Path,
+    ) -> Result<(), String> {
+        self.remove_checked(Some((source, published)))
+    }
+
+    fn remove_checked(self, local: Option<(&Path, &Path)>) -> Result<(), String> {
         for (path, expected) in self.0.into_iter().rev() {
+            // Removable media can vanish after the rename but before cleanup.
+            if let Some((source, published)) = local {
+                let relative = path.strip_prefix(source).map_err(|e| e.to_string())?;
+                let dest = if relative.as_os_str().is_empty() {
+                    published.to_owned()
+                } else {
+                    published.join(relative)
+                };
+                let copy = fs::symlink_metadata(&dest).map_err(|e| e.to_string())?;
+                if super::archive_metadata_is_link_like(&copy)
+                    || match expected {
+                        Some((len, _)) => !copy.is_file() || copy.len() != len,
+                        None => !copy.is_dir(),
+                    }
+                {
+                    return Err("TRANSFER_DESTINATION_CHANGED".into());
+                }
+            }
             let m = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
             if super::archive_metadata_is_link_like(&m) {
                 return Err(io::ErrorKind::InvalidData.to_string());
@@ -149,6 +259,266 @@ pub(super) fn extracted_roots(files: &[PathBuf], directories: &[PathBuf]) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_selection_preserves_order_and_collapses_nested_paths() {
+        let mut items: Vec<_> = (0..100_001)
+            .map(|i| (i.to_string(), PathBuf::from(format!(r"C:\data\entry-{i}"))))
+            .collect();
+        items.push(("dup".into(), PathBuf::from(r"C:\DATA\entry-9")));
+        items.push(("child".into(), PathBuf::from(r"C:\other\folder\x")));
+        items.push(("parent".into(), PathBuf::from(r"C:\other")));
+        let roots = selection_roots(items);
+        assert_eq!(roots.len(), 100_002);
+        assert_eq!(roots[9].0, "9");
+        assert_eq!(roots.last().unwrap().0, "parent");
+    }
+
+    #[test]
+    fn failed_writes_and_interrupted_reads_never_publish_partial_files() {
+        struct Fault<'a> {
+            file: &'a mut fs::File,
+            code: i32,
+            written: bool,
+        }
+        impl io::Write for Fault<'_> {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                if self.written && self.code != 0 {
+                    return Err(io::Error::from_raw_os_error(self.code));
+                }
+                self.written = true;
+                self.file.write(&buf[..buf.len().min(3)])
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::Error::from_raw_os_error(112))
+            }
+        }
+        let root = scratch();
+        let dest = root.0.join("out");
+        fs::write(&dest, b"keep").unwrap();
+        // ERROR_DISK_FULL, ERROR_NETNAME_DELETED, ERROR_DEVICE_NOT_CONNECTED, delayed flush.
+        for code in [112, 64, 1167, 0] {
+            let error = staged_copy(&dest, false, |stage| {
+                let mut file = fs::File::create_new(stage).unwrap();
+                let mut output = Fault {
+                    file: &mut file,
+                    code,
+                    written: false,
+                };
+                copy_bytes(
+                    &mut &b"payload"[..],
+                    &mut output,
+                    &mut [0; 4],
+                    7,
+                    |_| Ok(()),
+                )
+            })
+            .unwrap_err();
+            assert_eq!(
+                error,
+                io::Error::from_raw_os_error(if code == 0 { 112 } else { code }).to_string()
+            );
+            assert_eq!(fs::read(&dest).unwrap(), b"keep");
+            assert_eq!(fs::read_dir(&root.0).unwrap().count(), 1);
+        }
+        for expected in [2, 9] {
+            assert_eq!(
+                copy_bytes(
+                    &mut &b"data"[..],
+                    &mut Vec::new(),
+                    &mut [0; 3],
+                    expected,
+                    |_| Ok(())
+                )
+                .unwrap_err(),
+                "TRANSFER_SOURCE_CHANGED"
+            );
+        }
+    }
+
+    #[test]
+    fn archive_cancel_is_not_a_retryable_io_interruption() {
+        let control = crate::TransferJobControl {
+            state: std::sync::Mutex::new(crate::TransferJobState {
+                paused: true,
+                cancelled: true,
+            }),
+            changed: std::sync::Condvar::new(),
+        };
+        let error = check_archive_write(&control).unwrap_err();
+        assert_ne!(error.kind(), io::ErrorKind::Interrupted);
+        assert_eq!(error.to_string(), crate::TRANSFER_CANCELLED_ERROR);
+    }
+
+    #[test]
+    fn missing_or_incomplete_destination_preserves_move_source() {
+        let root = scratch();
+        let file = root.0.join("original");
+        let dest = root.0.join("published");
+        fs::write(&file, b"keep").unwrap();
+        for state in ["missing", "short", "complete"] {
+            let mut entries = Originals::default();
+            entries
+                .record(&file, &fs::metadata(&file).unwrap())
+                .unwrap();
+            if state == "short" {
+                fs::write(&dest, b"x").unwrap();
+            }
+            if state == "complete" {
+                fs::copy(&file, &dest).unwrap();
+            }
+            assert_eq!(
+                entries.remove_after_publish(&file, &dest).is_ok(),
+                state == "complete"
+            );
+            assert_eq!(file.exists(), state != "complete");
+        }
+    }
+
+    #[test]
+    fn abrupt_exit_keeps_partial_data_isolated_and_allows_fresh_copy() {
+        const FIXTURE: &str = "CYBERFILES_TEST_CRASH_STAGE";
+        if let Some(dir) = std::env::var_os(FIXTURE) {
+            let dest = PathBuf::from(dir).join("result.bin");
+            let _ = staged_copy(&dest, false, |stage| {
+                fs::write(stage, b"partial").unwrap();
+                // Simulate process loss before publication, without unwinding Drop.
+                std::process::exit(37);
+            });
+            panic!("child did not enter the staging area");
+        }
+        let root = scratch();
+        let source = root.0.join("original");
+        fs::write(&source, b"complete").unwrap();
+        let status=std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","transfer_safety::tests::abrupt_exit_keeps_partial_data_isolated_and_allows_fresh_copy"])
+            .env(FIXTURE,&root.0).status().unwrap();
+        assert_eq!(status.code(), Some(37));
+        let dest = root.0.join("result.bin");
+        assert!(!dest.exists());
+        let result = staged_copy(&dest, false, |stage| {
+            fs::copy(&source, stage)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+        .unwrap();
+        assert_eq!(result, dest);
+        assert_eq!(fs::read(source).unwrap(), b"complete");
+        assert_eq!(fs::read(dest).unwrap(), b"complete");
+    }
+
+    #[test]
+    fn transient_reads_are_retried_but_disconnection_and_cancellation_stop_copying() {
+        struct Reader(u8);
+        impl io::Read for Reader {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                self.0 += 1;
+                match self.0 {
+                    1 => Err(io::ErrorKind::Interrupted.into()),
+                    2 => {
+                        buf[0] = 42;
+                        Ok(1)
+                    }
+                    _ => Err(io::Error::from_raw_os_error(1167)),
+                }
+            }
+        }
+        let mut out = Vec::new();
+        let err = copy_bytes(&mut Reader(0), &mut out, &mut [0; 4], 3, |_| Ok(())).unwrap_err();
+        assert_eq!(out, vec![42]);
+        assert_eq!(err, io::Error::from_raw_os_error(1167).to_string());
+        let mut written = 0;
+        let err = copy_bytes(
+            &mut &b"data"[..],
+            &mut Vec::new(),
+            &mut [0; 2],
+            4,
+            |count| {
+                if written > 0 {
+                    return Err(crate::TRANSFER_CANCELLED_ERROR.into());
+                }
+                written += count;
+                Ok(())
+            },
+        )
+        .unwrap_err();
+        assert_eq!(written, 2);
+        assert_eq!(err, crate::TRANSFER_CANCELLED_ERROR);
+    }
+
+    #[test]
+    fn a_short_windows_lock_does_not_discard_the_completed_stage() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = scratch();
+        let dest = root.0.join("output");
+        let mut unlock = None;
+        let result = staged_copy(&dest, false, |stage| {
+            fs::create_dir(stage).unwrap();
+            let file = stage.join("file");
+            fs::write(&file, b"complete").unwrap();
+            let lock = fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&file)
+                .unwrap();
+            let error = rename_exclusive(stage, &dest).unwrap_err();
+            assert!(matches!(error.raw_os_error(), Some(5 | 32 | 33)), "{error}");
+            eprintln!("Blocked directory rename: {error}");
+            unlock = Some(std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                drop(lock);
+            }));
+            Ok(())
+        })
+        .unwrap();
+        unlock.unwrap().join().unwrap();
+        assert_eq!(fs::read(result.join("file")).unwrap(), b"complete");
+    }
+
+    #[test]
+    fn cancellation_during_publish_backoff_never_commits_the_stage() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = scratch();
+        let dest = root.0.join("cancelled");
+        let lock = std::cell::RefCell::new(None);
+        let mut attempts = 0;
+        let error = super::staged_copy(
+            &dest,
+            || {
+                attempts += 1;
+                if attempts == 1 {
+                    return Ok(());
+                }
+                drop(lock.take());
+                Err(crate::TRANSFER_CANCELLED_ERROR.to_owned())
+            },
+            false,
+            |stage| {
+                fs::write(stage, b"data").unwrap();
+                lock.replace(Some(
+                    fs::OpenOptions::new()
+                        .read(true)
+                        .share_mode(0)
+                        .open(stage)
+                        .unwrap(),
+                ));
+                Ok(())
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error, crate::TRANSFER_CANCELLED_ERROR);
+        assert_eq!(attempts, 2);
+        assert_eq!(fs::read_dir(&root.0).unwrap().count(), 0);
+    }
+
+    fn staged_copy(
+        dest: &Path,
+        exact: bool,
+        copy: impl FnOnce(&Path) -> Result<(), String>,
+    ) -> Result<PathBuf, String> {
+        super::staged_copy(dest, || Ok(()), exact, copy)
+    }
+
     fn scratch() -> Stage {
         static ID: AtomicU64 = AtomicU64::new(0);
         let dir = std::env::temp_dir().join(format!(

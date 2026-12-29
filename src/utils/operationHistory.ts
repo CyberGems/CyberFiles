@@ -25,16 +25,18 @@ export function transferRetrySources(operation: Pick<TransferOperationView, 'kin
   const failed = new Set(failures.map(item => item.path));
   // A cancelled batch only reports the first interrupted item. The rest
   // of the ordered input was never processed.
-  const interrupted = status === 'cancelled'
-    ? sourcePaths.findIndex(path => failures.some(item => item.path === path && item.error.includes('TRANSFER_CANCELLED')))
-    : -1;
+  const cancelled = status === 'cancelled'
+    ? new Set(failures.filter(item => item.error.includes('TRANSFER_CANCELLED')).map(item => item.path))
+    : undefined;
+  const interrupted = cancelled ? sourcePaths.findIndex(path => cancelled.has(path)) : -1;
   return sourcePaths.filter((path, index) => failed.has(path) || (interrupted >= 0 && index >= interrupted));
 }
 
 /* The queue can only run archives and filesystem transfers, and delete/recycle
    replay through performDelete. The other kinds can only be retried when the
    operation kept the metadata needed to repeat the failed work. */
-export function isRetryableTransferOperation(operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'retry'>): boolean {
+export function isRetryableTransferOperation(operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'retry' | 'error'>): boolean {
+  if (operation.error === 'TRANSFER_INTERRUPTED') return false;
   const retry = operation.retry;
   switch (operation.kind) {
     case 'copy':
@@ -64,7 +66,7 @@ export function isRetryableTransferOperation(operation: Pick<TransferOperationVi
 /* History entries are only retryable once they finished with a failure,
    cancellation, or partial failure; completed work has nothing to replay. */
 export function isRetryableHistoryOperation(
-  operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'retry' | 'status' | 'failures'>,
+  operation: Pick<TransferOperationView, 'kind' | 'sourcePaths' | 'retry' | 'status' | 'failures' | 'error'>,
 ): boolean {
   if (operation.status !== 'failed' && operation.status !== 'cancelled'
     && !(operation.failures && operation.failures.length > 0)) {
@@ -323,6 +325,23 @@ export function serializeTransferHistory(operations: TransferOperationView[]): s
     ? terminal.slice(terminal.length - MAX_OPERATION_HISTORY_ENTRIES)
     : terminal;
   return JSON.stringify(bounded);
+}
+
+// Persist a small, non-replayable record until the native job reports its
+// final result. Never resume a possibly partially completed move on startup.
+export function serializeTransferCheckpoint(operations: TransferOperationView[]): string {
+  const active = operations.find(item =>
+    (item.status === 'running' || item.status === 'paused' || item.status === 'cancelling')
+    && ['copy', 'move', 'extract', 'compress'].includes(item.kind));
+  if (!active) return serializeTransferHistory(operations);
+  const checkpoint: TransferOperationView = {
+    jobId: active.jobId, kind: active.kind, startedAt: active.startedAt, finishedAt: null,
+    targetPath: active.targetPath, sourcePaths: active.sourcePaths.slice(0, 1),
+    phase: 'scanning', currentItem: '', currentFileBytes: 0, currentFileTotal: 0,
+    bytesCopied: 0, totalBytes: 0, itemsCompleted: 0, totalItems: active.sourcePaths.length,
+    status: 'failed', error: 'TRANSFER_INTERRUPTED',
+  };
+  return serializeTransferHistory([...operations, checkpoint]);
 }
 
 export function readTransferHistory(): TransferOperationView[] {

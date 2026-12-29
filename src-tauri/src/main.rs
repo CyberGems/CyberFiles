@@ -1613,27 +1613,22 @@ fn copy_path_with_progress(
                 .create_new(true)
                 .open(&destination)
                 .map_err(|error| error.to_string())?;
-            loop {
-                wait_for_transfer_job(control)?;
-                let count = input.read(buffer).map_err(|error| error.to_string())?;
+            transfer_safety::copy_bytes(&mut input, &mut output, buffer, metadata.len(), |count| {
                 if count == 0 {
-                    break;
+                    return wait_for_transfer_job(control);
                 }
-                output
-                    .write_all(&buffer[..count])
-                    .map_err(|error| error.to_string())?;
-                tracker.bytes_copied = tracker.bytes_copied.saturating_add(count as u64);
-                tracker.current_file_bytes = tracker.current_file_bytes.saturating_add(count as u64);
+                tracker.bytes_copied = tracker.bytes_copied.saturating_add(count);
+                tracker.current_file_bytes = tracker.current_file_bytes.saturating_add(count);
                 tracker.emit(false);
-            }
-            if tracker.current_file_bytes != metadata.len() {
-                return Err(io::ErrorKind::InvalidData.to_string());
+                Ok(())
+            })?;
+            if input.metadata().and_then(|m| m.modified()).map_err(|e| e.to_string())?
+                != metadata.modified().map_err(|e| e.to_string())? {
+                return Err("TRANSFER_SOURCE_CHANGED".into());
             }
             output.set_modified(metadata.modified().map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
-            if originals.is_some() {
-                output.sync_all().map_err(|e| e.to_string())?;
-            }
+            output.sync_all().map_err(|e| e.to_string())?;
             drop(output);
             fs::set_permissions(&destination, metadata.permissions())
                 .map_err(|error| error.to_string())?;
@@ -1983,11 +1978,10 @@ fn transfer_portable_items_with_progress(
                         }
                         Ok(())
                     };
-                    match transfer_safety::staged_copy(&destination, preserve_names, |stage| {
+                    match transfer_safety::staged_copy(&destination, || wait_for_transfer_job(control), preserve_names, |stage| {
                         windows_portable_devices::download_with_snapshot(
                             move_items.then_some(&mut snapshot), &original_path, stage, &mut check_cb,
-                        )?;
-                        wait_for_transfer_job(control)
+                        )
                     }) {
                         Ok(destination) => {
                             if move_items {
@@ -2162,13 +2156,12 @@ fn transfer_native_items_with_progress(
     };
     let mut sources: Vec<(String, PathBuf)> = Vec::new();
     for path in paths {
+        if let Err(error) = wait_for_transfer_job(control) {
+            failures.push(NativeOperationFailure { path, error });
+            return NativeOperationResult { completed_paths: Vec::new(), failures };
+        }
         match canonical_item(&path) {
-            Ok(source) => {
-                if !sources.iter().any(|(_, existing)| same_or_descendant_path(&source, existing)) {
-                    sources.retain(|(_, existing)| !same_or_descendant_path(existing, &source));
-                    sources.push((path, source));
-                }
-            }
+            Ok(source) => sources.push((path, source)),
             Err(error) => failures.push(NativeOperationFailure { path, error }),
         }
     }
@@ -2186,7 +2179,8 @@ fn transfer_native_items_with_progress(
         last_emit: std::time::Instant::now() - std::time::Duration::from_secs(1),
     };
     let mut valid_sources = Vec::new();
-    for (original_path, source) in sources {
+    let mut exact_targets = std::collections::HashSet::new();
+    for (original_path, source) in transfer_safety::selection_roots(sources) {
         if same_or_descendant_path(&target, &source) {
             failures.push(NativeOperationFailure { path: original_path, error: "A folder cannot be transferred inside itself.".to_string() });
             continue;
@@ -2198,7 +2192,7 @@ fn transfer_native_items_with_progress(
         let requested_destination = target.join(name);
         if preserve_names
             && (requested_destination.exists()
-                || valid_sources.iter().any(|(_, _, destination, _, _)| destination == &requested_destination))
+                || !exact_targets.insert(display_path(&requested_destination).to_lowercase()))
         {
             failures.push(NativeOperationFailure {
                 path: original_path,
@@ -2257,13 +2251,12 @@ fn transfer_native_items_with_progress(
                 }
             }
             let mut originals = transfer_safety::Originals::default();
-            let published = transfer_safety::staged_copy(&destination, preserve_names, |stage| {
+            let published = transfer_safety::staged_copy(&destination, || wait_for_transfer_job(control), preserve_names, |stage| {
                 copy_path_with_progress(&source, stage, control, &mut tracker, &mut buffer,
-                    move_items.then_some(&mut originals))?;
-                wait_for_transfer_job(control)
+                    move_items.then_some(&mut originals))
             })?;
             if move_items {
-                transfer_safety::finish_move(originals.remove())?;
+                transfer_safety::finish_move(originals.remove_after_publish(&source, &published))?;
             }
             Ok(published)
         })();
@@ -2406,8 +2399,11 @@ fn create_zip_with_progress(
         };
     }
 
-    let mut roots: Vec<PathBuf> = Vec::new();
+    let mut inputs = Vec::with_capacity(paths.len());
     for path in &paths {
+        if let Err(error) = wait_for_transfer_job(control) {
+            return archive_failure(path, error);
+        }
         let source = match canonical_item(path) {
             Ok(source) => source,
             Err(error) => return NativeOperationResult {
@@ -2415,12 +2411,9 @@ fn create_zip_with_progress(
                 failures: vec![NativeOperationFailure { path: path.clone(), error }],
             },
         };
-        if roots.iter().any(|existing| same_or_descendant_path(&source, existing)) {
-            continue;
-        }
-        roots.retain(|existing| !same_or_descendant_path(existing, &source));
-        roots.push(source);
+        inputs.push((path.clone(), source));
     }
+    let roots: Vec<_> = transfer_safety::selection_roots(inputs).into_iter().map(|(_, path)| path).collect();
     if roots.is_empty() {
         return NativeOperationResult {
             completed_paths: Vec::new(),
@@ -5552,8 +5545,7 @@ struct ArchiveProgressWriter<'a> {
 
 impl Write for ArchiveProgressWriter<'_> {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        wait_for_transfer_job(self.control)
-            .map_err(|error| io::Error::new(io::ErrorKind::Interrupted, error))?;
+        transfer_safety::check_archive_write(self.control)?;
         if self.file_bytes.saturating_add(buffer.len() as u64) > MAX_ARCHIVE_FILE_BYTES
             || self
                 .start_bytes
@@ -5575,7 +5567,7 @@ impl Write for ArchiveProgressWriter<'_> {
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
+        self.file.sync_all()
     }
 }
 
@@ -7859,53 +7851,74 @@ fn show_tray_pin_tip(app: tauri::AppHandle) {
 #[serde(rename_all = "camelCase")]
 struct TrayPinTipStatePayload {
     automatic: bool,
+    language: String,
 }
 
-fn tray_pin_tip_monitor(
-    app: &tauri::AppHandle,
-    window: &tauri::WebviewWindow,
-) -> Option<tauri::Monitor> {
-    use tauri::{Position, Size};
-    let anchor = app
-        .tray_by_id("cyberfiles-tray")
-        .and_then(|tray| tray.rect().ok().flatten())
-        .and_then(|rect| match (rect.position, rect.size) {
-            (Position::Physical(p), Size::Physical(s)) => {
-                Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
-            }
-            (Position::Logical(p), Size::Logical(s)) => Some((
-                (p.x + s.width / 2.0).round() as i32,
-                (p.y + s.height / 2.0).round() as i32,
-            )),
-            _ => None,
-        })
-        .or_else(|| {
-            app.cursor_position()
-                .ok()
-                .map(|p| (p.x.round() as i32, p.y.round() as i32))
-        });
-    anchor
-        .and_then(|(x, y)| app.monitor_from_point(x as f64, y as f64).ok().flatten())
-        .or_else(|| window.current_monitor().ok().flatten())
-        .or_else(|| app.primary_monitor().ok().flatten())
+fn notification_area_center() -> Option<(i32, i32)> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, FindWindowW, GetWindowRect};
+    use std::ptr::null_mut;
+    // The overflow icon can have an empty or stale rectangle. Use the shell's
+    // notification area, independent of the mouse and the main app window.
+    unsafe {
+        let bar = FindWindowW(windows_sys::w!("Shell_TrayWnd"), std::ptr::null());
+        if bar.is_null() {
+            return None;
+        }
+        let tray = FindWindowExW(bar, null_mut(), windows_sys::w!("TrayNotifyWnd"), std::ptr::null());
+        let mut rect = windows_sys::Win32::Foundation::RECT::default();
+        if tray.is_null() || GetWindowRect(tray, &mut rect) == 0
+            || rect.right <= rect.left || rect.bottom <= rect.top {
+            return None;
+        }
+        Some((rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2))
+    }
+}
+
+fn tray_tip_bounds(
+    work: (i32, i32, u32, u32), scale: f64, logical_height: f64, anchor: Option<(i32, i32)>,
+) -> (i32, i32, u32, u32) {
+    let (left, top, width, height) = work;
+    let w = ((380.0 * scale).round() as u32).min(width).max(1);
+    let h = ((logical_height.clamp(120.0, 440.0) * scale).round() as u32).min(height).max(1);
+    let right = left + width.saturating_sub(w) as i32;
+    let bottom = top + height.saturating_sub(h) as i32;
+    let (x, y) = match anchor {
+        Some((x, y)) if x < left || x >= left + width as i32 =>
+            (if x < left { left } else { right }, (y - h as i32 / 2).clamp(top, bottom)),
+        Some((x, y)) => ((x - w as i32 / 2).clamp(left, right), if y < top { top } else { bottom }),
+        None => (right, bottom),
+    };
+    (x, y, w, h)
 }
 
 fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
-    let clamped_h = logical_height.clamp(120.0, 440.0);
-    let logical_w = 380.0;
-    let monitor = tray_pin_tip_monitor(window.app_handle(), window);
-    if let Some(monitor) = monitor {
-        let scale = monitor.scale_factor();
+    let app = window.app_handle();
+    let placement = notification_area_center()
+        .and_then(|(x,y)| app.monitor_from_point(x as f64, y as f64).ok().flatten()
+            .map(|monitor| (monitor, Some((x,y)))))
+        .or_else(|| app.primary_monitor().ok().flatten().map(|monitor| (monitor, None)));
+    if let Some((monitor, anchor)) = placement {
         let area = monitor.work_area();
-        let w_px = (logical_w * scale).round() as i32;
-        let h_px = (clamped_h * scale).round() as i32;
-        /* No extra margin: the card already keeps 12 px of transparent padding
-           inside the window, so the visible edge lands next to the taskbar. */
-        let x = area.position.x + area.size.width as i32 - w_px;
-        let y = area.position.y + area.size.height as i32 - h_px;
-        let _ = window.set_size(PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32));
+        let (x, y, w, h) = tray_tip_bounds(
+            (area.position.x, area.position.y, area.size.width, area.size.height),
+            monitor.scale_factor(), logical_height, anchor,
+        );
         let _ = window.set_position(PhysicalPosition::new(x, y));
+        let _ = window.set_size(PhysicalSize::new(w, h));
+        #[cfg(debug_assertions)]
+        if window.is_visible().unwrap_or(false) || anchor.is_some() {
+            eprintln!("Tray tip: area={anchor:?}, monitor={:?}, work={area:?}, position={:?}, size={:?}",
+                monitor.position(), window.outer_position(), window.outer_size());
+        }
     }
+}
+
+#[test]
+fn tray_tip_respects_notification_monitor_edges_and_dpi() {
+    assert_eq!(tray_tip_bounds((0, 0, 1920, 1040), 1.5, 300.0, Some((1840, 1060))), (1350, 590, 570, 450));
+    assert_eq!(tray_tip_bounds((-1920, 40, 1920, 1040), 1.0, 300.0, Some((-75, 20))), (-380, 40, 380, 300));
+    assert_eq!(tray_tip_bounds((50, 0, 1230, 720), 1.0, 300.0, Some((25, 700))), (50, 420, 380, 300));
+    assert_eq!(tray_tip_bounds((0, 0, 1280, 720), 1.0, 360.0, None), (900, 360, 380, 360));
 }
 
 fn should_show_automatic_tray_pin_tip() -> bool {
@@ -7966,7 +7979,10 @@ fn show_tray_pin_tip_window(app: &tauri::AppHandle, automatic: bool) {
         }
         if let Some(window) = app.get_webview_window("tray_pin_tip") {
             suppress_window_border(&window);
-            let _ = app.emit_to("tray_pin_tip", "tray-pin-tip-state", TrayPinTipStatePayload { automatic });
+            let language = app.try_state::<TrayMenuState>()
+                .and_then(|state| state.language.lock().ok().map(|language| language.clone()))
+                .unwrap_or_else(detect_system_language);
+            let _ = app.emit_to("tray_pin_tip", "tray-pin-tip-state", TrayPinTipStatePayload { automatic, language });
             position_tray_pin_tip(&window, 360.0);
             reveal_tray_pin_tip(&window);
         }

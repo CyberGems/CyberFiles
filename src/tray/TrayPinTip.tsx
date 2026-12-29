@@ -35,12 +35,12 @@ function readTint(): TintId {
   return DEFAULT_TINT;
 }
 
-function readLang(): Language {
+function readLang(fallback = navigator.language): Language {
   try {
-    return resolveLanguage(window.localStorage.getItem('cyberfiles_lang')) as Language;
+    return resolveLanguage(window.localStorage.getItem('cyberfiles_lang') ?? fallback) as Language;
   } catch {
     // Storage may be unavailable
-    return resolveLanguage(null) as Language;
+    return resolveLanguage(fallback) as Language;
   }
 }
 
@@ -64,7 +64,7 @@ export function TrayPinTip() {
     let unlistenState: (() => void) | undefined;
     let unlistenTheme: (() => void) | undefined;
 
-    void listen<{ automatic?: boolean }>('tray-pin-tip-state', (event) => {
+    void listen<{ automatic?: boolean; language?: string }>('tray-pin-tip-state', (event) => {
       if (!active) return;
       if (typeof event.payload?.automatic === 'boolean') {
         setAutomatic(event.payload.automatic);
@@ -72,7 +72,8 @@ export function TrayPinTip() {
       }
       setTheme(readTheme());
       setTint(readTint());
-      setLanguage(readLang());
+      setLanguage(readLang(event.payload?.language));
+      requestAnimationFrame(reportHeight);
     }).then((fn) => {
       if (active) unlistenState = fn;
       else fn();
@@ -100,7 +101,7 @@ export function TrayPinTip() {
       unlistenTheme?.();
       window.removeEventListener('storage', onStorage);
     };
-  }, []);
+  }, [reportHeight]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
