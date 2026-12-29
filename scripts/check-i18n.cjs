@@ -320,6 +320,7 @@ function checkInlineLanguageMaps() {
  */
 const NON_TRANSLATABLE_JSX_TEXT = [
   /^(?:Cyber(?:Files|Gems)?|Files)$/,
+  /^Dev$/,
   /^(?:Ctrl|Alt|Shift)(?:\s*\+\s*(?:Ctrl|Alt|Shift|[A-Z0-9]))+$/,
   /^(?:Esc|Enter|Tab|Backspace|Delete|Del|Home|End|PageUp|PageDown|F(?:[1-9]|1[0-2]))$/,
   /^(?:Aa|ch|\/s|v)$/,
