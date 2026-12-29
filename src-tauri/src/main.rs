@@ -35,6 +35,7 @@ mod windows_folder_handler;
 #[cfg(target_os = "windows")]
 mod windows_notification_area;
 mod windows_outbound_drag;
+mod transfer_safety;
 mod windows_portable_devices;
 mod windows_shell_menu;
 mod windows_thumbnails;
@@ -1548,9 +1549,8 @@ fn count_copy_tree(
             tracker.current_item = entry.file_name().to_string_lossy().to_string();
             let metadata = fs::symlink_metadata(&path).map_err(|error| format!("Cannot inspect {}: {error}", display_path(&path)))?;
             tracker.total_items += 1;
-            if metadata.file_type().is_symlink() {
-                tracker.emit(false);
-                continue;
+            if archive_metadata_is_link_like(&metadata) {
+                return Err("Symbolic links are not followed by file operations.".to_string());
             }
             if metadata.is_dir() {
                 pending.push(path);
@@ -1570,6 +1570,7 @@ fn copy_path_with_progress(
     control: &TransferJobControl,
     tracker: &mut TransferProgressTracker,
     buffer: &mut [u8],
+    mut originals: Option<&mut transfer_safety::Originals>,
 ) -> Result<(), String> {
     /* Explicit work stack: a deeply nested tree must not exhaust the blocking worker's stack. */
     let mut pending = vec![(source.to_path_buf(), destination.to_path_buf())];
@@ -1582,8 +1583,11 @@ fn copy_path_with_progress(
             .unwrap_or_else(|| display_path(&source));
         tracker.current_file_bytes = 0;
         tracker.current_file_total = 0;
-        if metadata.file_type().is_symlink() {
+        if archive_metadata_is_link_like(&metadata) {
             return Err("Symbolic links are not followed by file operations.".to_string());
+        }
+        if let Some(entries) = originals.as_deref_mut() {
+            entries.record(&source, &metadata)?;
         }
         if metadata.is_dir() {
             fs::create_dir(&destination).map_err(|error| error.to_string())?;
@@ -1621,6 +1625,14 @@ fn copy_path_with_progress(
                 tracker.bytes_copied = tracker.bytes_copied.saturating_add(count as u64);
                 tracker.current_file_bytes = tracker.current_file_bytes.saturating_add(count as u64);
                 tracker.emit(false);
+            }
+            if tracker.current_file_bytes != metadata.len() {
+                return Err(io::ErrorKind::InvalidData.to_string());
+            }
+            output.set_modified(metadata.modified().map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            if originals.is_some() {
+                output.sync_all().map_err(|e| e.to_string())?;
             }
             drop(output);
             fs::set_permissions(&destination, metadata.permissions())
@@ -1779,39 +1791,11 @@ fn transfer_portable_items_with_progress(
                 reserved_names.insert(candidate.to_ascii_lowercase());
                 candidate
             } else {
-                let target_dir = local_target.as_ref().expect("local target");
-                let requested = target_dir.join(&src_name);
-                if preserve_names
-                    && (requested.exists() || reserved_names.contains(&src_name.to_ascii_lowercase()))
-                {
-                    failures.push(NativeOperationFailure {
-                        path,
-                        error: "UNDO_DESTINATION_CONFLICT".to_string(),
-                    });
+                if let Err(error) = validate_child_name(&src_name) {
+                    failures.push(NativeOperationFailure { path, error });
                     continue;
                 }
-                let mut dest = if preserve_names {
-                    requested
-                } else {
-                    unique_child_path(target_dir, &src_name)
-                };
-                let mut candidate = dest
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| src_name.clone());
-                while reserved_names.contains(&candidate.to_ascii_lowercase()) {
-                    dest = unique_child_path(target_dir, &candidate);
-                    candidate = dest
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or(candidate);
-                    if !reserved_names.contains(&candidate.to_ascii_lowercase()) {
-                        break;
-                    }
-                    candidate = format!("copy-{candidate}");
-                }
-                reserved_names.insert(candidate.to_ascii_lowercase());
-                candidate
+                src_name
             };
 
             let mut scan_cb = |item_name: &str, _size: u64| -> Result<(), String> {
@@ -1947,7 +1931,9 @@ fn transfer_portable_items_with_progress(
                     }
                     Ok(())
                 };
-                match windows_portable_devices::upload_local_to_portable(
+                let mut originals = transfer_safety::Originals::default();
+                match windows_portable_devices::upload_with_originals(
+                    move_items.then_some(&mut originals),
                     &source,
                     target_path,
                     &destination_name,
@@ -1955,16 +1941,8 @@ fn transfer_portable_items_with_progress(
                 ) {
                     Ok(uploaded_path) => {
                         if move_items {
-                            if let Err(remove_err) = remove_path_without_following_links(&source) {
-                                let _ = windows_portable_devices::delete_portable_item(&uploaded_path);
-                                tracker.bytes_copied = bytes_before;
-                                tracker.items_completed = items_before;
-                                failures.push(NativeOperationFailure {
-                                    path: original_path,
-                                    error: format!(
-                                        "The item was copied, but its original could not be removed ({remove_err})."
-                                    ),
-                                });
+                            if let Err(error) = transfer_safety::finish_move(originals.remove()) {
+                                failures.push(NativeOperationFailure { path: original_path, error });
                                 continue;
                             }
                         }
@@ -1983,6 +1961,7 @@ fn transfer_portable_items_with_progress(
                 }
             }
             ValidSource::Portable { original_path, destination_name, bytes, items } => {
+                let mut snapshot = windows_portable_devices::DownloadedTree::default();
                 if let Some(target_dir) = &local_target {
                     let destination = target_dir.join(&destination_name);
                     let mut check_cb = |name: &str, delta_bytes: u64, file_total: u64, completed: bool| -> Result<(), String> {
@@ -2004,23 +1983,16 @@ fn transfer_portable_items_with_progress(
                         }
                         Ok(())
                     };
-                    match windows_portable_devices::download_portable_to_local(
-                        &original_path,
-                        &destination,
-                        &mut check_cb,
-                    ) {
-                        Ok(()) => {
+                    match transfer_safety::staged_copy(&destination, preserve_names, |stage| {
+                        windows_portable_devices::download_with_snapshot(
+                            move_items.then_some(&mut snapshot), &original_path, stage, &mut check_cb,
+                        )?;
+                        wait_for_transfer_job(control)
+                    }) {
+                        Ok(destination) => {
                             if move_items {
-                                if let Err(remove_err) = windows_portable_devices::delete_portable_item(&original_path) {
-                                    let _ = remove_path_without_following_links(&destination);
-                                    tracker.bytes_copied = bytes_before;
-                                    tracker.items_completed = items_before;
-                                    failures.push(NativeOperationFailure {
-                                        path: original_path,
-                                        error: format!(
-                                            "The item was copied, but its original could not be removed ({remove_err})."
-                                        ),
-                                    });
+                                if let Err(error) = transfer_safety::finish_move(snapshot.remove(&original_path)) {
+                                    failures.push(NativeOperationFailure { path: original_path, error });
                                     continue;
                                 }
                             }
@@ -2030,7 +2002,6 @@ fn transfer_portable_items_with_progress(
                         Err(error) => {
                             tracker.bytes_copied = bytes_before;
                             tracker.items_completed = items_before;
-                            let _ = remove_path_without_following_links(&destination);
                             let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
                             failures.push(NativeOperationFailure { path: original_path, error });
                             if cancelled {
@@ -2076,7 +2047,8 @@ fn transfer_portable_items_with_progress(
                                 .unwrap_or_default()
                                 .as_nanos()
                         ));
-                    if let Err(err) = fs::create_dir_all(&temp_root) {
+                    if let Err(err) = fs::create_dir_all(temp_root.parent().expect("transfer parent"))
+                        .and_then(|_| fs::create_dir(&temp_root)) {
                         failures.push(NativeOperationFailure {
                             path: original_path,
                             error: format!("Could not prepare temporary transfer folder: {err}"),
@@ -2092,7 +2064,8 @@ fn transfer_portable_items_with_progress(
                         tracker.emit(false);
                         Ok(())
                     };
-                    if let Err(error) = windows_portable_devices::download_portable_to_local(
+                    if let Err(error) = windows_portable_devices::download_with_snapshot(
+                        move_items.then_some(&mut snapshot),
                         &original_path,
                         &staged,
                         &mut dl_cb,
@@ -2131,16 +2104,8 @@ fn transfer_portable_items_with_progress(
                     ) {
                         Ok(uploaded_path) => {
                             if move_items {
-                                if let Err(remove_err) = windows_portable_devices::delete_portable_item(&original_path) {
-                                    let _ = windows_portable_devices::delete_portable_item(&uploaded_path);
-                                    tracker.bytes_copied = bytes_before;
-                                    tracker.items_completed = items_before;
-                                    failures.push(NativeOperationFailure {
-                                        path: original_path,
-                                        error: format!(
-                                            "The item was copied, but its original could not be removed ({remove_err})."
-                                        ),
-                                    });
+                                if let Err(error) = transfer_safety::finish_move(snapshot.remove(&original_path)) {
+                                    failures.push(NativeOperationFailure { path: original_path, error });
                                     continue;
                                 }
                             }
@@ -2241,18 +2206,13 @@ fn transfer_native_items_with_progress(
             });
             continue;
         }
-        let destination = if preserve_names {
-            requested_destination
-        } else {
-            unique_child_path(&target, &name.to_string_lossy())
-        };
         let previous_bytes = tracker.total_bytes;
         let previous_items = tracker.total_items;
         match count_copy_tree(&source, control, &mut tracker) {
             Ok(()) => valid_sources.push((
                 original_path,
                 source,
-                destination,
+                requested_destination,
                 tracker.total_bytes.saturating_sub(previous_bytes),
                 tracker.total_items.saturating_sub(previous_items),
             )),
@@ -2284,47 +2244,38 @@ fn transfer_native_items_with_progress(
         }
         let bytes_before = tracker.bytes_copied;
         let items_before = tracker.items_completed;
-        let transfer = if move_items {
-            match fs::rename(&source, &destination) {
-                Ok(()) => {
-                    tracker.bytes_copied = tracker.bytes_copied.saturating_add(source_bytes);
-                    tracker.items_completed = tracker.items_completed.saturating_add(source_items);
-                    tracker.emit(true);
-                    Ok(())
-                }
-                Err(rename_error) => {
-                    match copy_path_with_progress(&source, &destination, control, &mut tracker, &mut buffer) {
-                        Err(copy_error) => {
-                            if destination.exists() {
-                                let _ = remove_path_without_following_links(&destination);
-                            }
-                            Err(format!("Move failed ({rename_error}); copy fallback failed ({copy_error})."))
-                        }
-                        Ok(()) => match remove_path_without_following_links(&source) {
-                            Ok(()) => Ok(()),
-                            Err(remove_error) => {
-                                let _ = remove_path_without_following_links(&destination);
-                                Err(format!("The item was copied, but its original could not be removed ({remove_error})."))
-                            }
-                        },
+        let transfer = (|| -> Result<PathBuf, String> {
+            if move_items {
+                match transfer_safety::publish(&source, &destination, preserve_names) {
+                    Ok(path) => {
+                        tracker.bytes_copied = tracker.bytes_copied.saturating_add(source_bytes);
+                        tracker.items_completed = tracker.items_completed.saturating_add(source_items);
+                        return Ok(path);
                     }
+                    Err(e) if e.raw_os_error() == Some(windows_sys::Win32::Foundation::ERROR_NOT_SAME_DEVICE as i32) => {}
+                    Err(e) => return Err(transfer_safety::describe(e, preserve_names)),
                 }
             }
-        } else {
-            copy_path_with_progress(&source, &destination, control, &mut tracker, &mut buffer)
-        };
+            let mut originals = transfer_safety::Originals::default();
+            let published = transfer_safety::staged_copy(&destination, preserve_names, |stage| {
+                copy_path_with_progress(&source, stage, control, &mut tracker, &mut buffer,
+                    move_items.then_some(&mut originals))?;
+                wait_for_transfer_job(control)
+            })?;
+            if move_items {
+                transfer_safety::finish_move(originals.remove())?;
+            }
+            Ok(published)
+        })();
         match transfer {
-            Ok(()) => {
+            Ok(published) => {
                 tracker.emit(true);
-                completed_paths.push(display_path(&destination));
+                completed_paths.push(display_path(&published));
             }
             Err(error) => {
                 tracker.bytes_copied = bytes_before;
                 tracker.items_completed = items_before;
                 let cancelled = error.contains(TRANSFER_CANCELLED_ERROR);
-                if destination.exists() {
-                    let _ = remove_path_without_following_links(&destination);
-                }
                 failures.push(NativeOperationFailure { path: original_path, error });
                 if cancelled { break; }
             }
@@ -2657,7 +2608,7 @@ fn validate_child_name(name: &str) -> Result<(), String> {
         || trimmed == "."
         || trimmed == ".."
         || trimmed.ends_with('.')
-        || trimmed.ends_with(' ')
+        || name.ends_with(' ')
         || name.chars().any(|c| {
             c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
         })
@@ -2733,7 +2684,7 @@ fn canonical_directory(path: &str) -> Result<PathBuf, String> {
         return Err("The destination must be an absolute folder path.".to_string());
     }
     let metadata = fs::symlink_metadata(requested).map_err(|e| e.to_string())?;
-    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+    if archive_metadata_is_link_like(&metadata) || !metadata.is_dir() {
         return Err("The destination is not a regular folder.".to_string());
     }
     Ok(fs::canonicalize(requested).unwrap_or_else(|_| requested.to_path_buf()))
@@ -2746,7 +2697,7 @@ fn canonical_item(path: &str) -> Result<PathBuf, String> {
         return Err("The source must be an absolute filesystem path.".to_string());
     }
     let metadata = fs::symlink_metadata(requested).map_err(|e| e.to_string())?;
-    if metadata.file_type().is_symlink() {
+    if archive_metadata_is_link_like(&metadata) {
         return Err("Symbolic links are not followed by file operations.".to_string());
     }
     Ok(fs::canonicalize(requested).unwrap_or_else(|_| requested.to_path_buf()))
@@ -2837,16 +2788,6 @@ fn unique_child_name(desired_name: &str, index: u32) -> String {
         .map(|v| format!(".{}", v.to_string_lossy()))
         .unwrap_or_default();
     format!("{stem} ({index}){extension}")
-}
-
-fn unique_child_path(parent: &Path, desired_name: &str) -> PathBuf {
-    for index in 0..=1_000_000u32 {
-        let candidate = parent.join(unique_child_name(desired_name, index));
-        if fs::symlink_metadata(&candidate).is_err() {
-            return candidate;
-        }
-    }
-    parent.join(desired_name)
 }
 
 /* Reserve a name with an atomic create_new/create_dir call so two concurrent operations never
@@ -3031,16 +2972,16 @@ fn rename_native_item(source_path: &str, new_name: &str) -> Result<String, Strin
                 .unwrap_or_default()
                 .as_nanos()
         ));
-        fs::rename(&source, &temporary).map_err(|e| e.to_string())?;
-        if let Err(error) = fs::rename(&temporary, &destination) {
-            let rollback = fs::rename(&temporary, &source);
+        transfer_safety::rename_exclusive(&source, &temporary).map_err(|e| e.to_string())?;
+        if let Err(error) = transfer_safety::rename_exclusive(&temporary, &destination) {
+            let rollback = transfer_safety::rename_exclusive(&temporary, &source);
             return Err(match rollback {
                 Ok(()) => error.to_string(),
                 Err(e) => format!("{error}; rollback failed: {e}"),
             });
         }
     } else {
-        fs::rename(&source, &destination).map_err(|e| {
+        transfer_safety::rename_exclusive(&source, &destination).map_err(|e| {
             if e.kind() == std::io::ErrorKind::AlreadyExists || destination.exists() {
                 "An item with that name already exists.".to_string()
             } else {
@@ -5837,7 +5778,9 @@ fn extract_archive_with_progress(
     };
     let mut created_files = Vec::new();
     let mut created_directories = Vec::new();
-    let has_dedicated_output_root = extraction_mode == ArchiveExtractionMode::Folder;
+    if extraction_mode == ArchiveExtractionMode::Folder {
+        created_directories.push(output_root.clone());
+    }
     let mut tracker = TransferProgressTracker {
         app,
         job_id: job_id.to_string(),
@@ -5993,16 +5936,12 @@ fn extract_archive_with_progress(
             tracker.current_file_total = 0;
             tracker.emit(true);
             NativeOperationResult {
-                completed_paths: vec![output_root.to_string_lossy().into_owned()],
+                completed_paths: transfer_safety::extracted_roots(&created_files, &created_directories),
                 failures: Vec::new(),
             }
         }
         Err(error) => {
-            let cleanup_error = if has_dedicated_output_root {
-                remove_path_without_following_links(&output_root).err()
-            } else {
-                cleanup_archive_extraction_artifacts(&created_files, &created_directories).err()
-            };
+            let cleanup_error = cleanup_archive_extraction_artifacts(&created_files, &created_directories).err();
             let error = cleanup_error.map_or(error.clone(), |cleanup| {
                 format!("{error} Partial extraction cleanup failed: {cleanup}")
             });
@@ -10263,7 +10202,7 @@ fn recycle_path(path: &str) -> Result<Option<String>, String> {
     let source = Path::new(path);
     validate_recycle_source(source)?;
     let metadata = fs::symlink_metadata(source).map_err(|error| error.to_string())?;
-    if metadata.file_type().is_symlink() {
+    if archive_metadata_is_link_like(&metadata) {
         return Err("Symbolic links are not supported for Recycle Bin operations.".to_string());
     }
 
@@ -10428,7 +10367,7 @@ fn recycle_paths(paths: Vec<String>) -> RecycleBinDeleteResult {
         let prepared = (|| -> Result<(PathBuf, String), String> {
             validate_recycle_source(source)?;
             let metadata = fs::symlink_metadata(source).map_err(|error| error.to_string())?;
-            if metadata.file_type().is_symlink() {
+            if archive_metadata_is_link_like(&metadata) {
                 return Err(
                     "Symbolic links are not supported for Recycle Bin operations.".to_string(),
                 );
@@ -10662,12 +10601,24 @@ fn permanently_delete_path(path: &str) -> Result<(), String> {
     let source = Path::new(path);
     validate_permanent_delete_source(source)?;
     let metadata = fs::symlink_metadata(source).map_err(|error| error.to_string())?;
-    if metadata.file_type().is_symlink() {
+    if archive_metadata_is_link_like(&metadata) {
         return Err("Symbolic links cannot be permanently deleted through this operation.".to_string());
     }
 
     let resolved = source.canonicalize().map_err(|error| error.to_string())?;
     validate_permanent_delete_source(&resolved)?;
+    let shell_path = display_path(&resolved);
+    let bytes = shell_path.as_bytes();
+    if bytes.len() < 3 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' || bytes[2] != b'\\' {
+        return Err("Network shares cannot be permanently deleted through this operation.".to_string());
+    }
+    let drive: Vec<u16> = shell_path[..3].encode_utf16().chain(Some(0)).collect();
+    let kind = unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(drive.as_ptr()) };
+    if kind != windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED
+        && kind != windows_sys::Win32::System::WindowsProgramming::DRIVE_REMOVABLE
+    {
+        return Err("Network shares cannot be permanently deleted through this operation.".to_string());
+    }
     remove_path_without_following_links(&resolved)?;
     if resolved.exists() {
         return Err("The selected item still exists after deletion.".to_string());

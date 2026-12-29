@@ -482,7 +482,7 @@ mod windows_impl {
         propvariant_to_unix_ms(&pv.0)
     }
 
-    #[derive(Clone, Debug)]
+    #[derive(Clone, Debug, PartialEq, Eq)]
     struct WpdObjectInfo {
         object_id: String,
         name: String,
@@ -556,6 +556,15 @@ mod windows_impl {
         parent_id: &str,
         at_device_root: bool,
     ) -> Result<Vec<WpdObjectInfo>, String> {
+        enumerate_children(content, parent_id, at_device_root, false)
+    }
+
+    fn enumerate_children(
+        content: &IPortableDeviceContent,
+        parent_id: &str,
+        at_device_root: bool,
+        strict: bool,
+    ) -> Result<Vec<WpdObjectInfo>, String> {
         let properties = unsafe { content.Properties() }
             .map_err(|error| format!("Could not read portable device properties: {error}"))?;
         let keys = build_object_property_keys(at_device_root)?;
@@ -564,6 +573,9 @@ mod windows_impl {
         let mut seen_names: HashMap<String, usize> = HashMap::new();
         for child_id in child_ids {
             let Some(mut info) = read_object_info(&properties, &keys, &child_id, at_device_root) else {
+                if strict {
+                    return Err(format!("Could not inspect portable item {child_id}."));
+                }
                 continue;
             };
             let key = info.name.to_ascii_lowercase();
@@ -1206,6 +1218,7 @@ mod windows_impl {
 
         let chunk_len = (optimal_buf as usize).clamp(64 * 1024, 1024 * 1024);
         let mut buffer = vec![0u8; chunk_len];
+        let mut sent = 0u64;
         loop {
             if let Some(cb) = progress_cb.as_deref_mut() {
                 if let Err(err) = cb(0) {
@@ -1240,6 +1253,7 @@ mod windows_impl {
                     ));
                 }
                 offset += written as usize;
+                sent += written as u64;
                 if let Some(cb) = progress_cb.as_deref_mut() {
                     if let Err(err) = cb(written as u64) {
                         cancel_stream();
@@ -1249,6 +1263,10 @@ mod windows_impl {
             }
         }
 
+        if sent != size {
+            cancel_stream();
+            return Err(std::io::ErrorKind::InvalidData.to_string());
+        }
         if let Err(error) = unsafe { stream.Commit(STGC_DEFAULT) } {
             cancel_stream();
             return Err(format!("Could not commit file to portable device: {error}"));
@@ -1396,6 +1414,21 @@ mod windows_impl {
     }
 
     pub fn delete_portable_item(path: &str) -> Result<(), String> {
+        delete_checked(path, None)
+    }
+
+    #[derive(Default)]
+    pub struct DownloadedTree {
+        objects: HashMap<String, WpdObjectInfo>,
+    }
+
+    impl DownloadedTree {
+        pub fn remove(self, path: &str) -> Result<(), String> {
+            delete_checked(path, Some(self))
+        }
+    }
+
+    fn delete_checked(path: &str, copied: Option<DownloadedTree>) -> Result<(), String> {
         let Some(_apartment) = ShellApartment::initialize() else {
             return Err("Could not initialize Windows COM for portable devices.".to_string());
         };
@@ -1413,6 +1446,28 @@ mod windows_impl {
             .map_err(|error| format!("Could not access portable device content: {error}"))?;
         let (object_id, _, canonical_segments) =
             resolve_object_id_locked(&content, &device, &rel_segments)?;
+
+        // A phone may change between the download and the destination commit.
+        // Re-enumerate under the same device lock before recursive deletion.
+        if let Some(mut snapshot) = copied {
+            let properties = unsafe { content.Properties() }
+                .map_err(|error| format!("Could not read portable device properties: {error}"))?;
+            let keys = build_object_property_keys(false)?;
+            let root = read_object_info(&properties, &keys, &object_id, false)
+                .ok_or_else(|| format!("Could not inspect portable item {object_id}."))?;
+            let mut pending = vec![root];
+            while let Some(item) = pending.pop() {
+                if snapshot.objects.remove(&item.object_id).as_ref() != Some(&item) {
+                    return Err(std::io::ErrorKind::InvalidData.to_string());
+                }
+                if item.is_folder {
+                    pending.extend(enumerate_children(&content, &item.object_id, false, true)?);
+                }
+            }
+            if !snapshot.objects.is_empty() {
+                return Err(std::io::ErrorKind::InvalidData.to_string());
+            }
+        }
 
         unsafe {
             let collection: IPortableDevicePropVariantCollection = CoCreateInstance(
@@ -1550,7 +1605,17 @@ mod windows_impl {
         Ok(total_written)
     }
 
+    #[cfg(test)]
     pub fn download_portable_to_local(
+        src_portable: &str,
+        dst_local: &Path,
+        check_control: &mut dyn FnMut(&str, u64, u64, bool) -> Result<(), String>,
+    ) -> Result<(), String> {
+        download_with_snapshot(None, src_portable, dst_local, check_control)
+    }
+
+    pub fn download_with_snapshot(
+        mut snapshot: Option<&mut DownloadedTree>,
         src_portable: &str,
         dst_local: &Path,
         check_control: &mut dyn FnMut(&str, u64, u64, bool) -> Result<(), String>,
@@ -1580,36 +1645,38 @@ mod windows_impl {
             .ok_or_else(|| format!("Could not inspect portable item {root_name}."))?;
 
         fn copy_node(
+            mut snapshot: Option<&mut DownloadedTree>,
             content: &IPortableDeviceContent,
             resources: &IPortableDeviceResources,
             info: &WpdObjectInfo,
             dst_path: &Path,
             check_control: &mut dyn FnMut(&str, u64, u64, bool) -> Result<(), String>,
         ) -> Result<(), String> {
+            if let Some(tree) = snapshot.as_deref_mut() {
+                if tree.objects.insert(info.object_id.clone(), info.clone()).is_some() {
+                    return Err(std::io::ErrorKind::InvalidData.to_string());
+                }
+            }
             let label = dst_path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| info.name.clone());
             if info.is_folder {
                 check_control(&label, 0, 0, false)?;
-                fs::create_dir_all(dst_path).map_err(|error| {
+                fs::create_dir(dst_path).map_err(|error| {
                     format!("Could not create {}: {error}", dst_path.display())
                 })?;
                 check_control(&label, 0, 0, true)?;
-                let children = enumerate_folder_objects(content, &info.object_id, false)?;
+                let children = enumerate_children(content, &info.object_id, false, true)?;
                 for child in children {
-                    copy_node(content, resources, &child, &dst_path.join(&child.name), check_control)?;
+                    crate::validate_child_name(&child.name)?;
+                    copy_node(snapshot.as_deref_mut(), content, resources, &child, &dst_path.join(&child.name), check_control)?;
                 }
                 return Ok(());
             }
 
-            if let Some(parent) = dst_path.parent() {
-                fs::create_dir_all(parent).map_err(|error| {
-                    format!("Could not create {}: {error}", parent.display())
-                })?;
-            }
             check_control(&label, 0, info.size, false)?;
-            let mut file = fs::File::create(dst_path).map_err(|error| {
+            let mut file = fs::File::create_new(dst_path).map_err(|error| {
                 format!("Could not create {}: {error}", dst_path.display())
             })?;
             let mut chunk_cb = |bytes: u64| check_control(&label, bytes, info.size, false);
@@ -1621,6 +1688,12 @@ mod windows_impl {
                 None,
                 Some(&mut chunk_cb),
             );
+            let res = res.and_then(|bytes| {
+                if bytes != info.size {
+                    return Err(std::io::ErrorKind::InvalidData.to_string());
+                }
+                file.sync_all().map_err(|e| e.to_string())
+            });
             drop(file);
             if let Err(error) = res {
                 let _ = fs::remove_file(dst_path);
@@ -1630,10 +1703,20 @@ mod windows_impl {
             Ok(())
         }
 
-        copy_node(&content, &resources, &root_info, dst_local, check_control)
+        copy_node(snapshot.as_deref_mut(), &content, &resources, &root_info, dst_local, check_control)
     }
 
     pub fn upload_local_to_portable(
+        src_local: &Path,
+        dst_portable_parent: &str,
+        dst_name: &str,
+        check_control: &mut dyn FnMut(&str, u64, u64, bool) -> Result<(), String>,
+    ) -> Result<String, String> {
+        upload_with_originals(None, src_local, dst_portable_parent, dst_name, check_control)
+    }
+
+    pub fn upload_with_originals(
+        originals: Option<&mut crate::transfer_safety::Originals>,
         src_local: &Path,
         dst_portable_parent: &str,
         dst_name: &str,
@@ -1658,6 +1741,7 @@ mod windows_impl {
             resolve_object_id_locked(&content, &device, &rel_segments)?;
 
         fn upload_node(
+            mut originals: Option<&mut crate::transfer_safety::Originals>,
             content: &IPortableDeviceContent,
             pnp_id: &str,
             device_key: &str,
@@ -1669,8 +1753,11 @@ mod windows_impl {
         ) -> Result<String, String> {
             let metadata = fs::symlink_metadata(src_path)
                 .map_err(|error| format!("Cannot inspect {}: {error}", src_path.display()))?;
-            if metadata.file_type().is_symlink() {
+            if crate::archive_metadata_is_link_like(&metadata) {
                 return Err("Symbolic links cannot be transferred to portable devices.".to_string());
+            }
+            if let Some(entries) = originals.as_deref_mut() {
+                entries.record(src_path, &metadata)?;
             }
             let clean_name = sanitize_portable_segment(target_name);
             let mut child_segments = parent_segments.to_vec();
@@ -1688,6 +1775,7 @@ mod windows_impl {
                     let child = child.map_err(|error| error.to_string())?;
                     let child_name = child.file_name().to_string_lossy().into_owned();
                     upload_node(
+                        originals.as_deref_mut(),
                         content,
                         pnp_id,
                         device_key,
@@ -1724,7 +1812,13 @@ mod windows_impl {
             Ok(child_portable_path)
         }
 
+        // Repeat the collision check under the device lock after planning.
+        if enumerate_folder_objects(&content, &parent_id, false)?.iter()
+            .any(|item| item.name.eq_ignore_ascii_case(dst_name)) {
+            return Err("An item with that name already exists.".to_string());
+        }
         upload_node(
+            originals,
             &content,
             &device.pnp_device_id,
             &device.device_key,

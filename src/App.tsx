@@ -142,7 +142,7 @@ import { bootRecoveryResult, clearRecoverySnapshot, compareSnapshots, writeRecov
 import { recentFileActions, recordRecentEntry, removeRecentEntry, renameRecentEntries, toRecentFileItem, type RecentEntry } from './utils/recentFiles';
 import { isTransferCancelledError, localizeOperationError } from './utils/operationErrors';
 import {
-  isRetryableTransferOperation,
+  isRetryableTransferOperation, transferRetrySources,
   pruneTransferOperations,
   readTransferHistory,
   readUnreviewedOperationCounts,
@@ -4728,7 +4728,11 @@ export default function App() {
                 const sameParent = sourceParents.size === 1;
                 const isNoOp = allSucceeded && result.completedPaths.every((path, index) => getPathKey(path) === getPathKey(operation.sourcePaths[index]));
                 if (!isNoOp) {
-                  const reversible = allSucceeded && sameParent;
+                  // The inverse command preserves leaf names. A numbered collision
+                  // cannot be restored to its original name by that command.
+                  const reversible = allSucceeded && sameParent && result.completedPaths.every(
+                    (path, index) => leafName(path) === leafName(operation.sourcePaths[index]),
+                  );
                   actions.pushUndoAction({
                     kind: 'move',
                     name: leafName(operation.sourcePaths[0] ?? ''),
@@ -4745,7 +4749,7 @@ export default function App() {
                 actions.pushUndoAction({
                   kind: 'extract',
                   name: leafName(operation.sourcePaths[0] ?? ''),
-                  count: 1,
+                  count: result.completedPaths.length,
                   canUndo: true,
                   undo: { type: 'remove', paths: result.completedPaths },
                 });
@@ -4771,7 +4775,7 @@ export default function App() {
             } else if (result.completedPaths.length > 0) {
               if (operation.kind === 'extract') {
                 const archiveName = operation.sourcePaths[0]?.split(/[\\/]/).pop() ?? '';
-                actions.showToast(actions.t.core.archiveExtracted.replace('{archive}', archiveName).replace('{target}', result.completedPaths[0] ?? operation.targetPath));
+                actions.showToast(actions.t.core.archiveExtracted.replace('{archive}', archiveName).replace('{target}', operation.extractionMode === 'here' ? operation.targetPath : result.completedPaths[0] ?? operation.targetPath));
               } else if (operation.kind === 'compress') {
                 actions.showToast(actions.t.core.archiveCompressed.replace('{path}', result.completedPaths[0]));
               } else if (operation.kind === 'copy') {
@@ -7060,8 +7064,9 @@ export default function App() {
       case 'move':
       case 'extract':
       case 'compress': {
-        if (operation.sourcePaths.length === 0 || !operation.targetPath) return false;
-        queueNativeTransfer(operation.kind, operation.sourcePaths, operation.targetPath, {
+        const sources = transferRetrySources(operation);
+        if (sources.length === 0 || !operation.targetPath) return false;
+        queueNativeTransfer(operation.kind, sources, operation.targetPath, {
           sourcePane: operation.sourcePane,
           selectionPane: operation.selectionPane,
           extractionMode: operation.extractionMode,
