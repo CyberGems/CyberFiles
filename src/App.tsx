@@ -147,7 +147,7 @@ import {
   readTransferHistory,
   readUnreviewedOperationCounts,
   selectRetryableHistoryOperations,
-  serializeTransferHistory,
+  serializeTransferCheckpoint,
   writeTransferHistorySnapshot,
   writeUnreviewedOperationCounts,
 } from './utils/operationHistory';
@@ -961,7 +961,7 @@ export default function App() {
   const [isFileOperationBusy, setIsFileOperationBusy] = useState(false);
   const [transferOperations, setTransferOperations] = useState<TransferOperationView[]>(readTransferHistory);
   const transferOperationsRef = useRef<TransferOperationView[]>(transferOperations);
-  const transferHistorySnapshot = useMemo(() => serializeTransferHistory(transferOperations), [transferOperations]);
+  const transferHistorySnapshot = useMemo(() => serializeTransferCheckpoint(transferOperations), [transferOperations]);
   useEffect(() => {
     writeTransferHistorySnapshot(transferHistorySnapshot);
   }, [transferHistorySnapshot]);

@@ -29,6 +29,15 @@ test('the cancellation code and the legacy message translate in every shipped la
   }
 });
 
+test('interruption and changed transfer endpoints are localized, including cleanup details', () => {
+  for (const [code, catalog] of Object.entries(translations)) {
+    assert.equal(localizeOperationError('TRANSFER_INTERRUPTED', code), catalog.operations.transfer_interrupted);
+    assert.equal(localizeOperationError('TRANSFER_SOURCE_CHANGED', code), catalog.operations.transfer_source_changed);
+    const cleanup = localizeOperationError('The item was copied, but its original could not be removed (TRANSFER_DESTINATION_CHANGED).', code);
+    assert.ok(cleanup?.includes(catalog.operations.transfer_destination_changed));
+  }
+});
+
 test('archive failure codes reuse the localized archive messages', () => {
   assert.equal(localizeOperationError('ARCHIVE_UNSAFE_ENTRY', 'es'), translations.es.core.archiveUnsafeExtraction);
   assert.equal(localizeOperationError('ARCHIVE_SIZE_LIMIT', 'de'), translations.de.core.archiveSizeLimit);

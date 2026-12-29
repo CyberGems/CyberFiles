@@ -53,6 +53,9 @@ export function localizeOperationError(error: string | undefined, language: stri
     case 'ARCHIVE_SOURCE_TOO_MANY_ENTRIES': return t.core.archiveZipTooManyEntries;
     case 'ARCHIVE_PASSWORD_REQUIRED': return t.operations.this_archive_is_password_protected;
     case 'ARCHIVE_INVALID_PASSWORD': return t.core.archivePasswordIncorrect;
+    case 'TRANSFER_INTERRUPTED': return t.operations.transfer_interrupted;
+    case 'TRANSFER_SOURCE_CHANGED': return t.operations.transfer_source_changed;
+    case 'TRANSFER_DESTINATION_CHANGED': return t.operations.transfer_destination_changed;
     case 'UNDO_DESTINATION_CONFLICT': return t.toolbar.undoMoveConflict;
   }
 
@@ -182,7 +185,7 @@ export function localizeOperationError(error: string | undefined, language: stri
   match = /^Move failed \(([\s\S]+)\); copy fallback failed \(([\s\S]+)\)\.$/.exec(error);
   if (match) return fill(t.operations.error_move_failed, { rename: detail(match[1]), copy: detail(match[2]) });
   match = /^The item was copied, but its original could not be removed \(([\s\S]+)\)\.$/.exec(error);
-  if (match) return fill(t.operations.error_copy_cleanup, { reason: match[1] });
+  if (match) return fill(t.operations.error_copy_cleanup, { reason: detail(match[1]) });
   match = /^Could not prepare temporary transfer folder: ([\s\S]+)$/.exec(error);
   if (match) return fill(t.operations.error_prepare_temp_folder, { reason: match[1] });
   match = /^Windows could not create the shortcut: ([\s\S]+)$/.exec(error);
