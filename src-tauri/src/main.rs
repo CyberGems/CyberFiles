@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod dev_tray_badge;
 mod github_star;
 mod github_star_cli;
 mod languages;
@@ -12479,12 +12480,14 @@ fn main() {
             }
 
             let initial_tooltip = format_tray_tooltip(initial_shortcut_hint.as_deref());
+            let tray_icon_image = app
+                .default_window_icon()
+                .ok_or("CyberFiles tray icon is missing")?
+                .clone();
+            #[cfg(debug_assertions)]
+            let tray_icon_image = dev_tray_badge::apply(tray_icon_image);
             let tray_icon = TrayIconBuilder::with_id("cyberfiles-tray")
-                .icon(
-                    app.default_window_icon()
-                        .ok_or("CyberFiles tray icon is missing")?
-                        .clone(),
-                )
+                .icon(tray_icon_image)
                 .tooltip(&initial_tooltip)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(move |tray, event| match event {

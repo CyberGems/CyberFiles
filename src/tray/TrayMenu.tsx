@@ -580,6 +580,7 @@ export function TrayMenu() {
               <span className="tray-header-prefix">Cyber</span><span className="tray-header-accent">Files</span>
             </span>
             <span className="tray-header-version">v{snapshot.version}</span>
+            {import.meta.env.DEV && <span className="tray-header-dev">Dev</span>}
           </button>
 
           <div className="tray-divider" />
