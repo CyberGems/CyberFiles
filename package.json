@@ -21,7 +21,7 @@
     "version:check": "node scripts/check-versions.mjs",
     "window:state": "node scripts/window-state.mjs",
     "test": "npm run test:unit",
-    "test:unit": "tsx --test \"src/**/*.test.ts\" && node --test scripts/*.test.mjs",
+    "test:unit": "node scripts/run-unit-tests.mjs && node --test scripts/*.test.mjs",
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:e2e": "node tests/e2e/desktop.e2e.mjs",
     "test:installer": "node scripts/test-installer-startup.mjs",
