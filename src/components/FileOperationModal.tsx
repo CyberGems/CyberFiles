@@ -1000,8 +1000,8 @@ export function FileOperationModal({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[140px] flex-1">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+                <div className="search-field relative min-w-[140px] flex-1 rounded-md">
+                  <Search className="search-icon pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
                   <input
                     type="search"
                     value={historyQuery}
@@ -1010,8 +1010,9 @@ export function FileOperationModal({
                     aria-label={t.operations.search_history}
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full rounded-md border border-neutral-700 bg-neutral-950 py-1.5 pl-8 pr-2 text-xs text-neutral-100 outline-none placeholder:text-neutral-500 focus:border-cyan-500"
+                    className="w-full py-1.5 pl-8 pr-2 text-xs"
                   />
+                  <span className="search-underline" aria-hidden="true" />
                 </div>
                 <select
                   value={historyStatusFilter}

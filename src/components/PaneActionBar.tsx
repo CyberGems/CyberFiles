@@ -634,8 +634,8 @@ export function PaneActionBar({
         </>
       ) : (
         <>
-          <div ref={filterContainerRef} className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
+          <div ref={filterContainerRef} className="search-field search-field--panel min-w-0 flex-1 rounded">
+            <Search className="search-icon pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
             <input
               ref={setFilterInputNode}
               type="text"
@@ -709,7 +709,7 @@ export function PaneActionBar({
                 onFilterChange('');
                 onFocusList?.();
               }}
-              className={`w-full rounded border border-neutral-800 bg-neutral-900 py-1 pl-7 font-sans text-xs text-neutral-200 placeholder:text-neutral-500 focus:border-cyan-500/60 focus:outline-none ${
+              className={`w-full py-1 pl-7 font-sans text-xs ${
                 filterQuery && hasAnySavedFilters
                   ? 'pr-12'
                   : filterQuery || hasAnySavedFilters
@@ -760,6 +760,7 @@ export function PaneActionBar({
                 )}
               </div>
             )}
+            <span className="search-underline" aria-hidden="true" />
             {isFilterHistoryOpen && filterHistoryRect && visibleFilterEntries.length > 0 && createPortal(
               <div
                 ref={filterHistoryRef}
