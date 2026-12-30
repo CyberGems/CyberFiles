@@ -16,4 +16,6 @@ if (result.errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Release summary valid: ${result.words} words for ${result.version}.`);
+console.log(
+  `Release summary valid: ${result.words} words for ${result.version}; rendered notes ${result.renderedLength}/${result.maxRenderedChars} chars.`,
+);
