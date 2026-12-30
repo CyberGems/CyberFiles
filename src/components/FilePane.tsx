@@ -43,6 +43,7 @@ import {
   ExternalLink,
   PanelLeft,
   PanelRight,
+  Search,
 } from 'lucide-react';
 import { DriveInfo, FileItem, HiddenItemStyle, ICON_ZOOM_PRESETS, NETWORK_PATH, NetworkResource, SavedNetworkHost, SortField, TabState, TILE_ZOOM_PRESETS, ViewMode, RECENT_PATH, RECYCLE_BIN_PATH, SYSTEM_HOME_PATH, RecentItemStyle, TabCloseButtonMode, type IconZoomLevel, type QuickAccessItem, type DraggedFileItem, type FileDropOperation, type NewTabTrigger, type TabSizePreferences } from '../types';
 import { isDedicatedLayoutPath } from '../utils/locations';
@@ -3842,15 +3843,19 @@ export function FilePane({
               <span className="text-[11px] font-bold text-cyan-300">{tabs.length}</span>
             </div>
             <div className="border-b border-neutral-800 px-3 py-2">
-              <input
-                ref={tabsListSearchRef}
-                type="text"
-                value={tabsListQuery}
-                onChange={event => setTabsListQuery(event.target.value)}
-                placeholder={t.pane.tabsListSearch}
-                aria-label={t.pane.tabsListSearch}
-                className="w-full rounded-md border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-cyan-600"
-              />
+              <div className="search-field flex items-center rounded-md">
+                <Search className="search-icon ml-2.5 h-3.5 w-3.5" aria-hidden="true" />
+                <input
+                  ref={tabsListSearchRef}
+                  type="text"
+                  value={tabsListQuery}
+                  onChange={event => setTabsListQuery(event.target.value)}
+                  placeholder={t.pane.tabsListSearch}
+                  aria-label={t.pane.tabsListSearch}
+                  className="w-full py-1.5 pl-2 pr-2.5 text-xs"
+                />
+                <span className="search-underline" aria-hidden="true" />
+              </div>
             </div>
             <div className="max-h-72 overflow-y-auto py-1">
               {visibleTabsList.map(({ tabItem, idx }) => {

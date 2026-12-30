@@ -239,6 +239,9 @@ execFileSync(process.execPath, ['scripts/check-keyboard.mjs'], { stdio: 'inherit
 // slot and the no-clipping CSS, checked against every shipped catalog. The
 // runtime layout measurement lives in tests/e2e/desktop.e2e.mjs.
 execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
+// Every search surface shares one highlight treatment: the .search-field rules
+// and the eight pinned surfaces must stay aligned in all three themes.
+execFileSync(process.execPath, ['scripts/check-search-highlight.mjs'], { stdio: 'inherit' });
 // The release workflow runs these too; keeping them in smoke stops a local
 // change that adds a key or bumps a version from reaching a tag unguarded.
 execFileSync(process.execPath, ['scripts/check-i18n.cjs'], { stdio: 'inherit' });

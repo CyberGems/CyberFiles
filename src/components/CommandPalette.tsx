@@ -131,34 +131,37 @@ export function CommandPalette({
         onKeyDown={handleDialogKeyDown}
         className="flex max-h-[76vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-neutral-700 bg-neutral-900/95 shadow-2xl shadow-black/60 backdrop-blur-xl"
       >
-        <div className="flex items-center gap-3 border-b border-neutral-800 px-4">
-          <Search aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-neutral-500" />
-          <input
-            ref={inputRef}
-            type="search"
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            aria-controls="command-palette-list"
-            aria-activedescendant={activeIndex >= 0 ? `command-palette-option-${activeIndex}` : undefined}
-            onChange={event => setQuery(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                moveActive(1);
-              } else if (event.key === 'ArrowUp') {
-                event.preventDefault();
-                moveActive(-1);
-              } else if (event.key === 'Enter') {
-                event.preventDefault();
-                const command = rows[activeIndex];
-                if (command) run(command);
-              }
-            }}
-            className="h-[58px] min-w-0 flex-1 bg-transparent text-base text-neutral-100 outline-none placeholder:text-neutral-500"
-          />
+        <div className="flex items-center border-b border-neutral-800 px-4 py-2">
+          <div className="search-field search-field--panel flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3">
+            <Search aria-hidden="true" className="search-icon h-4 w-4" />
+            <input
+              ref={inputRef}
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              aria-controls="command-palette-list"
+              aria-activedescendant={activeIndex >= 0 ? `command-palette-option-${activeIndex}` : undefined}
+              onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  moveActive(1);
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveActive(-1);
+                } else if (event.key === 'Enter') {
+                  event.preventDefault();
+                  const command = rows[activeIndex];
+                  if (command) run(command);
+                }
+              }}
+              className="h-10 min-w-0 flex-1 text-base"
+            />
+            <span className="search-underline" aria-hidden="true" />
+          </div>
         </div>
 
         <div

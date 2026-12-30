@@ -1033,8 +1033,8 @@ export function SettingsModal({
         </div>
 
         <div className="border-b border-neutral-800 px-5 py-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+          <div className="search-field relative rounded-lg">
+            <Search className="search-icon pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
             <input
               ref={searchInputRef}
               id="settings-search"
@@ -1057,11 +1057,11 @@ export function SettingsModal({
                 }
               }}
               placeholder={t.settings.searchPlaceholder}
-              className="cyberfiles-settings-search h-10 w-full rounded-lg border border-neutral-700 bg-neutral-950/80 py-2 pl-10 pr-36 text-sm text-neutral-100 placeholder:text-neutral-500 outline-none transition-colors focus:border-cyan-600 focus:ring-1 focus:ring-cyan-600/40"
+              className="cyberfiles-settings-search h-10 w-full py-2 pl-10 pr-36 text-sm"
             />
             <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-2">
               {searchActive && (
-                <button type="button" aria-label={t.settings.searchClear} onClick={() => { setSettingsSearch(''); contentRef.current?.scrollTo({ top: 0 }); searchInputRef.current?.focus(); }} className="rounded p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-200">
+                <button type="button" aria-label={t.settings.searchClear} onMouseDown={(event) => event.preventDefault()} onClick={() => { setSettingsSearch(''); contentRef.current?.scrollTo({ top: 0 }); searchInputRef.current?.focus(); }} className="rounded p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-200">
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
@@ -1071,6 +1071,7 @@ export function SettingsModal({
                 </span>
               ) : <kbd className="keyboard-hint text-neutral-500">Ctrl+F</kbd>}
             </div>
+            <span className="search-underline" aria-hidden="true" />
           </div>
         </div>
 

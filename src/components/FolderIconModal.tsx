@@ -483,25 +483,27 @@ export function FolderIconModal({
             </div>
 
             {/* Search Input */}
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-500" />
+            <div className="search-field search-field--panel relative flex-1 max-w-xs rounded-lg">
+              <Search className="search-icon absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" aria-hidden="true" />
               <input
                 type="text"
                 data-search-input="true"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={t.folderIconModal.searchPlaceholder}
-                className="w-full rounded-lg border border-neutral-800 bg-neutral-900/90 pl-8 pr-7 py-1 text-xs text-neutral-100 placeholder-neutral-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                className="w-full pl-8 pr-7 py-1 text-xs"
               />
               {searchQuery && (
                 <button
                   type="button"
+                  onMouseDown={e => e.preventDefault()}
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200"
                 >
                   <X className="h-3 w-3" />
                 </button>
               )}
+              <span className="search-underline" aria-hidden="true" />
             </div>
           </div>
 

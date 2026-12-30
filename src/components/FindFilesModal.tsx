@@ -537,19 +537,21 @@ export function FindFilesModal({
         {/* Search Omnibar & Toggles */}
         <div className="p-4 bg-neutral-900 border-b border-neutral-800 space-y-3">
           {/* Main Input */}
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-cyan-400 absolute left-3 pointer-events-none" />
+          <div className="search-field relative flex items-center rounded-lg">
+            <Search className="search-icon w-4 h-4 absolute left-3 pointer-events-none" aria-hidden="true" />
             <input
               ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.findFiles.searchPlaceholder}
-              className="w-full bg-neutral-950 text-neutral-100 placeholder-neutral-500 pl-9 pr-36 py-2.5 rounded-lg border border-neutral-700 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 outline-none text-sm font-sans"
+              className="w-full pl-9 pr-36 py-2.5 text-sm font-sans"
             />
             {query && (
               <Tooltip label={t.findFiles.clearSearch} placement="top">
                 <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setQuery('')}
                   className="absolute right-28 text-neutral-500 hover:text-neutral-300 p-1 cursor-pointer"
                   aria-label={t.findFiles.clearSearch}
@@ -595,6 +597,7 @@ export function FindFilesModal({
                 </button>
               </Tooltip>
             </div>
+            <span className="search-underline" aria-hidden="true" />
 
             {isSearchHistoryOpen && (
               <div
