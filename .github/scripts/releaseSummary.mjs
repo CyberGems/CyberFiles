@@ -19,6 +19,9 @@ const REQUIRED_TOKENS = [
 ];
 const VERSION_MARKER_RE = /<!--\s*release-version:\s*([^\s>]+)\s*-->/g;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+// GitHub truncates release bodies around 10,000 characters in the releases list
+// preview and can cut a link or table in half. Keep the rendered body below it.
+const MAX_RENDERED_CHARS = 9700;
 
 export function validateReleaseSummary({ template, packageVersion, changelog, releaseTag = '' }) {
   const errors = [];
@@ -63,6 +66,21 @@ export function validateReleaseSummary({ template, packageVersion, changelog, re
     errors.push(`Release summary must not repeat the app name (${appName}).`);
   }
 
+  const rendered = template
+    .replace(/\{\{VERSION_NUM\}\}/g, packageVersion || '')
+    .replace(/\{\{VERSION\}\}/g, `v${packageVersion || ''}`)
+    .replace(/\{\{INSTALLER_HASH\}\}/g, 'x'.repeat(64))
+    .replace(/\{\{PORTABLE_HASH\}\}/g, 'x'.repeat(64))
+    .replace(/\{\{VT_SCAN_STATUS\}\}/g, 'x'.repeat(64))
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  if (rendered.length > MAX_RENDERED_CHARS) {
+    errors.push(
+      `Rendered release notes are ${rendered.length} characters; keep them at ${MAX_RENDERED_CHARS} or fewer so GitHub does not truncate the preview and break the footer.`,
+    );
+  }
+
   const markers = [...template.matchAll(VERSION_MARKER_RE)];
   let version = null;
   if (markers.length !== 1) {
@@ -101,5 +119,5 @@ export function validateReleaseSummary({ template, packageVersion, changelog, re
     }
   }
 
-  return { errors, words: words.length, summary, version };
+  return { errors, words: words.length, summary, version, renderedLength: rendered.length, maxRenderedChars: MAX_RENDERED_CHARS };
 }
