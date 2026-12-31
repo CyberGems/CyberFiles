@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { memo, useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   Palette,
@@ -23,6 +23,7 @@ import {
   FolderStatusBadge,
   getBadgeColor,
   useFolderIconLabels,
+  type FolderIconDefinition,
 } from './folderIconsData';
 import {
   readCustomFolderIcons,
@@ -55,6 +56,165 @@ const BADGE_OPTIONS: FolderBadgeType[] = [
   'custom',
 ];
 
+interface FolderIconCellProps {
+  iconDef: FolderIconDefinition;
+  label: string;
+  selected: boolean;
+  color: string;
+  onSelect: (id: string) => void;
+}
+
+/* Memoized so typing in the search field only toggles the wrapper visibility
+   and never re-renders the Tooltip tree of every icon cell. */
+const FolderIconCell = memo(function FolderIconCell({
+  iconDef,
+  label,
+  selected,
+  color,
+  onSelect,
+}: FolderIconCellProps) {
+  const IconComp = iconDef.icon;
+  return (
+    <Tooltip label={label} placement="top">
+      <button
+        type="button"
+        onClick={() => onSelect(iconDef.id)}
+        className={`flex w-full flex-col items-center justify-center rounded-xl p-2 transition-all border ${
+          selected
+            ? 'border-cyan-400 bg-cyan-950/70 shadow-[0_0_12px_rgba(34,211,238,0.35)] scale-105'
+            : 'border-neutral-800/70 bg-neutral-900/50 hover:border-neutral-700 hover:bg-neutral-800 hover:scale-102'
+        }`}
+      >
+        <IconComp
+          className="h-5 w-5 transition-transform"
+          style={{ color }}
+        />
+        <span className="truncate w-full text-center text-[9.5px] text-neutral-400 mt-1">
+          {label.split(/[\/\&]/)[0].trim()}
+        </span>
+      </button>
+    </Tooltip>
+  );
+});
+
+interface FolderIconPickerProps {
+  selectedIconId: string;
+  onSelectIcon: (id: string) => void;
+  selectedCategory: FolderIconCategory;
+  onSelectCategory: (category: FolderIconCategory) => void;
+}
+
+/* Owns the search query so keystrokes re-render only the tabs, the field and
+   the grid instead of the whole modal (preview, color presets, footer). The
+   catalog stays mounted and non-matching cells hide through their wrapper, so
+   clearing the search does not remount every Tooltip. */
+function FolderIconPicker({
+  selectedIconId,
+  onSelectIcon,
+  selectedCategory,
+  onSelectCategory,
+}: FolderIconPickerProps) {
+  const { t } = useLanguage();
+  const { iconLabel } = useFolderIconLabels();
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const visibleIds = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return null;
+    const ids = new Set<string>();
+    for (const icon of FOLDER_ICONS_CATALOG) {
+      const matchLabel = iconLabel(icon.id).toLowerCase().includes(query);
+      const matchTags = icon.tags.some(tag => tag.toLowerCase().includes(query));
+      if (matchLabel || matchTags) ids.add(icon.id);
+    }
+    return ids;
+  }, [searchQuery, iconLabel]);
+
+  const hasMatches = visibleIds === null || visibleIds.size > 0;
+  const neutralColor = selectedCategory === 'neutral';
+
+  return (
+    <>
+      {/* Category Tabs & Search Bar */}
+      <div className="flex-shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-0.5">
+        {/* Category Segmented Control */}
+        <div className="flex rounded-lg border border-neutral-800 bg-neutral-900/80 p-0.5">
+          <button
+            type="button"
+            onClick={() => onSelectCategory('color')}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-all ${
+              selectedCategory === 'color'
+                ? 'bg-neutral-800 text-cyan-300 shadow-sm'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <span>🎨</span>
+            <span>{t.folderIconModal.categoryColor}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectCategory('neutral')}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-all ${
+              selectedCategory === 'neutral'
+                ? 'bg-neutral-800 text-cyan-300 shadow-sm'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <span>⚪</span>
+            <span>{t.folderIconModal.categoryNeutral}</span>
+          </button>
+        </div>
+
+        {/* Search Input */}
+        <div className="search-field search-field--panel relative flex-1 max-w-xs rounded-lg">
+          <Search className="search-icon absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" aria-hidden="true" />
+          <input
+            type="text"
+            data-search-input="true"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder={t.folderIconModal.searchPlaceholder}
+            className="w-full pl-8 pr-7 py-1 text-xs"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+          <span className="search-underline" aria-hidden="true" />
+        </div>
+      </div>
+
+      {/* Icon Selection Grid: THE ONLY SCROLL CONTAINER */}
+      <div className="flex-1 min-h-[150px] max-h-[220px] rounded-xl border border-neutral-800/80 bg-neutral-900/30 p-2 overflow-y-auto">
+        {!hasMatches && (
+          <div className="py-8 text-center text-xs text-neutral-500">
+            {t.folderIconModal.noIconsFound}
+          </div>
+        )}
+        <div className={hasMatches ? 'grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 p-0.5' : 'hidden'}>
+          {FOLDER_ICONS_CATALOG.map(iconDef => (
+            <div key={iconDef.id} hidden={visibleIds !== null && !visibleIds.has(iconDef.id)}>
+              <FolderIconCell
+                iconDef={iconDef}
+                label={iconLabel(iconDef.id)}
+                selected={selectedIconId === iconDef.id}
+                color={neutralColor ? '#d4d4d4' : iconDef.hexColor}
+                onSelect={onSelectIcon}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function FolderIconModal({
   isOpen,
   folderPath,
@@ -65,7 +225,7 @@ export function FolderIconModal({
   onClose,
 }: FolderIconModalProps) {
   const { t } = useLanguage();
-  const { presetLabel, iconLabel } = useFolderIconLabels();
+  const { presetLabel } = useFolderIconLabels();
   
   // Style defaults to 'symbol' as requested
   const [selectedIconId, setSelectedIconId] = useState<string>(() => currentConfig?.iconId ?? 'code');
@@ -78,9 +238,6 @@ export function FolderIconModal({
   // Status Badge state
   const [badgeType, setBadgeType] = useState<FolderBadgeType>(() => currentConfig?.badge?.type ?? 'none');
   const [badgeCustomLabel, setBadgeCustomLabel] = useState<string>(() => currentConfig?.badge?.label ?? '');
-  
-  // Search state
-  const [searchQuery, setSearchQuery] = useState('');
   
   // Notice banner state in footer (dismissible, toggleable)
   const [showNotice, setShowNotice] = useState(false);
@@ -110,7 +267,6 @@ export function FolderIconModal({
       setIsUsingCustomColor(Boolean(currentConfig?.customColor));
       setBadgeType(currentConfig?.badge?.type ?? 'none');
       setBadgeCustomLabel(currentConfig?.badge?.label ?? '');
-      setSearchQuery('');
       setShowNotice(false);
       setIsAdvancedOpen(false);
       setApplyNameRule(false);
@@ -120,16 +276,6 @@ export function FolderIconModal({
   }, [isOpen, folderPath, currentConfig]);
 
   // Handle ESC and Enter keys (moved below handleSave)
-  const filteredIcons = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return FOLDER_ICONS_CATALOG;
-    return FOLDER_ICONS_CATALOG.filter(icon => {
-      const matchLabel = iconLabel(icon.id).toLowerCase().includes(query);
-      const matchTags = icon.tags.some(tag => tag.toLowerCase().includes(query));
-      return matchLabel || matchTags;
-    });
-  }, [searchQuery, iconLabel]);
-
   const draftConfig: CustomFolderIconConfig = useMemo(() => {
     const config: CustomFolderIconConfig = {
       iconId: selectedIconId,
@@ -452,100 +598,13 @@ export function FolderIconModal({
             </div>
           </div>
 
-          {/* Category Tabs & Search Bar */}
-          <div className="flex-shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-0.5">
-            {/* Category Segmented Control */}
-            <div className="flex rounded-lg border border-neutral-800 bg-neutral-900/80 p-0.5">
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('color')}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                  selectedCategory === 'color'
-                    ? 'bg-neutral-800 text-cyan-300 shadow-sm'
-                    : 'text-neutral-400 hover:text-neutral-200'
-                }`}
-              >
-                <span>🎨</span>
-                <span>{t.folderIconModal.categoryColor}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('neutral')}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                  selectedCategory === 'neutral'
-                    ? 'bg-neutral-800 text-cyan-300 shadow-sm'
-                    : 'text-neutral-400 hover:text-neutral-200'
-                }`}
-              >
-                <span>⚪</span>
-                <span>{t.folderIconModal.categoryNeutral}</span>
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <div className="search-field search-field--panel relative flex-1 max-w-xs rounded-lg">
-              <Search className="search-icon absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" aria-hidden="true" />
-              <input
-                type="text"
-                data-search-input="true"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={t.folderIconModal.searchPlaceholder}
-                className="w-full pl-8 pr-7 py-1 text-xs"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onMouseDown={e => e.preventDefault()}
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-              <span className="search-underline" aria-hidden="true" />
-            </div>
-          </div>
-
-          {/* Icon Selection Grid: THE ONLY SCROLL CONTAINER */}
-          <div className="flex-1 min-h-[150px] max-h-[220px] rounded-xl border border-neutral-800/80 bg-neutral-900/30 p-2 overflow-y-auto">
-            {filteredIcons.length === 0 ? (
-              <div className="py-8 text-center text-xs text-neutral-500">
-                {t.folderIconModal.noIconsFound}
-              </div>
-            ) : (
-              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 p-0.5">
-                {filteredIcons.map(iconDef => {
-                  const isSelected = selectedIconId === iconDef.id;
-                  const IconComp = iconDef.icon;
-                  const iconName = iconLabel(iconDef.id);
-                  const iconHex = selectedCategory === 'neutral' ? '#d4d4d4' : iconDef.hexColor;
-
-                  return (
-                    <Tooltip key={iconDef.id} label={iconName} placement="top">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedIconId(iconDef.id)}
-                        className={`flex flex-col items-center justify-center rounded-xl p-2 transition-all border ${
-                          isSelected
-                            ? 'border-cyan-400 bg-cyan-950/70 shadow-[0_0_12px_rgba(34,211,238,0.35)] scale-105'
-                            : 'border-neutral-800/70 bg-neutral-900/50 hover:border-neutral-700 hover:bg-neutral-800 hover:scale-102'
-                        }`}
-                      >
-                        <IconComp
-                          className="h-5 w-5 transition-transform"
-                          style={{ color: iconHex }}
-                        />
-                        <span className="truncate w-full text-center text-[9.5px] text-neutral-400 mt-1">
-                          {iconName.split(/[\/\&]/)[0].trim()}
-                        </span>
-                      </button>
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <FolderIconPicker
+            key={folderPath}
+            selectedIconId={selectedIconId}
+            onSelectIcon={setSelectedIconId}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+          />
 
           {/* Collapsible Advanced Section ("Avanzado") */}
           <div className="flex-shrink-0 border-t border-neutral-800/60 pt-1.5">
