@@ -70,15 +70,15 @@ body {
   -webkit-user-select: none;
 }
 
-/* The card hugs the bottom of its window: the window is anchored just above
-   the taskbar, so any slack left by the height clamp has to stay above the
-   card instead of pushing it away from the tray. */
+/* The padding is the transparent bleed that lets the card shadow fade out
+   inside the window instead of being clipped (matches SHELL_PADDING in
+   TrayPinTip.tsx). The card still hugs the bottom of its window. */
 .pin-root {
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
   height: 100vh;
-  padding: 12px;
+  padding: 44px;
   background: transparent;
 }
 
@@ -90,12 +90,19 @@ body {
   padding: 13px 14px 12px;
   color: var(--pin-text);
   box-shadow:
-    0 12px 28px -6px rgba(0, 0, 0, 0.42),
-    0 3px 10px rgba(0, 0, 0, 0.2),
+    0 10px 32px rgba(0, 0, 0, 0.45),
+    0 0 12px rgba(0, 0, 0, 0.16),
     0 0 0 1px rgba(var(--pin-accent-rgb), 0.05);
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+:root[data-theme="light"] .pin-card {
+  box-shadow:
+    0 10px 32px rgba(30, 34, 48, 0.22),
+    0 0 12px rgba(30, 34, 48, 0.08),
+    0 0 0 1px rgba(var(--pin-accent-rgb), 0.05);
 }
 
 .pin-header {
@@ -179,6 +186,16 @@ body {
   pointer-events: none;
 }
 
+/* Hold the stage until the app icon is decoded, then start the choreography
+   from the beginning so the first run never shows an empty source cell. */
+.pin-anim-stage:not(.is-ready) {
+  visibility: hidden;
+}
+
+.pin-anim-stage:not(.is-ready) * {
+  animation-play-state: paused;
+}
+
 .pin-anim-desktop-glow {
   position: absolute;
   inset: 0;
@@ -217,8 +234,7 @@ body {
 }
 
 .pin-anim-tile.is-source {
-  background: rgba(var(--pin-accent-rgb), 0.16);
-  border: 1px solid rgba(var(--pin-accent-rgb), 0.38);
+  background: transparent;
   animation: pin-source 5.2s ease-in-out infinite;
 }
 
@@ -310,15 +326,14 @@ body {
 .pin-moving-icon {
   position: absolute;
   right: 99px;
-  bottom: 47px;
+  bottom: 72px;
   width: 20px;
   height: 20px;
   border-radius: 5px;
   display: grid;
   place-items: center;
-  /* No tile or accent border behind the dragged icon: it read as a badge
-     that fought with the icon itself (same fix as the CyberSnap tip). */
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36);
+  /* No tile, accent border or resting shadow behind the dragged icon: the
+     shadow only appears through drop-shadow once the cursor picks it up. */
   opacity: 0;
   pointer-events: none;
   animation: pin-drag 5.2s cubic-bezier(0.32, 0.08, 0.24, 1) infinite;
@@ -361,10 +376,11 @@ body {
 }
 
 @keyframes pin-drag {
-  0%, 31% { opacity: 0; transform: translate(0, 0) scale(0.9); }
-  33% { opacity: 1; transform: translate(0, -2px) scale(1.08); }
-  56% { opacity: 1; transform: translate(23px, 42px) scale(1.06); }
-  61%, 100% { opacity: 0; transform: translate(23px, 42px) scale(0.92); }
+  0%, 31% { opacity: 0; transform: translate(0, 0) scale(0.9); filter: none; }
+  33% { opacity: 1; transform: translate(0, -2px) scale(1.08); filter: none; }
+  37% { opacity: 1; transform: translate(0, -4px) scale(1.12); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
+  56% { opacity: 1; transform: translate(23px, 67px) scale(1.06); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
+  61%, 100% { opacity: 0; transform: translate(23px, 67px) scale(0.92); filter: none; }
 }
 
 @keyframes pin-target {
@@ -407,8 +423,8 @@ body {
   8% { opacity: 1; transform: translate(0, 0); }
   14% { transform: translate(0, 1px) scale(0.92); }
   20% { transform: translate(0, 0) scale(1); }
-  29% { transform: translate(1px, -40px); }
-  33% { transform: translate(1px, -40px) scale(0.9); }
+  29% { transform: translate(1px, -66px); }
+  33% { transform: translate(1px, -66px) scale(0.9); }
   56% { transform: translate(24px, 2px) scale(0.9); }
   62%, 82% { opacity: 1; transform: translate(24px, 2px) scale(1); }
   92%, 100% { opacity: 0; transform: translate(24px, 2px); }
