@@ -16,6 +16,10 @@ import { BrandIcon } from '../components/BrandIcon';
 
 type AppTheme = ThemeMode;
 
+/** Transparent bleed around the card for its box-shadow (matches tray-pin.css). */
+const SHELL_PADDING = 44;
+const ANIM_ICON_SRC = '/icon.png';
+
 function readTheme(): AppTheme {
   try {
     const v = window.localStorage.getItem('cyberfiles_theme');
@@ -50,12 +54,34 @@ export function TrayPinTip() {
   const [theme, setTheme] = useState<AppTheme>(readTheme);
   const [tint, setTint] = useState<TintId>(readTint);
   const [language, setLanguage] = useState<Language>(readLang);
+  const [iconReady, setIconReady] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+
+  // The keyframes start when the stage mounts. Wait until the app icon is
+  // decoded so the first run never animates an empty slot while it loads.
+  useEffect(() => {
+    let active = true;
+    const image = new Image();
+    const ready = () => {
+      if (active) setIconReady(true);
+    };
+    image.onload = ready;
+    image.onerror = ready;
+    image.src = ANIM_ICON_SRC;
+    if (typeof image.decode === 'function') {
+      image.decode().then(ready).catch(() => { /* onload/onerror still settle */ });
+    }
+    return () => {
+      active = false;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, []);
 
   const reportHeight = useCallback(() => {
     const el = cardRef.current;
     if (!el) return;
-    const height = Math.ceil(el.getBoundingClientRect().height) + 24;
+    const height = Math.ceil(el.getBoundingClientRect().height) + SHELL_PADDING * 2;
     void invoke('resize_tray_pin_tip', { height }).catch(() => {});
   }, []);
 
@@ -171,24 +197,24 @@ export function TrayPinTip() {
           {t.trayPinBodyAfter}
         </p>
 
-        <div className="pin-anim-stage" aria-hidden="true">
+        <div className={iconReady ? 'pin-anim-stage is-ready' : 'pin-anim-stage'} aria-hidden="true">
           <div className="pin-anim-desktop-glow" />
 
           <div className="pin-overflow-flyout">
             <div className="pin-anim-tile">
               <span className="pin-dummy-dot" />
             </div>
-            <div className="pin-anim-tile">
-              <span className="pin-dummy-dot" />
-            </div>
-            <div className="pin-anim-tile">
-              <span className="pin-dummy-dot" />
-            </div>
-            <div className="pin-anim-tile">
-              <span className="pin-dummy-dot" />
-            </div>
             <div className="pin-anim-tile is-source">
               <img src="/icon.png" alt="" draggable={false} />
+            </div>
+            <div className="pin-anim-tile">
+              <span className="pin-dummy-dot" />
+            </div>
+            <div className="pin-anim-tile">
+              <span className="pin-dummy-dot" />
+            </div>
+            <div className="pin-anim-tile">
+              <span className="pin-dummy-dot" />
             </div>
             <div className="pin-anim-tile">
               <span className="pin-dummy-dot" />
