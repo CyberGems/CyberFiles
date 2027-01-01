@@ -1806,6 +1806,31 @@
       "toggleWindow": "Mostrar u ocultar CyberFiles; este atajo global se configura en Configuración"
     }
   },
+  "decisions": {
+    "conflict": "Ya existe un elemento con ese nombre",
+    "incoming": "Origen",
+    "existing": "En el destino",
+    "folder": "Carpeta",
+    "backup": "Al reemplazar, la versión anterior se guarda en Operaciones → Recuperación. Ocupará espacio hasta que la recuperes o descartes.",
+    "folders": "Solo se pueden reemplazar archivos normales. Las carpetas se mantienen separadas.",
+    "all": "Aplicar a todos los conflictos compatibles que queden en esta transferencia",
+    "skip": "Omitir",
+    "replace": "Reemplazar",
+    "both": "Conservar ambos",
+    "recovery": "Recuperación",
+    "help": "Se conservan los archivos existentes y se añade un número si hace falta. Las copias interrumpidas pueden estar incompletas y se guardan con la extensión .partial.",
+    "empty": "No hay nada que recuperar.",
+    "saved": "Guardado como {path}",
+    "previous": "Versión anterior",
+    "partial": "Copia interrumpida",
+    "discard": "Descartar",
+    "recover": "Recuperar",
+    "confirm": "¿Mover esta copia a la Papelera de reciclaje?",
+    "recycle": "Mover a la Papelera",
+    "close": "Cerrar",
+    "summary": "Completados {done} · Omitidos {skip} · Reemplazados {replace}",
+    "changed": "Un archivo cambió durante la transferencia. Revisa ambas versiones e inténtalo de nuevo."
+  },
   "operations": {
     "just_now": "Hace un momento",
     "operations_center": "Centro de operaciones",

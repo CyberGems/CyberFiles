@@ -1806,6 +1806,31 @@
       "toggleWindow": "CyberFiles anzeigen oder ausblenden; dieses globale Tastaturkürzel ist in den Einstellungen konfigurierbar"
     }
   },
+  "decisions": {
+    "conflict": "Der Name ist bereits vergeben",
+    "incoming": "Quelle",
+    "existing": "Am Ziel",
+    "folder": "Ordner",
+    "backup": "Beim Ersetzen wird die vorherige Version unter Vorgänge → Wiederherstellung gespeichert. Sie belegt Speicherplatz, bis du sie wiederherstellst oder verwirfst.",
+    "folders": "Nur reguläre Dateien können ersetzt werden. Ordner bleiben getrennt.",
+    "all": "Für alle weiteren passenden Konflikte dieser Übertragung übernehmen",
+    "skip": "Überspringen",
+    "replace": "Ersetzen",
+    "both": "Beide behalten",
+    "recovery": "Wiederherstellung",
+    "help": "Vorhandene Dateien bleiben erhalten. Bei Bedarf wird eine Nummer angefügt. Unterbrochene Kopien können unvollständig sein und erhalten die Endung .partial.",
+    "empty": "Nichts wiederherzustellen.",
+    "saved": "Gespeichert als {path}",
+    "previous": "Vorherige Version",
+    "partial": "Unterbrochene Kopie",
+    "discard": "Verwerfen",
+    "recover": "Wiederherstellen",
+    "confirm": "Diese Kopie in den Papierkorb verschieben?",
+    "recycle": "In den Papierkorb",
+    "close": "Schließen",
+    "summary": "Abgeschlossen {done} · Übersprungen {skip} · Ersetzt {replace}",
+    "changed": "Eine Datei wurde während der Übertragung geändert. Prüfe beide Versionen und versuche es erneut."
+  },
   "operations": {
     "just_now": "Gerade eben",
     "operations_center": "Vorgangscenter",

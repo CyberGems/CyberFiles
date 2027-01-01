@@ -298,6 +298,8 @@ function sanitizeOperation(value: unknown): TransferOperationView | null {
     currentFileTotal: finiteNumber(value.currentFileTotal),
     itemsCompleted: finiteNumber(value.itemsCompleted),
     totalItems: finiteNumber(value.totalItems),
+    skipped: finiteNumber(value.skipped),
+    replaced: finiteNumber(value.replaced),
     sourcePaths: stringList(sourcePaths),
     targetPath,
     status: status as TransferStatus,

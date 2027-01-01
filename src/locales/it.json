@@ -1806,6 +1806,31 @@
       "toggleWindow": "Mostra o nascondi CyberFiles; questa scorciatoia globale è configurabile nelle impostazioni"
     }
   },
+  "decisions": {
+    "conflict": "Il nome è già in uso",
+    "incoming": "Origine",
+    "existing": "A destinazione",
+    "folder": "Cartella",
+    "backup": "La sostituzione salva la versione precedente in Operazioni → Recupero. Occuperà spazio finché non la recuperi o la scarti.",
+    "folders": "Puoi sostituire solo file normali. Le cartelle restano separate.",
+    "all": "Applica a tutti i conflitti compatibili rimanenti in questo trasferimento",
+    "skip": "Salta",
+    "replace": "Sostituisci",
+    "both": "Conserva entrambi",
+    "recovery": "Recupero",
+    "help": "I file esistenti vengono conservati e, se necessario, viene aggiunto un numero. Le copie interrotte possono essere incomplete e vengono salvate con estensione .partial.",
+    "empty": "Nessun elemento da recuperare.",
+    "saved": "Salvato come {path}",
+    "previous": "Versione precedente",
+    "partial": "Copia interrotta",
+    "discard": "Scarta",
+    "recover": "Recupera",
+    "confirm": "Spostare questa copia nel Cestino?",
+    "recycle": "Sposta nel Cestino",
+    "close": "Chiudi",
+    "summary": "Completati {done} · Saltati {skip} · Sostituiti {replace}",
+    "changed": "Un file è cambiato durante il trasferimento. Controlla entrambe le versioni e riprova."
+  },
   "operations": {
     "just_now": "Proprio ora",
     "operations_center": "Centro operativo",

@@ -84,7 +84,7 @@ import { TextInputContextMenu } from './components/TextInputContextMenu';
 import { TooltipPreferenceContext } from './components/Tooltip';
 import { WorkspaceManagerModal } from './components/WorkspaceManagerModal';
 import { UnsavedWorkspaceChangesModal, type WorkspaceChangesSaveNames } from './components/UnsavedWorkspaceChangesModal';
-import { FileOperationModal, type TransferOperationView, type TransferKind, type TransferStatus, type TransferRetry, type RetryRenameTarget, type RetryRestoreItem, type RetryAllProgress } from './components/FileOperationModal';
+import { FileOperationModal, TransferDialogs, type TransferOperationView, type TransferKind, type TransferStatus, type TransferRetry, type RetryRenameTarget, type RetryRestoreItem, type RetryAllProgress } from './components/FileOperationModal';
 import type { UndoHistoryItem } from './components/UndoHistoryMenu';
 
 
@@ -3672,6 +3672,7 @@ export default function App() {
     }
   }, []);
 
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const refreshChangedDirectories = useCallback(async (paths: string[], options?: { skipFlatInvalidation?: boolean }) => {
     suppressWatchedDirectoryPaths(paths);
     if (!options?.skipFlatInvalidation) {
@@ -4629,6 +4630,7 @@ export default function App() {
           if (!operation) return;
           void (async () => {
             const result = event.payload.result;
+            const { skipped, replaced } = event.payload.decisions;
             const passwordFailure = result.failures[0]?.error;
             if (operation.kind === 'extract' && (passwordFailure === 'ARCHIVE_PASSWORD_REQUIRED' || passwordFailure === 'ARCHIVE_INVALID_PASSWORD')) {
               archivePasswordsRef.current.delete(operation.jobId);
@@ -4645,7 +4647,7 @@ export default function App() {
             const changedDirectories = [operation.targetPath];
             if (operation.kind === 'move') changedDirectories.push(...operation.sourcePaths.map(getParentPath));
             try {
-              const skipFlatInvalidation = await actions.updateFlatDirectoriesForTransferCompletion(operation, result);
+              const skipFlatInvalidation = !skipped && !replaced && await actions.updateFlatDirectoriesForTransferCompletion(operation, result);
               await actions.refreshChangedDirectories(changedDirectories, { skipFlatInvalidation });
             } catch (error) {
               actions.showToast(actions.t.core.operationFailedWithReason.replace('{reason}', String(error)));
@@ -4665,7 +4667,7 @@ export default function App() {
                 actions.updatePaneTab(operation.sourcePane, tab => ({ ...tab, selectedIds: [], focusedId: null }));
               }
             }
-            if (operation.clipboardSequence && result.completedPaths.length > 0 && result.failures.length === 0) {
+            if (!skipped && operation.clipboardSequence && result.completedPaths.length > 0 && result.failures.length === 0) {
               try {
                 await clearNativeFileClipboard(operation.clipboardSequence);
               } catch (error) {
@@ -4718,9 +4720,9 @@ export default function App() {
                   kind: 'copy',
                   name: leafName(result.completedPaths[0]),
                   count: result.completedPaths.length,
-                  canUndo: !portableTargets,
-                  blockedReason: portableTargets ? actions.t.toolbar.undoRecycleUnavailable : undefined,
-                  undo: portableTargets ? null : { type: 'remove', paths: result.completedPaths },
+                  canUndo: !portableTargets && !replaced,
+                  blockedReason: replaced ? actions.t.decisions.backup : portableTargets ? actions.t.toolbar.undoRecycleUnavailable : undefined,
+                  undo: portableTargets || replaced ? null : { type: 'remove', paths: result.completedPaths },
                 });
               } else if (operation.kind === 'move') {
                 const allSucceeded = result.failures.length === 0 && result.completedPaths.length === operation.sourcePaths.length;
@@ -4730,7 +4732,7 @@ export default function App() {
                 if (!isNoOp) {
                   // The inverse command preserves leaf names. A numbered collision
                   // cannot be restored to its original name by that command.
-                  const reversible = allSucceeded && sameParent && result.completedPaths.every(
+                  const reversible = !replaced && allSucceeded && sameParent && result.completedPaths.every(
                     (path, index) => leafName(path) === leafName(operation.sourcePaths[index]),
                   );
                   actions.pushUndoAction({
@@ -4772,6 +4774,9 @@ export default function App() {
                 .replace('{completed}', String(result.completedPaths.length))
                 .replace('{failed}', String(result.failures.length))
                 .replace('{reason}', failureReason ?? ''));
+            } else if (skipped || replaced) {
+              actions.showToast(actions.t.decisions.summary.replace('{done}', String(result.completedPaths.length))
+                .replace('{skip}', String(skipped)).replace('{replace}', String(replaced)));
             } else if (result.completedPaths.length > 0) {
               if (operation.kind === 'extract') {
                 const archiveName = operation.sourcePaths[0]?.split(/[\\/]/).pop() ?? '';
@@ -4790,6 +4795,7 @@ export default function App() {
               ...current,
               status,
               error: rawFailure,
+              skipped, replaced,
               resultPath: operation.kind === 'compress' ? result.completedPaths[0] : current.resultPath,
               completedPaths: result.completedPaths,
               failures: result.failures,
@@ -9172,7 +9178,15 @@ export default function App() {
           onSubmit={values => { void handleSubmitMapNetworkDrive(values); }}
         />
       )}
+      <TransferDialogs
+        language={language}
+        jobId={transferOperations.find(op => (op.kind === 'copy' || op.kind === 'move') && op.status === 'running')?.jobId}
+        recoveryOpen={recoveryOpen}
+        setRecoveryOpen={setRecoveryOpen}
+        onRecovered={path => { void refreshChangedDirectories([getParentPath(path)]); }}
+      />
       <FileOperationModal
+        onRecovery={() => setRecoveryOpen(true)}
         hidden={isOnboardingOpen || isWorkspaceManagerOpen || isUnsavedWorkspaceChangesOpen || isSettingsOpen || isAboutOpen || isCloseDialogOpen}
         isOpen={isOperationsCenterOpen}
         operations={transferOperations}

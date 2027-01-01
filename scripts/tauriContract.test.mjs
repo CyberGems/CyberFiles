@@ -232,13 +232,13 @@ test('the summary counts what the narrower checks report', () => {
   const { problems, summary } = checkTauriContract({ frontend: sources, rust: rustSources });
 
   assert.deepEqual(problems, []);
-  assert.ok(summary.invoked > 90, `expected ~113 commands, got ${summary.invoked}`);
-  assert.equal(summary.registered, 114);
+  assert.ok(summary.invoked > 90, `expected ~117 commands, got ${summary.invoked}`);
+  assert.equal(summary.registered, 118);
   assert.deepEqual(summary.uninvoked, ['runtime_info']);
-  assert.equal(summary.inlinePayloads, 68);
+  assert.equal(summary.inlinePayloads, 71);
   assert.equal(summary.unreadablePayloads, 3);
-  assert.equal(summary.shapesCompared, 78);
-  assert.equal(summary.shapesSkipped, 23);
+  assert.equal(summary.shapesCompared, 79);
+  assert.equal(summary.shapesSkipped, 29);
   assert.equal(summary.recoveryCommands, 4);
   assert.equal(summary.eventsEmitted, 18);
   assert.equal(summary.eventsListened, 19);
