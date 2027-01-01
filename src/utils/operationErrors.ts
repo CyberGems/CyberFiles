@@ -54,6 +54,7 @@ export function localizeOperationError(error: string | undefined, language: stri
     case 'ARCHIVE_PASSWORD_REQUIRED': return t.operations.this_archive_is_password_protected;
     case 'ARCHIVE_INVALID_PASSWORD': return t.core.archivePasswordIncorrect;
     case 'TRANSFER_INTERRUPTED': return t.operations.transfer_interrupted;
+    case 'TRANSFER_CONFLICT_CHANGED': return t.decisions.changed;
     case 'TRANSFER_SOURCE_CHANGED': return t.operations.transfer_source_changed;
     case 'TRANSFER_DESTINATION_CHANGED': return t.operations.transfer_destination_changed;
     case 'UNDO_DESTINATION_CONFLICT': return t.toolbar.undoMoveConflict;

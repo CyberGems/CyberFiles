@@ -1,7 +1,6 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
 };
 
@@ -120,58 +119,59 @@ pub(super) fn describe(e: io::Error, exact: bool) -> String {
     }
 }
 
-struct Stage(PathBuf);
-impl Drop for Stage {
-    fn drop(&mut self) {
-        // Only remove the exclusively created scratch directory, never a published path.
-        if let Err(e) = fs::remove_dir_all(&self.0) {
-            eprintln!("Transfer cleanup failed for {}: {e}", self.0.display());
-        }
-    }
-}
-
 pub(super) fn staged_copy(
     requested: &Path,
-    mut checkpoint: impl FnMut() -> Result<(), String>,
+    checkpoint: impl FnMut() -> Result<(), String>,
     exact: bool,
     copy: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let parent = requested
-        .parent()
-        .ok_or_else(|| io::ErrorKind::InvalidInput.to_string())?;
-    let stage = loop {
-        let dir = parent.join(format!(
-            ".cyberfiles-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        if dir == requested {
-            continue;
+    stage_with_choice(requested, checkpoint, exact, None, copy)
+}
+
+pub(super) fn stage_with_choice(
+    requested: &Path,
+    mut checkpoint: impl FnMut() -> Result<(), String>,
+    exact: bool,
+    replacement: Option<&super::transfer_decisions::Entry>,
+    copy: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    let stage = super::transfer_decisions::Stage::create(requested).map_err(|e| e.to_string())?;
+    let payload = stage.dir.join("data");
+    let result = (|| {
+        copy(&payload)?;
+        if let Some(expected) = replacement {
+            checkpoint()?;
+            return stage.replace(requested, expected);
         }
-        match fs::create_dir(&dir) {
-            Ok(()) => break Stage(dir),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e.to_string()),
-        }
-    };
-    let payload = stage.0.join("data");
-    copy(&payload)?;
-    // Scanners may briefly hold a just-written child open without delete
-    // sharing. Keep the finished stage while retrying only the final rename.
-    let mut delays = [30, 60, 120, 240, 480, 960].into_iter();
-    loop {
-        checkpoint()?;
-        match publish(&payload, requested, exact) {
-            Err(error) if matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
-                let Some(delay) = delays.next() else {
-                    return Err(error.to_string());
-                };
-                std::thread::sleep(std::time::Duration::from_millis(delay));
+        // Scanners may briefly hold a just-written child open without delete
+        // sharing. Keep the finished stage while retrying only the final rename.
+        let mut delays = [30, 60, 120, 240, 480, 960].into_iter();
+        loop {
+            checkpoint()?;
+            match publish(&payload, requested, exact) {
+                Err(error) if matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
+                    let Some(delay) = delays.next() else {
+                        return Err(error.to_string());
+                    };
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                }
+                result => return result.map_err(|e| describe(e, exact)),
             }
-            result => return result.map_err(|e| describe(e, exact)),
+        }
+    })();
+    if result.is_err() {
+        if let Ok(m) = fs::symlink_metadata(&payload) {
+            let cleanup = if m.is_dir() {
+                fs::remove_dir_all(&payload)
+            } else {
+                fs::remove_file(&payload)
+            };
+            if let Err(e) = cleanup {
+                eprintln!("Transfer cleanup failed: {e}");
+            }
         }
     }
+    result
 }
 
 // A new file arriving during a move must prevent folder removal, not be deleted.
@@ -259,6 +259,7 @@ pub(super) fn extracted_roots(files: &[PathBuf], directories: &[PathBuf]) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[test]
     fn large_selection_preserves_order_and_collapses_nested_paths() {
@@ -342,6 +343,7 @@ mod tests {
             state: std::sync::Mutex::new(crate::TransferJobState {
                 paused: true,
                 cancelled: true,
+                ..Default::default()
             }),
             changed: std::sync::Condvar::new(),
         };
@@ -404,7 +406,127 @@ mod tests {
         .unwrap();
         assert_eq!(result, dest);
         assert_eq!(fs::read(source).unwrap(), b"complete");
+        assert_eq!(fs::read(&dest).unwrap(), b"complete");
+        let journal = root.0.join("journal");
+        let entries = crate::transfer_decisions::list(&journal).unwrap();
+        assert_eq!(entries.len(), 1);
+        fs::write(root.0.join("result.bin.partial"), b"existing").unwrap();
+        let saved =
+            crate::transfer_decisions::resolve(&journal, &entries[0].id, false, false).unwrap();
+        assert_eq!(fs::read(saved).unwrap(), b"partial");
+        assert_eq!(
+            fs::read(root.0.join("result.bin.partial")).unwrap(),
+            b"existing"
+        );
         assert_eq!(fs::read(dest).unwrap(), b"complete");
+        assert!(crate::transfer_decisions::list(&journal)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn conflict_choices_are_bound_to_the_job_and_request() {
+        use crate::transfer_decisions::{answer, pending, Choice, Decision, Summary};
+        use std::sync::{Arc, Condvar, Mutex};
+        let root = scratch();
+        let source = root.0.join("source");
+        let dest = root.0.join("dest");
+        fs::write(&source, b"incoming").unwrap();
+        fs::write(&dest, b"existing").unwrap();
+        for choice in [Choice::Skip, Choice::Both, Choice::Replace, Choice::Cancel] {
+            let control = Arc::new(crate::TransferJobControl {
+                state: Mutex::default(),
+                changed: Condvar::new(),
+            });
+            let id = "test-conflict-choice";
+            crate::transfer_jobs()
+                .lock()
+                .unwrap()
+                .insert(id.into(), control.clone());
+            std::thread::scope(|scope| {
+                let worker = scope.spawn(|| {
+                    let mut summary = Summary::default();
+                    for _ in 0..2 {
+                        let decision = summary.decide(&control, &source, &dest, false);
+                        match choice {
+                            Choice::Skip => assert!(matches!(decision, Ok(Decision::Skip))),
+                            Choice::Both => assert!(matches!(decision, Ok(Decision::Both))),
+                            Choice::Replace => assert!(matches!(decision, Ok(Decision::Replace(_)))),
+                            Choice::Cancel => {
+                                assert!(matches!(decision, Err(e) if e == crate::TRANSFER_CANCELLED_ERROR));
+                                return;
+                            }
+                        }
+                    }
+                    assert_eq!(summary.skipped, if choice == Choice::Skip {2} else {0});
+                });
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                while !worker.is_finished() {
+                    if let Some(request) = pending(id) {
+                        assert!(!answer(id, request.id + 1, choice, true));
+                        assert!(answer(id, request.id, choice, true));
+                        assert!(!answer(id, request.id, choice, true));
+                        break;
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                while !worker.is_finished() && std::time::Instant::now() < deadline {
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                if !worker.is_finished() {
+                    crate::cancel_transfer_operation(id.into()).unwrap();
+                    panic!("conflict did not resolve");
+                }
+                worker.join().unwrap();
+            });
+            crate::transfer_jobs().lock().unwrap().remove(id);
+        }
+        assert_eq!(fs::read(&dest).unwrap(), b"existing");
+    }
+
+    #[test]
+    fn replace_retains_previous_and_rejects_changed_target() {
+        use crate::transfer_decisions::{list, resolve, Entry};
+        let root = scratch();
+        let journal = root.0.join("journal");
+        let dest = root.0.join("out.txt");
+        fs::write(&dest, b"old").unwrap();
+        let expected = Entry::read(&dest).unwrap();
+        stage_with_choice(
+            &dest,
+            || Ok(()),
+            false,
+            Some(&expected),
+            |p| {
+                fs::write(p, b"new file").unwrap();
+                assert!(list(&journal).unwrap().is_empty());
+                Ok(())
+            },
+        )
+        .unwrap();
+        let entries = list(&journal).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].previous);
+        assert!(resolve(&journal, "../unknown", true, false).is_err());
+        let saved = resolve(&journal, &entries[0].id, true, false).unwrap();
+        assert_eq!(fs::read(saved).unwrap(), b"old");
+        assert_eq!(fs::read(&dest).unwrap(), b"new file");
+        let err = stage_with_choice(
+            &dest,
+            || Ok(()),
+            false,
+            Some(&expected),
+            |p| {
+                fs::write(p, b"late").unwrap();
+                Ok(())
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err, "TRANSFER_CONFLICT_CHANGED");
+        assert_eq!(fs::read(&dest).unwrap(), b"new file");
     }
 
     #[test]
@@ -517,6 +639,13 @@ mod tests {
         copy: impl FnOnce(&Path) -> Result<(), String>,
     ) -> Result<PathBuf, String> {
         super::staged_copy(dest, || Ok(()), exact, copy)
+    }
+
+    struct Stage(PathBuf);
+    impl Drop for Stage {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
     }
 
     fn scratch() -> Stage {

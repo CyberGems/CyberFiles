@@ -145,7 +145,8 @@ Most Windows file managers either hide the second pane behind a paid tier or wra
 - **Copy path**: Alt+C copies the path of the selection, or of the current folder when nothing is selected, from the action bar, the context menu or the command palette
 - **Show more options**: the pane and sidebar context menus include an entry that opens Explorer's own full context menu for the selection, with Windows and third-party extensions intact
 - **Delete with your rules**: deletions go to the Windows Recycle Bin through the Shell, and Shift+Del opens the dialog with permanent deletion already ticked; the dialog can remember the chosen mode so later deletions skip it, and Settings › Deletion restores the confirmation or makes permanent deletion the default. The sidebar shows Recycle Bin contents with restore and empty actions, and accepts files dropped on its Recycle Bin row by sending them to the bin
-- **No silent overwrites**: name conflicts receive a distinct name instead of replacing an existing item
+- **Name conflicts**. When copying or moving between local folders, compare paths, sizes and modification dates. Skip, keep both or replace regular files. You can apply the choice to the remaining compatible conflicts in that transfer. Folders stay separate.
+- **Operations → Recovery**. Replaced files remain in hidden folders at the destination until recovered or discarded. Recover them before moving or deleting the destination folder. After an interruption, CyberFiles offers registered partial copies at startup. Recovery adds a number if necessary and marks incomplete copies with `.partial`. Discarding requires confirmation and uses the Recycle Bin.
 
 ### 🗜️ Archives & Preview
 - **Archive preview**: list the contents of ZIP and RAR files, with a password prompt for protected archives

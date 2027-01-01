@@ -1806,6 +1806,31 @@
       "toggleWindow": "Show or hide CyberFiles; this global shortcut is configurable in Settings"
     }
   },
+  "decisions": {
+    "conflict": "A name already exists",
+    "incoming": "Incoming",
+    "existing": "At destination",
+    "folder": "Folder",
+    "backup": "Replace saves the previous version in Operations → Recovery. It stays on disk until you recover or discard it.",
+    "folders": "Only regular files can be replaced. Folders stay separate.",
+    "all": "Apply to all remaining compatible conflicts in this transfer",
+    "skip": "Skip",
+    "replace": "Replace",
+    "both": "Keep both",
+    "recovery": "Recovery",
+    "help": "Recovery keeps existing files and adds a number if needed. Interrupted copies may be incomplete and are saved with .partial.",
+    "empty": "Nothing to recover.",
+    "saved": "Saved as {path}",
+    "previous": "Previous version",
+    "partial": "Interrupted copy",
+    "discard": "Discard",
+    "recover": "Recover",
+    "confirm": "Move this copy to the Recycle Bin?",
+    "recycle": "Move to Recycle Bin",
+    "close": "Close",
+    "summary": "Completed {done} · Skipped {skip} · Replaced {replace}",
+    "changed": "A file changed during the transfer. Review both versions and try again."
+  },
   "operations": {
     "just_now": "Just now",
     "operations_center": "Operations center",

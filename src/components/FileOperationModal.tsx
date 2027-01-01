@@ -37,6 +37,8 @@ import { Tooltip } from './Tooltip';
 import type { FileMetadataUpdateRequest, NativeFileMetadataRestoreEntry, NativeTransferProgress } from '../utils/nativeFileSystem';
 import type { ArchiveExtractionMode } from '../types';
 
+export { TransferDialogs } from './TransferDialogs';
+
 export type TransferKind = 'copy' | 'move' | 'extract' | 'compress' | 'delete' | 'recycle' | 'restore' | 'create' | 'rename' | 'attributes';
 export type TransferStatus = 'queued' | 'awaiting-password' | 'running' | 'paused' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 
@@ -86,6 +88,8 @@ export interface TransferOperationView extends NativeTransferProgress {
   resultPath?: string;
   error?: string;
   completedPaths?: string[];
+  skipped?: number;
+  replaced?: number;
   failures?: Array<{ path: string; error: string }>;
   retry?: TransferRetry;
 }
@@ -113,6 +117,7 @@ export interface FileOperationModalProps {
   onNavigateTo?: (path: string) => void;
   onSubmitPassword: (jobId: string, password: string) => void;
   onClearHistory: () => void;
+  onRecovery: () => void;
 }
 
 const PANEL_OPEN_DELAY_MS = 450;
@@ -277,6 +282,7 @@ export function FileOperationModal({
   onNavigateTo,
   onSubmitPassword,
   onClearHistory,
+  onRecovery,
 }: FileOperationModalProps) {
   const t = translations[language as Language];
   const [isPinned, setIsPinned] = useState(false);
@@ -544,6 +550,9 @@ export function FileOperationModal({
             </p>
           </div>
 
+          <button type="button" className="rounded-md border border-neutral-700 px-2 py-1 text-xs text-cyan-300 hover:bg-neutral-800" onClick={onRecovery}>
+            {t.decisions.recovery}
+          </button>
           <Tooltip label={isPinned ? (t.operations.unpin_allow_auto_close) : (t.operations.keep_open)} placement="top">
             <button
               type="button"
@@ -1119,6 +1128,10 @@ export function FileOperationModal({
                             <span className={isFailed ? 'font-medium text-rose-300' : ''}>
                               {statusLabel(operation, language)}
                             </span>
+                            {Boolean(operation.skipped || operation.replaced) && (
+                              <span>{t.decisions.summary.replace('{done}', String(operation.completedPaths?.length ?? 0))
+                                .replace('{skip}', String(operation.skipped ?? 0)).replace('{replace}', String(operation.replaced ?? 0))}</span>
+                            )}
                             {relativeTime && <span>· {relativeTime}</span>}
                             {duration && <span>· {t.operations.durationLabel.replace('{duration}', duration)}</span>}
                             {operation.error && (

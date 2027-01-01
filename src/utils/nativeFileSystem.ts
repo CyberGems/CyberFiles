@@ -156,6 +156,7 @@ export interface NativeTransferProgress {
 }
 
 export interface NativeTransferFinished {
+  decisions: { skipped: number; replaced: number };
   jobId: string;
   result: NativeOperationResult;
 }

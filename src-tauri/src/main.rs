@@ -36,6 +36,27 @@ mod windows_folder_handler;
 mod windows_notification_area;
 mod windows_outbound_drag;
 mod transfer_safety;
+mod transfer_decisions;
+
+#[tauri::command]
+fn transfer_conflict(job_id: String) -> Option<transfer_decisions::Conflict> {
+    transfer_decisions::pending(&job_id)
+}
+
+#[tauri::command]
+fn answer_transfer_conflict(job_id: String, id: u64, choice: transfer_decisions::Choice, all: bool) -> bool {
+    transfer_decisions::answer(&job_id, id, choice, all)
+}
+
+#[tauri::command]
+async fn recovery_items() -> Result<Vec<transfer_decisions::Recovery>, String> {
+    tauri::async_runtime::spawn_blocking(transfer_decisions::items).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn resolve_recovery_item(id: String, previous: bool, discard: bool) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || transfer_decisions::recover(&id, previous, discard)).await.map_err(|e| e.to_string())?
+}
 mod windows_portable_devices;
 mod windows_shell_menu;
 mod windows_thumbnails;
@@ -1444,10 +1465,13 @@ struct TransferOperationProgress {
 struct TransferOperationFinished {
     job_id: String,
     result: NativeOperationResult,
+    decisions: transfer_decisions::Summary,
 }
 
 #[derive(Default)]
 struct TransferJobState {
+    conflict: Option<transfer_decisions::Conflict>,
+    answer: Option<(transfer_decisions::Choice, bool)>,
     paused: bool,
     cancelled: bool,
 }
@@ -2132,6 +2156,7 @@ fn transfer_native_items_with_progress(
     move_items: bool,
     preserve_names: bool,
     control: &TransferJobControl,
+    decisions: &mut transfer_decisions::Summary,
 ) -> NativeOperationResult {
     if windows_portable_devices::is_portable_path(target_path)
         || paths.iter().any(|path| windows_portable_devices::is_portable_path(path))
@@ -2236,10 +2261,26 @@ fn transfer_native_items_with_progress(
             completed_paths.push(display_path(&source));
             continue;
         }
+        let replacement = match decisions.decide(control, &source, &destination, preserve_names) {
+            Ok(transfer_decisions::Decision::Skip) => {
+                tracker.total_bytes = tracker.total_bytes.saturating_sub(source_bytes);
+                tracker.total_items = tracker.total_items.saturating_sub(source_items);
+                tracker.emit(true);
+                continue;
+            }
+            Ok(transfer_decisions::Decision::Both) => None,
+            Ok(transfer_decisions::Decision::Replace(entry)) => Some(entry),
+            Err(error) => {
+                let cancelled = error == TRANSFER_CANCELLED_ERROR;
+                failures.push(NativeOperationFailure { path: original_path, error });
+                if cancelled { break; }
+                continue;
+            }
+        };
         let bytes_before = tracker.bytes_copied;
         let items_before = tracker.items_completed;
         let transfer = (|| -> Result<PathBuf, String> {
-            if move_items {
+            if move_items && replacement.is_none() {
                 match transfer_safety::publish(&source, &destination, preserve_names) {
                     Ok(path) => {
                         tracker.bytes_copied = tracker.bytes_copied.saturating_add(source_bytes);
@@ -2251,10 +2292,11 @@ fn transfer_native_items_with_progress(
                 }
             }
             let mut originals = transfer_safety::Originals::default();
-            let published = transfer_safety::staged_copy(&destination, || wait_for_transfer_job(control), preserve_names, |stage| {
+            let published = transfer_safety::stage_with_choice(&destination, || wait_for_transfer_job(control), preserve_names, replacement.as_ref(), |stage| {
                 copy_path_with_progress(&source, stage, control, &mut tracker, &mut buffer,
                     move_items.then_some(&mut originals))
             })?;
+            if replacement.is_some() { decisions.replaced += 1; }
             if move_items {
                 transfer_safety::finish_move(originals.remove_after_publish(&source, &published))?;
             }
@@ -3046,11 +3088,12 @@ fn start_native_transfer_operation(
         jobs.insert(job_id.clone(), Arc::clone(&control));
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let result = transfer_native_items_with_progress(app.clone(), paths, &target_path, &job_id, move_items, preserve_names, &control);
+        let mut decisions = transfer_decisions::Summary::default();
+        let result = transfer_native_items_with_progress(app.clone(), paths, &target_path, &job_id, move_items, preserve_names, &control, &mut decisions);
         if let Ok(mut jobs) = transfer_jobs().lock() {
             jobs.remove(&job_id);
         }
-        let _ = app.emit("transfer-operation-finished", TransferOperationFinished { job_id, result });
+        let _ = app.emit("transfer-operation-finished", TransferOperationFinished { job_id, result, decisions });
     });
     Ok(())
 }
@@ -5978,7 +6021,7 @@ fn start_native_archive_extraction_operation(
         }
         let _ = app.emit(
             "transfer-operation-finished",
-            TransferOperationFinished { job_id, result },
+            TransferOperationFinished { job_id, result, decisions: Default::default() },
         );
     });
     Ok(())
@@ -6030,7 +6073,7 @@ fn start_native_zip_compression_operation(
         }
         let _ = app.emit(
             "transfer-operation-finished",
-            TransferOperationFinished { job_id, result },
+            TransferOperationFinished { job_id, result, decisions: Default::default() },
         );
     });
     Ok(())
@@ -12697,6 +12740,10 @@ fn main() {
             pause_transfer_operation,
             resume_transfer_operation,
             cancel_transfer_operation,
+            transfer_conflict,
+            answer_transfer_conflict,
+            recovery_items,
+            resolve_recovery_item,
             set_file_clipboard,
             get_file_clipboard,
             clear_file_clipboard,
