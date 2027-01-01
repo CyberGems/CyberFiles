@@ -7921,9 +7921,9 @@ fn tray_tip_bounds(
     work: (i32, i32, u32, u32), scale: f64, logical_height: f64, anchor: Option<(i32, i32)>,
 ) -> (i32, i32, u32, u32) {
     let (left, top, width, height) = work;
-    // 444 logical px = 356px card + 44px transparent bleed per side for its shadow
+    // 468 logical px = 380px card + 44px transparent bleed per side for its shadow
     // (matches SHELL_PADDING in TrayPinTip.tsx and the .pin-root padding).
-    let w = ((444.0 * scale).round() as u32).min(width).max(1);
+    let w = ((468.0 * scale).round() as u32).min(width).max(1);
     let h = ((logical_height.clamp(120.0, 528.0) * scale).round() as u32).min(height).max(1);
     let right = left + width.saturating_sub(w) as i32;
     let bottom = top + height.saturating_sub(h) as i32;
@@ -7960,10 +7960,10 @@ fn position_tray_pin_tip(window: &tauri::WebviewWindow, logical_height: f64) {
 
 #[test]
 fn tray_tip_respects_notification_monitor_edges_and_dpi() {
-    assert_eq!(tray_tip_bounds((0, 0, 1920, 1040), 1.5, 300.0, Some((1840, 1060))), (1254, 590, 666, 450));
-    assert_eq!(tray_tip_bounds((-1920, 40, 1920, 1040), 1.0, 300.0, Some((-75, 20))), (-444, 40, 444, 300));
-    assert_eq!(tray_tip_bounds((50, 0, 1230, 720), 1.0, 300.0, Some((25, 700))), (50, 420, 444, 300));
-    assert_eq!(tray_tip_bounds((0, 0, 1280, 720), 1.0, 400.0, None), (836, 320, 444, 400));
+    assert_eq!(tray_tip_bounds((0, 0, 1920, 1040), 1.5, 300.0, Some((1840, 1060))), (1218, 590, 702, 450));
+    assert_eq!(tray_tip_bounds((-1920, 40, 1920, 1040), 1.0, 300.0, Some((-75, 20))), (-468, 40, 468, 300));
+    assert_eq!(tray_tip_bounds((50, 0, 1230, 720), 1.0, 300.0, Some((25, 700))), (50, 420, 468, 300));
+    assert_eq!(tray_tip_bounds((0, 0, 1280, 720), 1.0, 400.0, None), (812, 320, 468, 400));
 }
 
 fn should_show_automatic_tray_pin_tip() -> bool {
