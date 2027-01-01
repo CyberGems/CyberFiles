@@ -2327,6 +2327,16 @@ html[data-theme='light'] .cyberfiles-file-drop-target {
   animation: cyberfiles-settings-enter 180ms ease-out;
 }
 
+.settings-overlay.is-peeking {
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.settings-overlay.is-peeking .cyberfiles-settings-panel {
+  box-shadow: -10px 0 36px rgba(0, 0, 0, 0.72);
+}
+
 /* Suite save footer: a hairline that pulses on every completed preference write
    and a Saved pill that expands between the line and the Close button. Every
    colour comes from --brand-*, so the LED and the flash follow the active tint. */

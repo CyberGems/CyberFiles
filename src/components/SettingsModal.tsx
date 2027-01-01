@@ -27,6 +27,7 @@ import { listerTextScaleFactor, type ListerTextScale } from '../utils/listerText
 import { leafSearchUnits, matchesSettingsSearch, normalizeSettingsSearch, settingsSearchTokens } from '../utils/settingsSearch';
 import { HIDDEN_ITEM_AUTO_COLORS, RECENT_ITEM_AUTO_COLORS } from '../utils/itemStyleColors';
 import { SettingsCard, SettingsChoiceGrid, SettingsGroup, SettingsMessage, SettingsPillGroup, SettingsToggleCard, type SettingsChoiceOption } from './settings/SettingsControls';
+import { createAppearancePeek } from '../utils/appearancePeek';
 
 import { getUpdateSupport } from '../utils/updates';
 
@@ -259,6 +260,8 @@ export function SettingsModal({
   }, [isOpen]);
   const displayScale = Math.max(1, window.devicePixelRatio || 1);
   const [tab, setTab] = useState<SettingsTab>('general');
+  const [appearancePeek] = useState(() => createAppearancePeek());
+  useEffect(() => () => appearancePeek.dispose(), [appearancePeek]);
   const [folderStyleDrafts, setFolderStyleDrafts] = useState<Record<string, FolderStylePreference>>({});
   const contentRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -1006,7 +1009,7 @@ export function SettingsModal({
   ) : null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-end bg-black/70 backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="settings-overlay fixed inset-0 z-[80] flex items-center justify-end bg-black/70 backdrop-blur-sm" onMouseDown={onClose}>
       <section
         ref={panelRef}
         role="dialog"
@@ -1283,6 +1286,7 @@ export function SettingsModal({
                     legend={t.settings.themeSection}
                     value={theme}
                     onChange={setTheme}
+                    onPreview={target => appearancePeek.start(target)}
                     searchUnit
                     options={themes.map(option => ({
                       value: option,
@@ -1306,7 +1310,10 @@ export function SettingsModal({
                                 name="settings-accent-tint"
                                 value={item.id}
                                 checked={selected}
-                                onChange={() => setTint(item.id)}
+                                onChange={(event) => {
+                                  appearancePeek.start(event.currentTarget);
+                                  setTint(item.id);
+                                }}
                                 aria-label={t.settings.tints[item.id]}
                                 className="sr-only"
                               />
@@ -1331,6 +1338,7 @@ export function SettingsModal({
                     legend={t.settings.listerTextSize}
                     value={listerTextScale}
                     onChange={onListerTextScaleChange}
+                    onPreview={target => appearancePeek.start(target)}
                     options={listerTextSizeOptions}
                     columns="grid-cols-1 sm:grid-cols-4"
                   />

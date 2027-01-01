@@ -169,6 +169,7 @@ interface SettingsChoiceGridProps<T extends string> {
   legend: string;
   value: T;
   onChange: (value: T) => void;
+  onPreview?: (target: HTMLElement) => void;
   options: Array<SettingsChoiceOption<T>>;
   columns?: string;
   searchUnit?: boolean;
@@ -179,6 +180,7 @@ export function SettingsChoiceGrid<T extends string>({
   legend,
   value,
   onChange,
+  onPreview,
   options,
   columns = 'grid-cols-1 sm:grid-cols-3',
   searchUnit = false,
@@ -202,7 +204,10 @@ export function SettingsChoiceGrid<T extends string>({
               name={name}
               value={option.value}
               checked={selected}
-              onChange={() => onChange(option.value)}
+              onChange={(event) => {
+                onPreview?.(event.currentTarget);
+                onChange(option.value);
+              }}
               className="sr-only"
             />
             {option.preview}
